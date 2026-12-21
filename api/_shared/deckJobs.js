@@ -1,6 +1,6 @@
 const { StorageSharedKeyCredential, BlobServiceClient } = require("@azure/storage-blob");
 
-const { query, getPool } = require("./db");
+const { query } = require("./db");
 const { uploadGeneratedBlob } = require("./blobStorage");
 const { resolveOwnedDocumentUpload } = require("./documentUploads");
 const { downloadUploadBuffer } = require("./uploadStorage");
@@ -22,6 +22,7 @@ const {
   normalizeImageDensity,
 } = require("./deckContract");
 const { normalizeRecipeId } = require("./deckRecipes");
+const { createJobPoller } = require("./jobPoller");
 
 const MAX_ATTEMPTS = 2;
 /**
@@ -49,42 +50,46 @@ const createDeckJob = async ({
   briefPurpose,
   briefAudience,
   briefOutcome,
-}) => withImageModelTransaction(tenantId, async (client) => {
-  const density = normalizeImageDensity(imageDensity);
-  // Pin before outlining: the outline can request illustrations much later.
-  const imageModelKey = density === "none"
-    ? null
-    : (await ensureModelPolicy(tenantId, client)).defaultModel;
-  const result = await client.query(
-    `INSERT INTO deck_generation_jobs
-       (tenant_id, user_id, input_kind, topic, source_upload_id, source_document_url,
-        source_file_name, slide_count, style_id, layout_id, brand_id, image_density,
-        recipe_id, brief_purpose, brief_audience, brief_outcome,
-        image_model_key, progress_total)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $8)
-     RETURNING id, status, image_model_key, created_at`,
-    [
-      tenantId,
-      userId,
-      inputKind,
-      topic || null,
-      sourceUploadId || null,
-      sourceDocumentUrl || null,
-      sourceFileName || null,
-      slideCount,
-      styleId || null,
-      layoutId || null,
-      brandId || null,
-      density,
-      normalizeRecipeId(recipeId),
-      briefPurpose || null,
-      briefAudience || null,
-      briefOutcome || null,
-      imageModelKey,
-    ]
-  );
-  return result.rows[0];
-});
+}) => {
+  const job = await withImageModelTransaction(tenantId, async (client) => {
+    const density = normalizeImageDensity(imageDensity);
+    // Pin before outlining: the outline can request illustrations much later.
+    const imageModelKey = density === "none"
+      ? null
+      : (await ensureModelPolicy(tenantId, client)).defaultModel;
+    const result = await client.query(
+      `INSERT INTO deck_generation_jobs
+         (tenant_id, user_id, input_kind, topic, source_upload_id, source_document_url,
+          source_file_name, slide_count, style_id, layout_id, brand_id, image_density,
+          recipe_id, brief_purpose, brief_audience, brief_outcome,
+          image_model_key, progress_total)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $8)
+       RETURNING id, status, image_model_key, created_at`,
+      [
+        tenantId,
+        userId,
+        inputKind,
+        topic || null,
+        sourceUploadId || null,
+        sourceDocumentUrl || null,
+        sourceFileName || null,
+        slideCount,
+        styleId || null,
+        layoutId || null,
+        brandId || null,
+        density,
+        normalizeRecipeId(recipeId),
+        briefPurpose || null,
+        briefAudience || null,
+        briefOutcome || null,
+        imageModelKey,
+      ]
+    );
+    return result.rows[0];
+  });
+  deckJobWorker.wake();
+  return job;
+};
 
 const resolveDeckSourceUpload = async ({ sourceUploadId, tenantId, userId }) => {
   const upload = await resolveOwnedDocumentUpload({ uploadId: sourceUploadId, tenantId, userId });
@@ -186,26 +191,23 @@ const getDeckSlidePreview = async ({ jobId, slideNumber }) => {
   return result.rows[0] || null;
 };
 
+const failTimedOutDeckJobs = () =>
+  query(
+    `UPDATE deck_generation_jobs
+     SET status = 'failed',
+         error_code = 'worker_timeout',
+         error_message = '簡報生成逾時，請重新提交',
+         completed_at = now(),
+         updated_at = now()
+     WHERE status = 'processing'
+       AND locked_at < now() - make_interval(mins => $1::int)
+       AND attempts >= $2`,
+    [LOCK_TIMEOUT_MINUTES, MAX_ATTEMPTS]
+  );
+
 const claimNextDeckJob = async () => {
-  const client = await getPool().connect();
-  try {
-    await client.query("BEGIN");
-
-    await client.query(
-      `UPDATE deck_generation_jobs
-       SET status = 'failed',
-           error_code = 'worker_timeout',
-           error_message = '簡報生成逾時，請重新提交',
-           completed_at = now(),
-           updated_at = now()
-       WHERE status = 'processing'
-         AND locked_at < now() - make_interval(mins => $1::int)
-         AND attempts >= $2`,
-      [LOCK_TIMEOUT_MINUTES, MAX_ATTEMPTS]
-    );
-
-    const result = await client.query(
-      `WITH candidate AS (
+  const result = await query(
+    `WITH candidate AS (
          SELECT id
          FROM deck_generation_jobs
          WHERE (
@@ -235,17 +237,9 @@ const claimNextDeckJob = async () => {
                   jobs.style_id, jobs.layout_id, jobs.brand_id, jobs.recipe_id,
                   jobs.brief_purpose, jobs.brief_audience, jobs.brief_outcome,
                   jobs.attempts, jobs.tenant_id, jobs.user_id`,
-      [LOCK_TIMEOUT_MINUTES, MAX_ATTEMPTS]
-    );
-
-    await client.query("COMMIT");
-    return result.rows[0] || null;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+    [LOCK_TIMEOUT_MINUTES, MAX_ATTEMPTS]
+  );
+  return result.rows[0] || null;
 };
 
 const updateDeckJobProgress = async ({ jobId, phase, current, total }) => {
@@ -628,35 +622,21 @@ const processNextDeckJob = async () => {
   return true;
 };
 
-let workerStarted = false;
-let workerBusy = false;
+const deckJobWorker = createJobPoller({
+  name: "deck-jobs",
+  minMs: Number(process.env.DECK_JOB_POLL_MS || 5000),
+  sweep: failTimedOutDeckJobs,
+  cycle: processNextDeckJob,
+});
 
 const startDeckJobWorker = () => {
-  if (workerStarted) return;
   if (!pptMaster.isConfigured()) {
     console.warn(
       "[deck-jobs] PPT_MASTER_SERVICE_URL/KEY not configured; deck job worker is disabled"
     );
     return;
   }
-  workerStarted = true;
-
-  const pollMs = Number(process.env.DECK_JOB_POLL_MS || 5000);
-  const run = async () => {
-    if (workerBusy) return;
-    workerBusy = true;
-    try {
-      await processNextDeckJob();
-    } catch (error) {
-      console.error("[deck-jobs] Worker cycle failed:", error);
-    } finally {
-      workerBusy = false;
-    }
-  };
-
-  const timer = setInterval(run, pollMs);
-  timer.unref?.();
-  run();
+  deckJobWorker.start();
 };
 
 module.exports = {

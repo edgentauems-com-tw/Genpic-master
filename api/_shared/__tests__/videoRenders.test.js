@@ -7,7 +7,6 @@ const videoRenderClient = require("../videoRenderClient");
 const blobStorage = require("../blobStorage");
 
 db.query = vi.fn();
-db.getPool = vi.fn();
 videoRenderClient.renderTimeline = vi.fn();
 videoRenderClient.isConfigured = vi.fn();
 blobStorage.generatedBlobExists = vi.fn();
@@ -16,8 +15,9 @@ const { processNextVideoRender } = require("../videoRenders");
 const { requestVideoRender, resolveProjectVideo } = require("../videoProjects");
 const { VideoRenderError } = videoRenderClient;
 
+let claimed = null;
 const claim = (render) => {
-  const claimed = {
+  claimed = {
     id: "r1",
     project_id: "p1",
     status: "processing",
@@ -25,16 +25,11 @@ const claim = (render) => {
     lock_version: 3,
     ...render,
   };
-  db.getPool.mockReturnValue({
-    connect: async () => ({
-      query: async (sql) => ({ rows: sql.includes("RETURNING renders.*") ? [claimed] : [] }),
-      release: () => {},
-    }),
-  });
 };
 
 const respond = (routes) =>
   db.query.mockImplementation(async (sql) => {
+    if (sql.includes("RETURNING renders.*")) return { rows: claimed ? [claimed] : [] };
     const route = routes.find(([pattern]) => sql.includes(pattern));
     return route ? route[1] : { rowCount: 1, rows: [] };
   });
@@ -80,6 +75,7 @@ const succeededSegments = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  claimed = null;
   videoRenderClient.isConfigured.mockReturnValue(true);
 });
 

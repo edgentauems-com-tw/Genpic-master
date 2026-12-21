@@ -1,4 +1,5 @@
-const { query, getPool } = require("./db");
+const { query } = require("./db");
+const { createJobPoller } = require("./jobPoller");
 const { LlmConfigurationError } = require("./llmModels");
 const { VideoModelError } = require("./videoModelFamilies");
 const { AGENT_ACTIONS, loadAllowedModel } = require("./videoStoryboardAgent");
@@ -36,6 +37,7 @@ const queueStoryboardJob = async ({ tenantId, userId, action, request }) => {
      RETURNING id, action, status, progress`,
     [tenantId, userId, action, JSON.stringify(request)]
   );
+  storyboardJobWorker.wake();
   return jobSummary(result.rows[0]);
 };
 
@@ -49,58 +51,51 @@ const getStoryboardJobForUser = async ({ jobId, tenantId, userId }) => {
   return result.rows[0] ? jobSummary(result.rows[0]) : null;
 };
 
+const sweepStoryboardJobs = async () => {
+  await query(
+    `DELETE FROM video_storyboard_jobs
+     WHERE status IN ('succeeded', 'failed')
+       AND completed_at < now() - make_interval(hours => $1)`,
+    [RETENTION_HOURS]
+  );
+  await query(
+    `UPDATE video_storyboard_jobs
+     SET status = 'failed', error_code = 'storyboard_timeout',
+         error_message = '分鏡 AI 逾時，請重試',
+         locked_at = NULL, completed_at = now(), updated_at = now()
+     WHERE status IN ('queued', 'processing')
+       AND (created_at < now() - make_interval(mins => $1)
+            OR (status = 'processing' AND attempts >= $2
+                AND locked_at < now() - make_interval(mins => $3)))`,
+    [JOB_TIMEOUT_MINUTES, MAX_ATTEMPTS, LOCK_TIMEOUT_MINUTES]
+  );
+};
+
 const claimNextStoryboardJob = async () => {
-  const client = await getPool().connect();
-  try {
-    await client.query("BEGIN");
-    await client.query(
-      `DELETE FROM video_storyboard_jobs
-       WHERE status IN ('succeeded', 'failed')
-         AND completed_at < now() - make_interval(hours => $1)`,
-      [RETENTION_HOURS]
-    );
-    await client.query(
-      `UPDATE video_storyboard_jobs
-       SET status = 'failed', error_code = 'storyboard_timeout',
-           error_message = '分鏡 AI 逾時，請重試',
-           locked_at = NULL, completed_at = now(), updated_at = now()
-       WHERE status IN ('queued', 'processing')
-         AND (created_at < now() - make_interval(mins => $1)
-              OR (status = 'processing' AND attempts >= $2
-                  AND locked_at < now() - make_interval(mins => $3)))`,
-      [JOB_TIMEOUT_MINUTES, MAX_ATTEMPTS, LOCK_TIMEOUT_MINUTES]
-    );
-    const result = await client.query(
-      `WITH candidate AS (
-         SELECT id
-         FROM video_storyboard_jobs
-         WHERE status = 'queued'
-            OR (status = 'processing' AND attempts < $1
-                AND locked_at < now() - make_interval(mins => $2))
-         ORDER BY created_at
-         FOR UPDATE SKIP LOCKED
-         LIMIT 1
-       )
-       UPDATE video_storyboard_jobs AS jobs
-       SET status = 'processing',
-           attempts = jobs.attempts + 1,
-           lock_version = jobs.lock_version + 1,
-           locked_at = now(),
-           started_at = COALESCE(jobs.started_at, now()),
-           updated_at = now()
-       FROM candidate
-       WHERE jobs.id = candidate.id
-       RETURNING jobs.*`,
-      [MAX_ATTEMPTS, LOCK_TIMEOUT_MINUTES]
-    );
-    await client.query("COMMIT");
-    return result.rows[0] || null;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+  const result = await query(
+    `WITH candidate AS (
+       SELECT id
+       FROM video_storyboard_jobs
+       WHERE status = 'queued'
+          OR (status = 'processing' AND attempts < $1
+              AND locked_at < now() - make_interval(mins => $2))
+       ORDER BY created_at
+       FOR UPDATE SKIP LOCKED
+       LIMIT 1
+     )
+     UPDATE video_storyboard_jobs AS jobs
+     SET status = 'processing',
+         attempts = jobs.attempts + 1,
+         lock_version = jobs.lock_version + 1,
+         locked_at = now(),
+         started_at = COALESCE(jobs.started_at, now()),
+         updated_at = now()
+     FROM candidate
+     WHERE jobs.id = candidate.id
+     RETURNING jobs.*`,
+    [MAX_ATTEMPTS, LOCK_TIMEOUT_MINUTES]
+  );
+  return result.rows[0] || null;
 };
 
 // Fenced by lock_version, so a worker whose lock expired cannot overwrite the
@@ -152,41 +147,34 @@ const runStoryboardJob = async (job) => {
   }
 };
 
-let workerStarted = false;
-let claiming = false;
 let running = 0;
 
 // Several jobs run at once: each one mostly waits on the analysis model.
-const startStoryboardJobWorker = () => {
-  if (workerStarted) return;
-  workerStarted = true;
-  const pollMs = Number(process.env.VIDEO_STORYBOARD_JOB_POLL_MS || 1000);
-  const run = async () => {
-    if (claiming) return;
-    claiming = true;
-    try {
-      while (running < MAX_CONCURRENT) {
-        const job = await claimNextStoryboardJob();
-        if (!job) break;
-        running += 1;
-        runStoryboardJob(job)
-          .catch((error) => {
-            console.error("[video-storyboard-jobs] Job update failed:", { jobId: job.id, name: error?.name, code: error?.code });
-          })
-          .finally(() => {
-            running -= 1;
-          });
-      }
-    } catch (error) {
-      console.error("[video-storyboard-jobs] Worker cycle failed:", { name: error?.name, code: error?.code });
-    } finally {
-      claiming = false;
+const storyboardJobWorker = createJobPoller({
+  name: "video-storyboard-jobs",
+  minMs: Number(process.env.VIDEO_STORYBOARD_JOB_POLL_MS || 1000),
+  sweep: sweepStoryboardJobs,
+  cycle: async () => {
+    let claimed = false;
+    while (running < MAX_CONCURRENT) {
+      const job = await claimNextStoryboardJob();
+      if (!job) break;
+      claimed = true;
+      running += 1;
+      runStoryboardJob(job)
+        .catch((error) => {
+          console.error("[video-storyboard-jobs] Job update failed:", { jobId: job.id, name: error?.name, code: error?.code });
+        })
+        .finally(() => {
+          running -= 1;
+          storyboardJobWorker.wake();
+        });
     }
-  };
-  const timer = setInterval(run, pollMs);
-  timer.unref?.();
-  run();
-};
+    return claimed;
+  },
+});
+
+const startStoryboardJobWorker = () => storyboardJobWorker.start();
 
 module.exports = {
   getStoryboardJobForUser,

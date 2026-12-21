@@ -1,4 +1,4 @@
-const { query, getPool } = require("./db");
+const { query } = require("./db");
 const {
   ImageProviderError,
   editGptImage,
@@ -7,7 +7,8 @@ const {
 const { ImageModelError, isTransientImageError, validateImageQuality } = require("./imageModelConfig");
 const { resolveImageModel, withImageModelTransaction } = require("./imageModels");
 const { ensureModelPolicy } = require("./modelPolicy");
-const { settleImageChatTurns } = require("./imageChatTurns");
+const { interruptStaleTurns, settleImageChatTurns } = require("./imageChatTurns");
+const { createJobPoller } = require("./jobPoller");
 const { downloadGeneratedImage, uploadGeneratedImage } = require("./blobStorage");
 const {
   downloadOwnedImage,
@@ -48,7 +49,7 @@ const createImageJob = async ({
     throw new ImageModelError("圖片工作來源設定無效");
   }
 
-  return withImageModelTransaction(tenantId, async (client) => {
+  const job = await withImageModelTransaction(tenantId, async (client) => {
     let selectedModel = model;
     if (model === undefined) {
       const policy = await ensureModelPolicy(tenantId, client);
@@ -100,6 +101,8 @@ const createImageJob = async ({
     if (afterInsert) await afterInsert(client, job);
     return job;
   });
+  imageJobWorker.wake();
+  return job;
 };
 
 const getImageJobForUser = async ({ jobId, tenantId, userId }) => {
@@ -115,29 +118,26 @@ const getImageJobForUser = async ({ jobId, tenantId, userId }) => {
   return result.rows[0] || null;
 };
 
+const failTimedOutImageJobs = () =>
+  query(
+    `UPDATE image_generation_jobs
+     SET status = 'failed',
+         error_code = 'worker_timeout',
+         error_message = CASE
+           WHEN operation = 'edit' THEN '圖片轉換工作逾時，請重新提交'
+           ELSE '圖片生成工作逾時，請重新提交'
+         END,
+         completed_at = now(),
+         updated_at = now()
+     WHERE status = 'processing'
+       AND locked_at < now() - make_interval(mins => $1)
+       AND attempts >= $2`,
+    [LOCK_TIMEOUT_MINUTES, MAX_ATTEMPTS]
+  );
+
 const claimNextImageJob = async () => {
-  const client = await getPool().connect();
-  try {
-    await client.query("BEGIN");
-
-    await client.query(
-      `UPDATE image_generation_jobs
-       SET status = 'failed',
-           error_code = 'worker_timeout',
-           error_message = CASE
-             WHEN operation = 'edit' THEN '圖片轉換工作逾時，請重新提交'
-             ELSE '圖片生成工作逾時，請重新提交'
-           END,
-           completed_at = now(),
-           updated_at = now()
-       WHERE status = 'processing'
-         AND locked_at < now() - make_interval(mins => $1)
-         AND attempts >= $2`,
-      [LOCK_TIMEOUT_MINUTES, MAX_ATTEMPTS]
-    );
-
-    const result = await client.query(
-      `WITH candidate AS (
+  const result = await query(
+    `WITH candidate AS (
          SELECT id
          FROM image_generation_jobs
          WHERE (
@@ -165,17 +165,9 @@ const claimNextImageJob = async () => {
                  jobs.source_upload_id, jobs.source_job_id, jobs.mask_upload_id,
                                   jobs.transparent_background, jobs.tenant_id, jobs.user_id,
                  jobs.attempts`,
-      [LOCK_TIMEOUT_MINUTES, MAX_ATTEMPTS]
-    );
-
-    await client.query("COMMIT");
-    return result.rows[0] || null;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+    [LOCK_TIMEOUT_MINUTES, MAX_ATTEMPTS]
+  );
+  return result.rows[0] || null;
 };
 
 const markImageJobSucceeded = async ({ jobId, attempts, blobName, contentType }) => {
@@ -341,35 +333,30 @@ const processNextImageJob = async () => {
   return true;
 };
 
-let workerStarted = false;
-let workerBusy = false;
-
-const startImageJobWorker = () => {
-  if (workerStarted) return;
-  workerStarted = true;
-
-  const pollMs = Number(process.env.IMAGE_JOB_POLL_MS || 2000);
-  const run = async () => {
-    if (workerBusy) return;
-    workerBusy = true;
+const imageJobWorker = createJobPoller({
+  name: "image-jobs",
+  minMs: Number(process.env.IMAGE_JOB_POLL_MS || 2000),
+  sweep: async () => {
+    await failTimedOutImageJobs();
+    await interruptStaleTurns();
+  },
+  cycle: async () => {
     try {
-      await processNextImageJob();
+      const worked = await processNextImageJob();
       await settleImageChatTurns();
+      return worked;
     } catch (error) {
       console.error("[image-jobs] Worker cycle failed:", {
         code: isTransientImageError(error) ? "transient_io_error" : "worker_cycle_failed",
         status: Number.isInteger(error?.statusCode ?? error?.status)
           ? (error.statusCode ?? error.status) : undefined,
       });
-    } finally {
-      workerBusy = false;
+      return false;
     }
-  };
+  },
+});
 
-  const timer = setInterval(run, pollMs);
-  timer.unref?.();
-  run();
-};
+const startImageJobWorker = () => imageJobWorker.start();
 
 module.exports = {
   createImageJob,

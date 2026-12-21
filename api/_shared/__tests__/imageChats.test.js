@@ -213,7 +213,7 @@ describe("chat turn settlement", () => {
     error_code: null, error_message: null, ...overrides,
   });
   const settleWith = async (images, turn = lockedTurn()) => {
-    db.query.mockResolvedValueOnce({}).mockResolvedValueOnce({ rows: [{ id: turn.id }] });
+    db.query.mockResolvedValueOnce({ rows: [{ id: turn.id }] });
     client.query
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ rows: [turn] })
@@ -262,7 +262,7 @@ describe("chat turn settlement", () => {
   });
 
   it("keeps settling the batch after one turn fails to settle", async () => {
-    db.query.mockResolvedValueOnce({}).mockResolvedValueOnce({ rows: [{ id: "m1" }, { id: "m2" }] });
+    db.query.mockResolvedValueOnce({ rows: [{ id: "m1" }, { id: "m2" }] });
     client.query
       .mockResolvedValueOnce({})
       .mockRejectedValueOnce(new Error("lock failed"))

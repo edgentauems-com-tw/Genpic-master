@@ -137,6 +137,7 @@ describe.skipIf(!databaseUrl)("video queues on isolated PostgreSQL", () => {
     await pool.query("UPDATE video_generation_jobs SET available_at = now()");
     fal.submitVideo.mockRejectedValueOnce(new fal.FoundryFalError("timeout", "video_provider_unavailable", 503, { retryable: true }));
     await jobs.processNextVideoJob();
+    await jobs.sweepVideoJobs();
     expect(await jobs.processNextVideoJob()).toBe(false);
     expect(fal.submitVideo).toHaveBeenCalledTimes(2);
     expect(await rows("SELECT status, error_code FROM video_generation_jobs"))
@@ -197,6 +198,7 @@ describe.skipIf(!databaseUrl)("video queues on isolated PostgreSQL", () => {
       result_blob_name = 'first' WHERE id = $1`, [first.jobId]);
     await pool.query(`UPDATE video_generation_jobs SET status = 'processing', phase = 'submitting',
       attempts = 1, locked_at = now() - interval '6 minutes', started_at = now() WHERE id = $1`, [second.jobId]);
+    await jobs.sweepVideoJobs();
     expect(await jobs.processNextVideoJob()).toBe(false);
     expect(await rows("SELECT error_code FROM video_generation_jobs WHERE id = $1", [second.jobId]))
       .toEqual([{ error_code: "submit_state_lost" }]);

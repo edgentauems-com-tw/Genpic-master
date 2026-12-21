@@ -10,7 +10,6 @@ const videoPolicy = require("../videoPolicy");
 const videoRenderClient = require("../videoRenderClient");
 
 db.query = vi.fn();
-db.getPool = vi.fn();
 blobStorage.uploadGeneratedStream = vi.fn();
 blobStorage.downloadGeneratedImage = vi.fn();
 foundryFal.getVideoRequestStatus = vi.fn();
@@ -25,8 +24,9 @@ videoRenderClient.extractLastFrame = vi.fn();
 const { processNextVideoJob, startVideoJobWorker } = require("../videoJobs");
 const { VideoRenderError } = videoRenderClient;
 
+let claimed = null;
 const claim = (job) => {
-  const claimed = {
+  claimed = {
     id: "j1",
     tenant_id: "t",
     user_id: "u",
@@ -39,16 +39,11 @@ const claim = (job) => {
     previous_job_id: null,
     ...job,
   };
-  db.getPool.mockReturnValue({
-    connect: async () => ({
-      query: async (sql) => ({ rows: sql.includes("RETURNING jobs.*") ? [claimed] : [] }),
-      release: () => {},
-    }),
-  });
 };
 
 const respond = (routes) =>
   db.query.mockImplementation(async (sql) => {
+    if (sql.includes("RETURNING jobs.*")) return { rows: claimed ? [claimed] : [] };
     const route = routes.find(([pattern]) => sql.includes(pattern));
     return route ? route[1] : { rowCount: 1, rows: [] };
   });
@@ -57,6 +52,7 @@ const lastUpdate = () => db.query.mock.calls.at(-1);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  claimed = null;
   videoModels.resolveVideoModel.mockResolvedValue({ family: "kling-v3-pro" });
   videoPolicy.ensureVideoSettings.mockResolvedValue({ submitsPerMinute: 5 });
   foundryFal.getVideoResult.mockResolvedValue({});
@@ -81,7 +77,7 @@ describe("video job worker", () => {
       videoBlobName: "videos/jobs/j1/2.mp4",
       frameBlobName: "videos/jobs/j1/2-last.png",
     });
-    const [, values] = db.query.mock.calls.find(([sql]) => sql.includes("status = 'succeeded'"));
+    const [, values] = db.query.mock.calls.find(([sql]) => sql.includes("status = 'succeeded', phase = 'completed'"));
     expect(values).toEqual(["j1", 2, "videos/jobs/j1/2-last.png"]);
     expect(lastUpdate()[0]).toContain("INSERT INTO video_renders");
   });

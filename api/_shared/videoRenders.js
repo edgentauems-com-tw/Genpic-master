@@ -1,4 +1,5 @@
-const { query, getPool } = require("./db");
+const { query } = require("./db");
+const { createJobPoller } = require("./jobPoller");
 const { getImageJobForUser } = require("./imageJobs");
 const { resolveOwnedImageUpload } = require("./imageUploads");
 const { VideoModelError } = require("./videoModelFamilies");
@@ -66,6 +67,7 @@ const queueVideoRender = async ({ tenantId, userId, projectId }) => {
      ON CONFLICT (project_id) WHERE status <> 'failed' DO NOTHING`,
     [tenantId, userId, projectId]
   );
+  videoRenderWorker.wake();
   return getLatestVideoRender(projectId);
 };
 
@@ -114,59 +116,52 @@ const getSucceededRenderSubtitleBlob = async (projectId) => {
     : null;
 };
 
+const failLostVideoRenders = async () => {
+  await query(
+    `UPDATE video_renders
+     SET status = 'failed', error_code = 'render_timeout',
+         error_message = '影片合併逾時，請重新合併',
+         locked_at = NULL, completed_at = now(), updated_at = now()
+     WHERE status IN ('queued', 'processing')
+       AND created_at < now() - make_interval(mins => $1)`,
+    [RENDER_TIMEOUT_MINUTES]
+  );
+  await query(
+    `UPDATE video_renders
+     SET status = 'failed', error_code = 'render_lost',
+         error_message = '影片合併中斷，請重新合併',
+         locked_at = NULL, completed_at = now(), updated_at = now()
+     WHERE status = 'processing' AND attempts >= $1
+       AND locked_at < now() - make_interval(mins => $2)`,
+    [MAX_ATTEMPTS, LOCK_TIMEOUT_MINUTES]
+  );
+};
+
 const claimNextVideoRender = async () => {
-  const client = await getPool().connect();
-  try {
-    await client.query("BEGIN");
-    await client.query(
-      `UPDATE video_renders
-       SET status = 'failed', error_code = 'render_timeout',
-           error_message = '影片合併逾時，請重新合併',
-           locked_at = NULL, completed_at = now(), updated_at = now()
-       WHERE status IN ('queued', 'processing')
-         AND created_at < now() - make_interval(mins => $1)`,
-      [RENDER_TIMEOUT_MINUTES]
-    );
-    await client.query(
-      `UPDATE video_renders
-       SET status = 'failed', error_code = 'render_lost',
-           error_message = '影片合併中斷，請重新合併',
-           locked_at = NULL, completed_at = now(), updated_at = now()
-       WHERE status = 'processing' AND attempts >= $1
-         AND locked_at < now() - make_interval(mins => $2)`,
-      [MAX_ATTEMPTS, LOCK_TIMEOUT_MINUTES]
-    );
-    const result = await client.query(
-      `WITH candidate AS (
-         SELECT id
-         FROM video_renders
-         WHERE (status = 'queued' AND available_at <= now())
-            OR (status = 'processing' AND attempts < $1
-                AND locked_at < now() - make_interval(mins => $2))
-         ORDER BY created_at
-         FOR UPDATE SKIP LOCKED
-         LIMIT 1
-       )
-       UPDATE video_renders AS renders
-       SET status = 'processing',
-           attempts = renders.attempts + 1,
-           lock_version = renders.lock_version + 1,
-           locked_at = now(),
-           started_at = COALESCE(renders.started_at, now()),
-           updated_at = now()
-       FROM candidate
-       WHERE renders.id = candidate.id
-       RETURNING renders.*`,
-      [MAX_ATTEMPTS, LOCK_TIMEOUT_MINUTES]
-    );
-    await client.query("COMMIT");
-    return result.rows[0] || null;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+  const result = await query(
+    `WITH candidate AS (
+       SELECT id
+       FROM video_renders
+       WHERE (status = 'queued' AND available_at <= now())
+          OR (status = 'processing' AND attempts < $1
+              AND locked_at < now() - make_interval(mins => $2))
+       ORDER BY created_at
+       FOR UPDATE SKIP LOCKED
+       LIMIT 1
+     )
+     UPDATE video_renders AS renders
+     SET status = 'processing',
+         attempts = renders.attempts + 1,
+         lock_version = renders.lock_version + 1,
+         locked_at = now(),
+         started_at = COALESCE(renders.started_at, now()),
+         updated_at = now()
+     FROM candidate
+     WHERE renders.id = candidate.id
+     RETURNING renders.*`,
+    [MAX_ATTEMPTS, LOCK_TIMEOUT_MINUTES]
+  );
+  return result.rows[0] || null;
 };
 
 // Every write after the claim is fenced by lock_version, so a worker whose
@@ -443,33 +438,17 @@ const processNextVideoRender = async () => {
   return true;
 };
 
-let workerStarted = false;
-let workerBusy = false;
-
 // Separate from the video job worker because one render call can take
 // minutes and must not delay segment polling.
-const startVideoRenderWorker = () => {
-  if (workerStarted) return;
-  workerStarted = true;
-  const pollMs = Number(process.env.VIDEO_RENDER_POLL_MS || 3000);
-  const run = async () => {
-    if (workerBusy) return;
-    workerBusy = true;
-    try {
-      await processNextVideoRender();
-    } catch (error) {
-      console.error("[video-renders] Worker cycle failed:", {
-        name: error?.name,
-        code: error?.code,
-      });
-    } finally {
-      workerBusy = false;
-    }
-  };
-  const timer = setInterval(run, pollMs);
-  timer.unref?.();
-  run();
-};
+const videoRenderWorker = createJobPoller({
+  name: "video-renders",
+  minMs: Number(process.env.VIDEO_RENDER_POLL_MS || 3000),
+  sweep: failLostVideoRenders,
+  cycle: processNextVideoRender,
+});
+
+const startVideoRenderWorker = () => videoRenderWorker.start();
+const wakeVideoRenderWorker = () => videoRenderWorker.wake();
 
 module.exports = {
   MAX_ATTEMPTS,
@@ -481,4 +460,5 @@ module.exports = {
   queueCompletedProjectRender,
   queueVideoRender,
   startVideoRenderWorker,
+  wakeVideoRenderWorker,
 };

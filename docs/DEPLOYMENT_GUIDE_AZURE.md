@@ -41,7 +41,7 @@
 - `CORS_ALLOW_ORIGIN=https://<your-swa-domain>,http://localhost:5175`
 - `RATE_LIMIT_PER_MINUTE=60`
 - `API_BODY_LIMIT=100mb`
-- `IMAGE_JOB_POLL_MS=2000`（可選，App Service worker 掃描 queued jobs 的間隔）
+- `IMAGE_JOB_POLL_MS=2000`（可選，App Service worker 有工作時的最短輪詢間隔；閒置時逐步退避至 30 秒，新工作建立時會立即喚醒）
 - `UPLOAD_CLEANUP_ENABLED=true`（可選，清理逾期 staging upload；預設開啟）
 - `UPLOAD_CLEANUP_INTERVAL_MS=3600000`（可選，清理 worker 間隔；預設每小時）
 - `UPLOAD_CLEANUP_BATCH_SIZE=100`（可選，每批上限 500；預設 100）

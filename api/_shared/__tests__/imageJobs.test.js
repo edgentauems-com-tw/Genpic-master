@@ -11,7 +11,6 @@ const modelPolicy = require("../modelPolicy");
 const { ImageModelError } = require("../imageModelConfig");
 
 db.query = vi.fn();
-db.getPool = vi.fn();
 blobStorage.uploadGeneratedImage = vi.fn();
 blobStorage.downloadGeneratedImage = vi.fn();
 gptImage.editGptImage = vi.fn();
@@ -37,9 +36,7 @@ const job = {
 };
 let client;
 const claim = (record = job) => {
-  client.query.mockReset().mockResolvedValue({ rows: [] })
-    .mockResolvedValueOnce({}).mockResolvedValueOnce({})
-    .mockResolvedValueOnce({ rows: record ? [record] : [] }).mockResolvedValueOnce({});
+  db.query.mockResolvedValueOnce({ rows: record ? [record] : [] });
 };
 
 describe("durable catalog-backed image jobs", () => {
@@ -47,7 +44,6 @@ describe("durable catalog-backed image jobs", () => {
     vi.resetAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
     client = { query: vi.fn().mockResolvedValue({ rows: [{ id: "job-1", status: "queued", model: config.modelKey, operation: "generate" }] }), release: vi.fn() };
-    db.getPool.mockReturnValue({ connect: vi.fn().mockResolvedValue(client) });
     db.query.mockResolvedValue({ rows: [], rowCount: 1 });
     imageModels.withImageModelTransaction.mockImplementation(async (_tenant, action) => action(client));
     modelPolicy.ensureModelPolicy.mockResolvedValue({ defaultModel: config.modelKey, defaultEditModel: config.modelKey, allowedModels: [config.modelKey] });
@@ -201,8 +197,8 @@ describe("durable catalog-backed image jobs", () => {
         imageBase64: Buffer.from("source").toString("base64"),
       }));
     }
-    expect(client.query.mock.calls[2][0]).toContain("FOR UPDATE SKIP LOCKED");
-    expect(client.query.mock.calls[2][0]).not.toContain("model =");
+    expect(db.query.mock.calls[0][0]).toContain("FOR UPDATE SKIP LOCKED");
+    expect(db.query.mock.calls[0][0]).not.toContain("model =");
     expect(db.query.mock.calls.at(-1)).toEqual([
       expect.stringContaining("AND attempts = $4"),
       [job.id, `jobs/${job.id}/1.png`, "image/png", 1],
@@ -214,7 +210,7 @@ describe("durable catalog-backed image jobs", () => {
     imageModels.resolveImageModel.mockRejectedValue(new ImageModelError("Not configured", "image_model_not_configured", 503));
     await processNextImageJob();
     expect(gptImage.generateGptImage).not.toHaveBeenCalled();
-    expect(db.query.mock.calls[0]).toEqual([
+    expect(db.query.mock.calls[1]).toEqual([
       expect.stringContaining("status = 'failed'"), [job.id, "image_model_not_configured", "Not configured", 1],
     ]);
   });
@@ -223,7 +219,7 @@ describe("durable catalog-backed image jobs", () => {
     claim({ ...job, quality: null });
     await processNextImageJob();
     expect(gptImage.generateGptImage).not.toHaveBeenCalled();
-    expect(db.query.mock.calls[0][0]).toContain("status = 'failed'");
+    expect(db.query.mock.calls[1][0]).toContain("status = 'failed'");
   });
 
   it("edits an owned succeeded source job with its stored result", async () => {
@@ -233,7 +229,7 @@ describe("durable catalog-backed image jobs", () => {
     });
     blobStorage.downloadGeneratedImage.mockResolvedValue(Buffer.from("previous"));
     await processNextImageJob();
-    expect(db.query.mock.calls[0][1]).toEqual(["source-job", job.tenant_id, job.user_id]);
+    expect(db.query.mock.calls[1][1]).toEqual(["source-job", job.tenant_id, job.user_id]);
     expect(imageUploads.resolveOwnedImageUpload).not.toHaveBeenCalled();
     expect(gptImage.editGptImage).toHaveBeenCalledWith(expect.objectContaining({
       imageBase64: Buffer.from("previous").toString("base64"),
@@ -245,7 +241,7 @@ describe("durable catalog-backed image jobs", () => {
     db.query.mockResolvedValueOnce({ rows: [] });
     await processNextImageJob();
     expect(gptImage.editGptImage).not.toHaveBeenCalled();
-    expect(db.query.mock.calls[1][1][1]).toBe("source_job_not_found");
+    expect(db.query.mock.calls[2][1][1]).toBe("source_job_not_found");
   });
 
   it("rechecks mask ownership at execution and sends it with the source", async () => {
@@ -270,7 +266,7 @@ describe("durable catalog-backed image jobs", () => {
       .mockResolvedValueOnce(null);
     await processNextImageJob();
     expect(gptImage.editGptImage).not.toHaveBeenCalled();
-    expect(db.query.mock.calls[0][1][1]).toBe("mask_not_found");
+    expect(db.query.mock.calls[1][1][1]).toBe("mask_not_found");
   });
 
   it("rechecks upload ownership at execution and fails missing sources without retry", async () => {
@@ -279,7 +275,7 @@ describe("durable catalog-backed image jobs", () => {
     await processNextImageJob();
     expect(gptImage.editGptImage).not.toHaveBeenCalled();
     expect(imageUploads.downloadOwnedImage).not.toHaveBeenCalled();
-    expect(db.query.mock.calls[0][1][1]).toBe("upload_not_found");
+    expect(db.query.mock.calls[1][1][1]).toBe("upload_not_found");
   });
 
   it.each([
@@ -291,9 +287,9 @@ describe("durable catalog-backed image jobs", () => {
     claim({ ...job, attempts });
     gptImage.generateGptImage.mockRejectedValue(Object.assign(new Error("secret provider body"), { retryable, status: 503 }));
     await processNextImageJob();
-    expect(db.query.mock.calls[0][0]).toContain(`status = '${status}'`);
-    expect(db.query.mock.calls[0][0]).toContain("AND attempts =");
-    expect(db.query.mock.calls[0][1].at(-1)).toBe(attempts);
+    expect(db.query.mock.calls[1][0]).toContain(`status = '${status}'`);
+    expect(db.query.mock.calls[1][0]).toContain("AND attempts =");
+    expect(db.query.mock.calls[1][1].at(-1)).toBe(attempts);
     expect(JSON.stringify(db.query.mock.calls)).not.toContain("secret provider body");
     expect(JSON.stringify(console.error.mock.calls)).not.toContain("secret provider body");
   });
@@ -307,10 +303,10 @@ describe("durable catalog-backed image jobs", () => {
     claim();
     blobStorage.uploadGeneratedImage.mockRejectedValue(Object.assign(new Error("private storage message"), details));
     await processNextImageJob();
-    expect(db.query.mock.calls[0]).toEqual([
+    expect(db.query.mock.calls[1]).toEqual([
       expect.stringContaining("status = 'queued'"), [job.id, 5, 1],
     ]);
-    expect(db.query.mock.calls[0][0]).toContain("AND attempts = $3");
+    expect(db.query.mock.calls[1][0]).toContain("AND attempts = $3");
     expect(JSON.stringify(console.error.mock.calls)).not.toContain("private storage message");
   });
 
@@ -318,7 +314,7 @@ describe("durable catalog-backed image jobs", () => {
     claim();
     imageModels.resolveImageModel.mockRejectedValue(Object.assign(new Error("private DB message"), { code: "ECONNRESET" }));
     await processNextImageJob();
-    expect(db.query.mock.calls[0][0]).toContain("status = 'queued'");
+    expect(db.query.mock.calls[1][0]).toContain("status = 'queued'");
     expect(gptImage.generateGptImage).not.toHaveBeenCalled();
   });
 
@@ -332,7 +328,7 @@ describe("durable catalog-backed image jobs", () => {
     claim();
     blobStorage.uploadGeneratedImage.mockRejectedValue(Object.assign(new Error("private storage message"), details));
     await processNextImageJob();
-    expect(db.query.mock.calls[0][0]).toContain("status = 'failed'");
+    expect(db.query.mock.calls[1][0]).toContain("status = 'failed'");
     expect(console.error).toHaveBeenCalledWith("[image-jobs] Job failed permanently:", expect.objectContaining({
       code: "generation_failed",
     }));
@@ -346,7 +342,7 @@ describe("durable catalog-backed image jobs", () => {
       new gptImage.ImageProviderError("圖片服務請求失敗 (400)", "image_provider_error", 400, false)
     );
     await processNextImageJob();
-    expect(db.query.mock.calls[0]).toEqual([
+    expect(db.query.mock.calls[1]).toEqual([
       expect.stringContaining("status = 'failed'"),
       [job.id, "image_provider_error", "圖片服務請求失敗 (400)", 1],
     ]);
@@ -358,7 +354,7 @@ describe("durable catalog-backed image jobs", () => {
       code: "image_provider_response", status: 502, retryable: false,
     }));
     await processNextImageJob();
-    expect(db.query.mock.calls[0][0]).toContain("status = 'failed'");
+    expect(db.query.mock.calls[1][0]).toContain("status = 'failed'");
   });
 
   it("bounds transient storage retries and logs only a safe code and status", async () => {
@@ -367,8 +363,8 @@ describe("durable catalog-backed image jobs", () => {
       statusCode: 503, code: "private storage code",
     }));
     await processNextImageJob();
-    expect(db.query.mock.calls[0][0]).toContain("status = 'failed'");
-    expect(db.query.mock.calls[0][1].at(-1)).toBe(3);
+    expect(db.query.mock.calls[1][0]).toContain("status = 'failed'");
+    expect(db.query.mock.calls[1][1].at(-1)).toBe(3);
     expect(console.error).toHaveBeenCalledWith("[image-jobs] Job failed permanently:", {
       jobId: job.id, attempts: 3, code: "transient_io_exhausted", status: 503,
     });
@@ -381,8 +377,8 @@ describe("durable catalog-backed image jobs", () => {
     expect(blobStorage.uploadGeneratedImage).toHaveBeenCalledWith({
       blobName: `jobs/${job.id}/1.png`, source: "data:image/png;base64,result",
     });
-    expect(db.query.mock.calls[0][0]).toContain("AND attempts = $4");
-    expect(db.query.mock.calls[0][1][3]).toBe(1);
+    expect(db.query.mock.calls[1][0]).toContain("AND attempts = $4");
+    expect(db.query.mock.calls[1][1][3]).toBe(1);
   });
 
   it("scopes status/history lookups to both owner identifiers", async () => {
@@ -399,6 +395,5 @@ describe("durable catalog-backed image jobs", () => {
     claim(null);
     await expect(processNextImageJob()).resolves.toBe(false);
     expect(imageModels.resolveImageModel).not.toHaveBeenCalled();
-    expect(client.release).toHaveBeenCalled();
   });
 });

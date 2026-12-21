@@ -142,7 +142,7 @@
      - 格式：`@Microsoft.KeyVault(SecretUri=<SecretIdentifier>)`
    - `EMBEDDING_MODEL` = `embed-v-4-0`
    - `BLOB_CONTAINER_GENERATED` = `generated`
-   - `IMAGE_JOB_POLL_MS` = `2000`（可選）
+   - `IMAGE_JOB_POLL_MS` = `2000`（可選，worker 最短輪詢間隔；閒置時退避至 30 秒）
    - `SECRET_ENCRYPTION_KEY` = Key Vault Secret Reference（64 字元 hex，代表 32 bytes；加密圖片／分析模型 API 金鑰與 LINE token）
    - `ADMIN_EMAILS` = Comma-separated admin email list
    - `AUTH_DISABLED` = `false`

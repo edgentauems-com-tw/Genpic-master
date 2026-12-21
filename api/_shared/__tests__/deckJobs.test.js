@@ -16,7 +16,6 @@ const blobStorage = require("../blobStorage");
 const { DEFAULT_DESIGN_SYSTEM } = require("../deckDesign");
 
 db.query = vi.fn();
-db.getPool = vi.fn();
 uploads.getOwnedUpload = vi.fn();
 uploadStorage.downloadUploadBuffer = vi.fn();
 documentParser.parseDocumentBuffer = vi.fn();
@@ -238,18 +237,14 @@ describe("deck job pinned image model", () => {
     input_kind: "topic", topic: "AI strategy", slide_count: 4, image_density: "key",
     image_model_key: "gpt-image-2.5-flare", attempts: 1,
   };
-  let workerClient;
+  let claimed;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    db.query.mockResolvedValue({ rows: [] });
-    workerClient = {
-      query: vi.fn().mockImplementation(async (sql) => ({
-        rows: sql.includes("WITH candidate AS") ? [job] : [],
-      })),
-      release: vi.fn(),
-    };
-    db.getPool.mockReturnValue({ connect: vi.fn().mockResolvedValue(workerClient) });
+    claimed = job;
+    db.query.mockImplementation(async (sql) => ({
+      rows: sql.includes("WITH candidate AS") ? [claimed] : [],
+    }));
     modelPolicy.ensureModelPolicy.mockResolvedValue({
       allowedModels: ["different-model"], defaultModel: "different-model",
     });
@@ -275,7 +270,7 @@ describe("deck job pinned image model", () => {
 
   it("claims and propagates the saved model even after tenant policy changes", async () => {
     expect(await processNextDeckJob()).toBe(true);
-    const claimSql = workerClient.query.mock.calls.find(([sql]) => sql.includes("WITH candidate AS"))[0];
+    const claimSql = db.query.mock.calls.find(([sql]) => sql.includes("WITH candidate AS"))[0];
     expect(claimSql).toContain("jobs.image_model_key");
     expect(claimSql).toContain("FOR UPDATE SKIP LOCKED");
     expect(claimSql).not.toContain("gpt-image-2");
@@ -298,9 +293,7 @@ describe("deck job pinned image model", () => {
     try {
       await processNextDeckJob();
       expect(db.query.mock.calls.some(([sql]) => sql.includes("SET status = 'queued'"))).toBe(true);
-      workerClient.query.mockImplementation(async (sql) => ({
-        rows: sql.includes("WITH candidate AS") ? [{ ...job, attempts: 2 }] : [],
-      }));
+      claimed = { ...job, attempts: 2 };
       await processNextDeckJob();
       expect(deckImages.generateDeckImages).toHaveBeenCalledTimes(2);
       expect(deckImages.generateDeckImages.mock.calls.map(([args]) => args.modelKey))
@@ -314,9 +307,7 @@ describe("deck job pinned image model", () => {
   });
 
   it("passes a null admission key unchanged when a late outline asks for pictures", async () => {
-    workerClient.query.mockImplementation(async (sql) => ({
-      rows: sql.includes("WITH candidate AS") ? [{ ...job, image_model_key: null }] : [],
-    }));
+    claimed = { ...job, image_model_key: null };
     deckImages.generateDeckImages.mockImplementation(async ({ onProgress }) => {
       await onProgress({ step: "images", status: "failed", detail: "image model not configured" });
       return {};

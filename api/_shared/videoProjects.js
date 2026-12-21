@@ -16,13 +16,14 @@ const {
   storyboardNeedsRender,
 } = require("./videoStoryboard");
 const videoRenderClient = require("./videoRenderClient");
-const { countAdmittedToday, expiredElementError } = require("./videoJobs");
+const { countAdmittedToday, expiredElementError, wakeVideoJobWorker } = require("./videoJobs");
 const {
   getLatestVideoRender,
   getSucceededRenderBlob,
   getSucceededRenderSubtitleBlob,
   queueCompletedProjectRender,
   queueVideoRender,
+  wakeVideoRenderWorker,
 } = require("./videoRenders");
 
 const UUID_PATTERN =
@@ -300,7 +301,7 @@ const createVideoProject = async ({
     storyboard: initialStoryboard,
   });
 
-  return withVideoModelTransaction(tenantId, async (client) => {
+  const created = await withVideoModelTransaction(tenantId, async (client) => {
     const unlimited = skipAdmission ? true : await assertEnabledUser({ client, tenantId, userId });
     const settings = await ensureVideoSettings(tenantId, client);
     if (!skipAdmission && !settings.allowedModels.includes(modelKey)) {
@@ -426,6 +427,9 @@ const createVideoProject = async ({
       })),
     };
   });
+  if (created.segments.some((segment) => !segment.reused)) wakeVideoJobWorker();
+  else if (created.needsRender) wakeVideoRenderWorker();
+  return created;
 };
 
 const projectStatus = (segments) => {
@@ -565,6 +569,7 @@ const retryVideoProject = async ({ projectId, tenantId, userId }) => {
       [failed.rows.map((row) => row.id)]
     );
   });
+  wakeVideoJobWorker();
   return getVideoProjectForUser({ projectId, tenantId, userId });
 };
 

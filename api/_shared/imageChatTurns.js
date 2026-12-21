@@ -121,9 +121,8 @@ const settleTurn = async (messageId) => {
   }
 };
 
-/** Settles turns whose image jobs all finished and interrupts abandoned replies. */
+/** Settles turns whose image jobs all finished. */
 const settleImageChatTurns = async () => {
-  await interruptStaleTurns();
   const ready = await query(
     `SELECT m.id
      FROM image_chat_messages m
@@ -154,5 +153,6 @@ const settleImageChatTurns = async () => {
 module.exports = {
   RESPONDING_TIMEOUT_MINUTES,
   imageJobImagePath,
+  interruptStaleTurns,
   settleImageChatTurns,
 };

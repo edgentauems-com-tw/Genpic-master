@@ -1,5 +1,5 @@
 const sharp = require("sharp");
-const { query, getPool } = require("./db");
+const { query } = require("./db");
 const { downloadGeneratedImage, uploadGeneratedStream } = require("./blobStorage");
 const { downloadOwnedImage, resolveOwnedImageUpload } = require("./imageUploads");
 const { getImageJobForUser } = require("./imageJobs");
@@ -20,7 +20,8 @@ const { resolveVideoModel, withVideoModelTransaction } = require("./videoModels"
 const { ensureVideoSettings } = require("./videoPolicy");
 const { compileStoryboard, normalizeStoryboard } = require("./videoStoryboard");
 const { VideoRenderError, extractLastFrame } = require("./videoRenderClient");
-const { queueCompletedProjectRender } = require("./videoRenders");
+const { queueCompletedProjectRender, wakeVideoRenderWorker } = require("./videoRenders");
+const { createJobPoller } = require("./jobPoller");
 
 const WORKER_CONCURRENCY = 3;
 const MAX_SUBMIT_ATTEMPTS = 3;
@@ -62,59 +63,61 @@ const getVideoJobForUser = async ({ jobId, tenantId, userId }) => {
   return result.rows[0] || null;
 };
 
+const sweepVideoJobs = async () => {
+  // A chained segment's clock starts when it is first claimed, because it
+  // waits for the segments before it.
+  await query(
+    `UPDATE video_generation_jobs
+     SET status = 'failed', phase = 'completed',
+         error_code = 'worker_timeout',
+         error_message = '影片生成工作逾時，請重新提交',
+         locked_at = NULL, completed_at = now(), updated_at = now()
+     WHERE status IN ('queued', 'processing') AND phase <> 'submitting'
+       AND COALESCE(started_at, CASE WHEN previous_job_id IS NULL THEN created_at END)
+           < now() - make_interval(mins => $1)`,
+    [JOB_TIMEOUT_MINUTES]
+  );
+  await query(
+    `UPDATE video_generation_jobs
+     SET status = 'failed', phase = 'completed',
+         error_code = 'submit_state_lost',
+         error_message = '送出狀態無法確認，請在確認帳單後重新提交',
+         locked_at = NULL, completed_at = now(), updated_at = now()
+     WHERE status = 'processing' AND phase = 'submitting'
+       AND provider_request_id IS NULL
+       AND (locked_at < now() - make_interval(mins => $1)
+            OR started_at < now() - make_interval(mins => $2))`,
+    [LOCK_TIMEOUT_MINUTES, JOB_TIMEOUT_MINUTES]
+  );
+  await query(
+    `UPDATE video_generation_jobs AS jobs
+     SET status = 'cancelled', phase = 'completed', completed_at = now(), updated_at = now(),
+         error_code = NULL, error_message = NULL
+     WHERE jobs.status = 'queued' AND jobs.provider_request_id IS NULL
+       AND EXISTS (
+         SELECT 1 FROM video_generation_jobs stopped
+         WHERE stopped.project_id = jobs.project_id AND stopped.status = 'cancelled'
+       )`
+  );
+  await query(
+    `UPDATE video_generation_jobs AS jobs
+     SET status = 'failed', phase = 'completed',
+         error_code = 'previous_segment_failed',
+         error_message = '同一支影片的其他段生成失敗，此段已停止',
+         locked_at = NULL, completed_at = now(), updated_at = now()
+     WHERE jobs.status = 'queued'
+       AND EXISTS (
+         SELECT 1 FROM video_generation_jobs failed
+         WHERE failed.project_id = jobs.project_id AND failed.status = 'failed'
+       )`
+  );
+};
+
+// Claimable rows exclude submitting jobs whose state was lost and segments of
+// stopped projects, so the sweep only settles their visible status later.
 const claimNextVideoJob = async () => {
-  const client = await getPool().connect();
-  try {
-    await client.query("BEGIN");
-    // A chained segment's clock starts when it is first claimed, because it
-    // waits for the segments before it.
-    await client.query(
-      `UPDATE video_generation_jobs
-       SET status = 'failed', phase = 'completed',
-           error_code = 'worker_timeout',
-           error_message = '影片生成工作逾時，請重新提交',
-           locked_at = NULL, completed_at = now(), updated_at = now()
-       WHERE status IN ('queued', 'processing') AND phase <> 'submitting'
-         AND COALESCE(started_at, CASE WHEN previous_job_id IS NULL THEN created_at END)
-             < now() - make_interval(mins => $1)`,
-      [JOB_TIMEOUT_MINUTES]
-    );
-    await client.query(
-      `UPDATE video_generation_jobs
-       SET status = 'failed', phase = 'completed',
-           error_code = 'submit_state_lost',
-           error_message = '送出狀態無法確認，請在確認帳單後重新提交',
-           locked_at = NULL, completed_at = now(), updated_at = now()
-       WHERE status = 'processing' AND phase = 'submitting'
-         AND provider_request_id IS NULL
-         AND (locked_at < now() - make_interval(mins => $1)
-              OR started_at < now() - make_interval(mins => $2))`,
-      [LOCK_TIMEOUT_MINUTES, JOB_TIMEOUT_MINUTES]
-    );
-    await client.query(
-      `UPDATE video_generation_jobs AS jobs
-       SET status = 'cancelled', phase = 'completed', completed_at = now(), updated_at = now(),
-           error_code = NULL, error_message = NULL
-       WHERE jobs.status = 'queued' AND jobs.provider_request_id IS NULL
-         AND EXISTS (
-           SELECT 1 FROM video_generation_jobs stopped
-           WHERE stopped.project_id = jobs.project_id AND stopped.status = 'cancelled'
-         )`
-    );
-    await client.query(
-      `UPDATE video_generation_jobs AS jobs
-       SET status = 'failed', phase = 'completed',
-           error_code = 'previous_segment_failed',
-           error_message = '同一支影片的其他段生成失敗，此段已停止',
-           locked_at = NULL, completed_at = now(), updated_at = now()
-       WHERE jobs.status = 'queued'
-         AND EXISTS (
-           SELECT 1 FROM video_generation_jobs failed
-           WHERE failed.project_id = jobs.project_id AND failed.status = 'failed'
-         )`
-    );
-    const result = await client.query(
-      `WITH candidate AS (
+  const result = await query(
+    `WITH candidate AS (
          SELECT id
          FROM video_generation_jobs AS waiting
          WHERE
@@ -153,16 +156,9 @@ const claimNextVideoJob = async () => {
        FROM candidate
        WHERE jobs.id = candidate.id
        RETURNING jobs.*`,
-      [LOCK_TIMEOUT_MINUTES]
-    );
-    await client.query("COMMIT");
-    return result.rows[0] || null;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+    [LOCK_TIMEOUT_MINUTES]
+  );
+  return result.rows[0] || null;
 };
 
 const updateByLock = async ({
@@ -452,20 +448,21 @@ const storeVideoResult = async (job, model) => {
         frameBlobName: `videos/jobs/${job.id}/${job.lock_version}-last.png`,
       })
     : null;
-  await withVideoModelTransaction(job.tenant_id, async (client) => {
+  const queued = await withVideoModelTransaction(job.tenant_id, async (client) => {
     const finished = await updateByLock({
       db: client, job,
       sql: `status = 'succeeded', phase = 'completed', last_frame_blob_name = $3,
             error_code = NULL, error_message = NULL, locked_at = NULL, completed_at = now()`,
       values: [lastFrame?.blobName || null],
     });
-    if (finished.rowCount) await queueCompletedProjectRender(client, job.project_id);
+    if (!finished.rowCount) return false;
+    await queueCompletedProjectRender(client, job.project_id);
+    return true;
   });
+  if (queued) wakeVideoRenderWorker();
 };
 
-const processNextVideoJob = async () => {
-  const job = await claimNextVideoJob();
-  if (!job) return false;
+const runVideoJob = async (job) => {
   try {
     const model = await resolveVideoModel({
       tenantId: job.tenant_id,
@@ -497,12 +494,12 @@ const processNextVideoJob = async () => {
         elementImages: await loadElementImages(job, compiled.elements),
       });
       await dispatchVideo(job, model, request);
-      return true;
+      return;
     }
 
     if (job.phase === "storing") {
       await storeVideoResult(job, model);
-      return true;
+      return;
     }
 
     const status = await getVideoRequestStatus({
@@ -512,40 +509,55 @@ const processNextVideoJob = async () => {
     });
     if (status !== "COMPLETED") {
       await deferVideoJob({ job, seconds: POLL_DELAY_SECONDS });
-      return true;
+      return;
     }
     const storing = await updateByLock({
       job,
       sql: "phase = 'storing', next_poll_at = now(), locked_at = now()",
     });
-    if (!storing.rowCount) return true;
+    if (!storing.rowCount) return;
     job.phase = "storing";
     await storeVideoResult(job, model);
   } catch (error) {
     await markVideoFailure({ job, error });
   }
+};
+
+const processNextVideoJob = async () => {
+  const job = await claimNextVideoJob();
+  if (!job) return false;
+  await runVideoJob(job);
   return true;
 };
 
-let workerStarted = false;
+let active = 0;
 
-const startVideoJobWorker = () => {
-  if (workerStarted) return;
-  workerStarted = true;
-  const pollMs = Number(process.env.VIDEO_JOB_POLL_MS || 2000);
-  let active = 0;
-  const run = () => {
+const videoJobWorker = createJobPoller({
+  name: "video-jobs",
+  minMs: Number(process.env.VIDEO_JOB_POLL_MS || 2000),
+  sweep: sweepVideoJobs,
+  cycle: async () => {
+    let claimed = false;
     while (active < WORKER_CONCURRENCY) {
-      active++;
-      processNextVideoJob().catch((error) => {
-        console.error("[video-jobs] Worker cycle failed:", { name: error?.name, code: error?.code });
-      }).finally(() => { active--; });
+      const job = await claimNextVideoJob();
+      if (!job) break;
+      claimed = true;
+      active += 1;
+      runVideoJob(job)
+        .catch((error) => {
+          console.error("[video-jobs] Job update failed:", { jobId: job.id, name: error?.name, code: error?.code });
+        })
+        .finally(() => {
+          active -= 1;
+          videoJobWorker.wake();
+        });
     }
-  };
-  const timer = setInterval(run, pollMs);
-  timer.unref?.();
-  run();
-};
+    return claimed;
+  },
+});
+
+const startVideoJobWorker = () => videoJobWorker.start();
+const wakeVideoJobWorker = () => videoJobWorker.wake();
 
 module.exports = {
   countAdmittedToday,
@@ -555,4 +567,6 @@ module.exports = {
   previousFrameBlobName,
   processNextVideoJob,
   startVideoJobWorker,
+  sweepVideoJobs,
+  wakeVideoJobWorker,
 };
