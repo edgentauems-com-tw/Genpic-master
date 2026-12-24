@@ -11,7 +11,7 @@
     "enable-cors": "node scripts/enable-cors.js"
   },
   "dependencies": {
-    "@azure/msal-node": "^3.8.3",
+    "@azure/msal-node": "^7.2.5",
     "@azure/storage-blob": "^12.27.0",
     "@firecrawl/anydoc": "0.1.8",
     "@scalar/express-api-reference": "^0.10.13",
@@ -19,12 +19,11 @@
     "eventsource-parser": "^4.1.2",
     "express": "^5.1.0",
     "fast-xml-parser": "^5.12.1",
-    "google-auth-library": "^10.5.0",
+    "google-auth-library": "^10.9.1",
     "jszip": "^3.10.2",
     "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
     "partial-json": "^0.1.7",
     "pg": "^8.13.3",
-    "pptxgenjs": "^3.12.0",
     "sharp": "^0.35.5",
     "unpdf": "^2.2.3"
   }

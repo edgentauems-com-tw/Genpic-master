@@ -155,6 +155,7 @@ const redeemEntraAuthorizationCode = async ({ code, state, expectedState }) => {
     code,
     redirectUri,
     scopes: ENTRA_SCOPES,
+    nonce: parsedState.nonce,
   });
 
   const claims = tokenResponse.idTokenClaims || {};

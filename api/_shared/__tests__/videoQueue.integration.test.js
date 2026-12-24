@@ -147,11 +147,18 @@ describe.skipIf(!databaseUrl)("video queues on isolated PostgreSQL", () => {
 
   it("keeps an accepted request polling if its database acknowledgement is lost", async () => {
     const { projectId } = await create(1);
-    db.query.mockImplementationOnce(async (sql, params) => {
-      await pool.query(sql, params);
-      throw new Error("connection lost after commit");
+    let acknowledgementLost = false;
+    db.query.mockImplementation(async (sql, params) => {
+      const result = await pool.query(sql, params);
+      if (!acknowledgementLost && sql.includes("provider_request_id = $3")) {
+        acknowledgementLost = true;
+        throw new Error("connection lost after commit");
+      }
+      return result;
     });
     await jobs.processNextVideoJob();
+    db.query.mockImplementation((sql, params) => pool.query(sql, params));
+    expect(acknowledgementLost).toBe(true);
     expect(fal.submitVideo).toHaveBeenCalledTimes(1);
     const [saved] = await rows("SELECT status, phase, provider_request_id FROM video_generation_jobs");
     expect(saved).toMatchObject({ status: "processing", phase: "polling", provider_request_id: expect.any(String) });
@@ -167,15 +174,15 @@ describe.skipIf(!databaseUrl)("video queues on isolated PostgreSQL", () => {
     const original = (await projects.getVideoProjectForUser(params)).render;
     expect(original.status).toBe("queued");
     expect(await run(2, () => projects.requestVideoRender(params))).toEqual([original, original]);
-    renderer.concatSegments.mockRejectedValueOnce(new renderer.VideoRenderError("error", "video_render_failed"));
+    renderer.renderTimeline.mockRejectedValueOnce(new renderer.VideoRenderError("error", "video_render_failed"));
     await renders.processNextVideoRender();
     expect(await rows("SELECT id FROM history")).toEqual([]);
     const retried = await run(2, () => projects.requestVideoRender(params));
     expect(retried[0].renderId).not.toBe(original.renderId);
     expect(retried[1]).toEqual(retried[0]);
     await run(2, renders.processNextVideoRender);
-    expect(renderer.concatSegments).toHaveBeenLastCalledWith(expect.objectContaining({
-      segmentBlobNames: segments.map((s) => s.jobId),
+    expect(renderer.renderTimeline).toHaveBeenLastCalledWith(expect.objectContaining({
+      clips: segments.map((s) => expect.objectContaining({ kind: "video", blobName: s.jobId })),
     }));
     const finished = await projects.requestVideoRender(params);
     expect(finished).toMatchObject({ status: "succeeded", renderId: retried[0].renderId });
@@ -209,7 +216,7 @@ describe.skipIf(!databaseUrl)("video queues on isolated PostgreSQL", () => {
     await setStoring();
     await jobs.processNextVideoJob();
     // The first caller finishes after a second worker reclaimed and completed the render.
-    renderer.concatSegments.mockImplementationOnce(async ({ outputBlobName }) => {
+    renderer.renderTimeline.mockImplementationOnce(async ({ outputBlobName }) => {
       await pool.query("UPDATE video_renders SET locked_at = now() - interval '11 minutes'");
       expect(await renders.processNextVideoRender()).toBe(true);
       return { blobName: outputBlobName, sizeBytes: 1, durationSeconds: 1 };
