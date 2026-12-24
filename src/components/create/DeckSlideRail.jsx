@@ -17,7 +17,7 @@ export default function DeckSlideRail({
   total = 0,
   slides = [],
   previews = {},
-  activeSlideNumber = null,
+  activeSlideNumbers = [],
   selectedSlideNumber = null,
   onSelect,
 }) {
@@ -41,7 +41,7 @@ export default function DeckSlideRail({
           {pages.map((slideNumber) => {
             const preview = previews[slideNumber];
             const title = titleBySlide.get(slideNumber) || preview?.title || "";
-            const isAuthoring = activeSlideNumber === slideNumber;
+            const isAuthoring = activeSlideNumbers.includes(slideNumber);
             const isSelected = selectedSlideNumber === slideNumber;
 
             return (

@@ -15,18 +15,18 @@ describe("DeckSlideRail", () => {
   it("shows a row for every planned page and a thumbnail only for authored ones", () => {
     render(
       <DeckSlideRail
-        total={3}
+        total={4}
         slides={[{ slideNumber: 1, revision: 1, title: "封面" }]}
         previews={{ 1: { revision: 1, title: "封面", url: "blob:slide-1" } }}
-        activeSlideNumber={2}
+        activeSlideNumbers={[2, 3]}
       />
     );
 
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
-    expect(screen.getByText("1/3")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByText("1/4")).toBeInTheDocument();
     expect(screen.getByAltText("第 1 頁預覽")).toHaveAttribute("src", "blob:slide-1");
     expect(screen.queryByAltText("第 2 頁預覽")).not.toBeInTheDocument();
-    expect(screen.getByText("設計中…")).toBeInTheDocument();
+    expect(screen.getAllByText("設計中…")).toHaveLength(2);
     expect(screen.getByText("尚未產出")).toBeInTheDocument();
   });
 

@@ -20,6 +20,55 @@ const outline = {
   ],
 };
 
+const deckOf = (count) => ({
+  title: "AI 策略",
+  slides: Array.from({ length: count }, (_, index) => ({
+    ...outline.slides[0],
+    slide_number: index + 1,
+    title: `頁面${index + 1}`,
+  })),
+});
+
+describe("authorDeck parallel authoring", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pptMaster.writeSlide.mockResolvedValue({});
+    pptMaster.checkDeck.mockResolvedValue({ passed: true, files: [], projectIssues: [] });
+  });
+
+  it("authors pages side by side, keeps each in its own file and never reports progress backwards", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    llmRuntime.generateJson.mockImplementation(async ({ userMessage }) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      const page = Number(userMessage.match(/頁面(\d)/)[1]);
+      await new Promise((resolve) => setTimeout(resolve, (6 - page) * 5));
+      inFlight -= 1;
+      return { svg: svg.replace("標題", `內容${page}`) };
+    });
+    const progress = [];
+
+    await authorDeck({
+      deckId: "deck",
+      outline: deckOf(5),
+      systemMessage: "",
+      llm: {},
+      onProgress: async (event) => progress.push(event),
+    });
+
+    expect(peak).toBe(3);
+    const written = Object.fromEntries(
+      pptMaster.writeSlide.mock.calls.map(([{ name, content }]) => [name, content.match(/內容\d/)[0]])
+    );
+    expect(Object.values(Object.fromEntries(Object.entries(written).sort()))).toEqual([
+      "內容1", "內容2", "內容3", "內容4", "內容5",
+    ]);
+    const counts = progress.filter((event) => event.step === "slides" && event.current != null).map((event) => event.current);
+    expect(counts).toEqual([0, 1, 2, 3, 4, 5, 5]);
+  });
+});
+
 describe("authorDeck quality gate", () => {
   beforeEach(() => {
     vi.clearAllMocks();

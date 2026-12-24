@@ -14,14 +14,14 @@ import DeckSlideRail from "./DeckSlideRail";
 /**
  * 生成中與完成後的右側舞台：上方是目前檢視的整頁大圖，下方是縮圖列。
  *
- * 沒有手動選頁時舞台會跟著最新完成的一頁走，讓 5–15 分鐘的等待變成可看的過程；
+ * 沒有手動選頁時舞台會跟著已完成的最後一頁走，讓 5–15 分鐘的等待變成可看的過程；
  * 一旦手動選頁就固定在那一頁，直到使用者按「回到最新」。
  */
 export default function DeckPreviewStage({
   total,
   slides,
   previews,
-  activeSlideNumber,
+  activeSlideNumbers,
   stageSlideNumber,
   followingLatest,
   onSelect,
@@ -49,11 +49,11 @@ export default function DeckPreviewStage({
               />
             ) : (
               <div className="flex max-w-xs flex-col items-center gap-2 px-6 text-center">
-                {activeSlideNumber ? (
+                {activeSlideNumbers.length > 0 ? (
                   <>
                     <Loader2 className="icon-md animate-spin text-primary" aria-hidden="true" />
                     <p className="text-sm text-muted-foreground">
-                      正在設計第 {activeSlideNumber} 頁…
+                      正在設計第 {activeSlideNumbers.join("、")} 頁…
                     </p>
                   </>
                 ) : (
@@ -124,7 +124,7 @@ export default function DeckPreviewStage({
           total={total}
           slides={slides}
           previews={previews}
-          activeSlideNumber={activeSlideNumber}
+          activeSlideNumbers={activeSlideNumbers}
           selectedSlideNumber={stageSlideNumber}
           onSelect={onSelect}
         />

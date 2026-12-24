@@ -16,7 +16,6 @@ const {
   buildIllustrationPrompt,
   deckImageBlobName,
   generateDeckImages,
-  mapWithConcurrency,
 } = require("../deckImages");
 
 const CONFIG = {
@@ -78,34 +77,6 @@ describe("buildIllustrationPrompt", () => {
 
     expect(prompt).toContain("safe margins");
     expect(prompt).toContain("Do not include text");
-  });
-});
-
-describe("mapWithConcurrency", () => {
-  it("never exceeds the requested fan-out and still visits every item", async () => {
-    const seen = [];
-    let inFlight = 0;
-    let peak = 0;
-
-    await mapWithConcurrency([1, 2, 3, 4, 5, 6, 7], 2, async (item) => {
-      inFlight += 1;
-      peak = Math.max(peak, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      seen.push(item);
-      inFlight -= 1;
-    });
-
-    expect(peak).toBe(2);
-    expect([...seen].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-  });
-
-  it("does nothing when there is nothing to do", async () => {
-    let calls = 0;
-    await mapWithConcurrency([], 2, async () => {
-      calls += 1;
-    });
-
-    expect(calls).toBe(0);
   });
 });
 

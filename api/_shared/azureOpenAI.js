@@ -11,12 +11,18 @@ const { createParser } = require("eventsource-parser");
 const { INVALID_TOOL_CALL, OUTPUT_TRUNCATED } = require("./llmProviders");
 
 class AzureOpenAIError extends Error {
-  constructor(message, status) {
+  constructor(message, status, { retryAfterMs = 0 } = {}) {
     super(message);
     this.name = "AzureOpenAIError";
     this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
 }
+
+const readRetryAfterMs = (response) =>
+  Number(response.headers?.get("retry-after-ms")) ||
+  Number(response.headers?.get("retry-after")) * 1000 ||
+  0;
 
 const getResponsesEndpoint = (configuredEndpoint) => {
   if (!configuredEndpoint) {
@@ -171,7 +177,9 @@ const postJsonCompletion = async ({
   if (!response.ok) {
     const message =
       data?.error?.message || data?.message || "Azure OpenAI 請求失敗";
-    throw new AzureOpenAIError(`${message} (${response.status})`, response.status);
+    throw new AzureOpenAIError(`${message} (${response.status})`, response.status, {
+      retryAfterMs: readRetryAfterMs(response),
+    });
   }
 
   /**
@@ -395,7 +403,9 @@ const streamResponseCompletion = async ({
 
   if (!response.ok) {
     const message = await readErrorMessage(response);
-    throw new AzureOpenAIError(`${message} (${response.status})`, response.status);
+    throw new AzureOpenAIError(`${message} (${response.status})`, response.status, {
+      retryAfterMs: readRetryAfterMs(response),
+    });
   }
 
   let text = "";

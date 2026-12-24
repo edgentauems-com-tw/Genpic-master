@@ -1,4 +1,5 @@
 const { uploadGeneratedBlob } = require("./blobStorage");
+const { mapWithConcurrency } = require("./concurrency");
 const { renderImage } = require("./imageProviders");
 const { resolveImageModel } = require("./imageModels");
 const pptMaster = require("./pptMasterClient");
@@ -38,24 +39,6 @@ const buildIllustrationPrompt = ({ slide, artDirection }) =>
   ]
     .filter(Boolean)
     .join("\n");
-
-/** Run tasks with a bounded fan-out so one slow provider call cannot serialize the rest. */
-const mapWithConcurrency = async (items, limit, worker) => {
-  let cursor = 0;
-
-  const runner = async () => {
-    for (;;) {
-      const index = cursor;
-      cursor += 1;
-      if (index >= items.length) return;
-      await worker(items[index]);
-    }
-  };
-
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, () => runner())
-  );
-};
 
 /**
  * Generate the illustrations the outline policy asked for and upload them into
@@ -201,5 +184,4 @@ module.exports = {
   buildIllustrationPrompt,
   deckImageBlobName,
   generateDeckImages,
-  mapWithConcurrency,
 };

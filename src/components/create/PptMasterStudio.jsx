@@ -27,7 +27,7 @@ import DeckProgress from "./DeckProgress";
 import DeckSetupForm from "./DeckSetupForm";
 import DeckSetupSummary from "./DeckSetupSummary";
 import DeckTimeline from "./DeckTimeline";
-import { authoringSlideNumber } from "./deckSteps";
+import { authoringSlideNumbers } from "./deckSteps";
 import { describeImageDensity, describeLayout, describeStyle } from "./pptTemplateCopy";
 import { DEFAULT_RECIPE_ID, describeRecipe } from "./pptRecipeCopy";
 
@@ -126,7 +126,7 @@ export default function PptMasterStudio() {
 
   const railTotal = Math.max(progress.total || 0, slides.length, deck?.slideCount || 0);
   const showStage = railTotal > 0 && (isGenerating || slides.length > 0);
-  const activeSlide = authoringSlideNumber(events);
+  const activeSlides = authoringSlideNumbers(events);
   const authoredNumbers = Object.keys(slidePreviews)
     .map(Number)
     .filter(Number.isFinite);
@@ -234,7 +234,7 @@ export default function PptMasterStudio() {
                 total={railTotal}
                 slides={slides}
                 previews={slidePreviews}
-                activeSlideNumber={activeSlide}
+                activeSlideNumbers={activeSlides}
                 stageSlideNumber={stageSlide}
                 followingLatest={selectedSlide === null}
                 onSelect={setSelectedSlide}

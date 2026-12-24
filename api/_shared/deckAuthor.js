@@ -1,3 +1,4 @@
+const { mapWithConcurrency } = require("./concurrency");
 const { generateJson } = require("./llmRuntime");
 const pptMaster = require("./pptMasterClient");
 const {
@@ -23,6 +24,12 @@ const {
 const { buildRecipePlan } = require("./deckRecipes");
 
 const SOURCE_EXCERPT_LIMIT = 60000;
+
+/** Pages share only the design system, so they can be authored side by side. */
+const SLIDE_CONCURRENCY = 3;
+
+/** Azure rate limits reset every minute; a background job can wait that out. */
+const RATE_LIMIT_WAIT_MS = 60_000;
 
 const stripSvgWrapper = (value) => {
   const text = String(value || "").trim();
@@ -111,6 +118,7 @@ const authorSlideSvg = async ({ systemMessage, userMessage, llm }) => {
     systemMessage,
     userMessage,
     maxOutputTokens: 16000,
+    maxRetryAfterMs: RATE_LIMIT_WAIT_MS,
     llm,
   });
   const svg = stripSvgWrapper(result?.svg ?? result?.content ?? "");
@@ -190,6 +198,7 @@ const authorDeck = async ({
 }) => {
   const totalSlides = outline.slides.length;
   const authored = [];
+  let completed = 0;
 
   await onProgress?.({
     step: "slides",
@@ -198,13 +207,11 @@ const authorDeck = async ({
     total: totalSlides,
   });
 
-  for (const [index, slide] of outline.slides.entries()) {
+  await mapWithConcurrency(outline.slides, SLIDE_CONCURRENCY, async (slide, index) => {
     await onProgress?.({
       step: "slides",
       slideNumber: slide.slide_number,
       detail: `設計第 ${slide.slide_number} 頁：${slide.title}`,
-      current: index,
-      total: totalSlides,
     });
 
     const fileName = slideFileName(index);
@@ -233,8 +240,6 @@ const authorDeck = async ({
         step: "slides",
         slideNumber: slide.slide_number,
         detail: `第 ${slide.slide_number} 頁自由版面未通過，改用固定骨架 ${slide.frame} 重新產生`,
-        current: index,
-        total: totalSlides,
       });
 
       const fallback = await authorSlideWithRepair({
@@ -264,13 +269,14 @@ const authorDeck = async ({
     }
 
     await pptMaster.writeSlide({ deckId, name: fileName, content: svg });
-    authored.push({ slide, fileName, svg, retreated });
+    authored[index] = { slide, fileName, svg, retreated };
     await onSlidePreview?.({
       slideNumber: slide.slide_number,
       title: slide.title,
       svg,
     });
 
+    completed += 1;
     await onProgress?.({
       step: "slides",
       status: "succeeded",
@@ -280,10 +286,10 @@ const authorDeck = async ({
         : attempts > 0
           ? `第 ${slide.slide_number} 頁完成（自我修正 ${attempts} 次）`
           : `第 ${slide.slide_number} 頁完成`,
-      current: index + 1,
+      current: completed,
       total: totalSlides,
     });
-  }
+  });
 
   const retreatedCount = authored.filter((item) => item.retreated).length;
   await onProgress?.({
@@ -318,7 +324,7 @@ const authorDeck = async ({
       total: totalSlides,
     });
 
-    for (const item of failing) {
+    await mapWithConcurrency(failing, SLIDE_CONCURRENCY, async (item) => {
       const problems = collectSlideProblems(report, item.fileName);
       const repaired = await authorSlideSvg({
         systemMessage,
@@ -343,7 +349,7 @@ const authorDeck = async ({
         slideNumber: item.slide.slide_number,
         detail: `第 ${item.slide.slide_number} 頁已修正（第 ${round} 輪）`,
       });
-    }
+    });
 
     report = await pptMaster.checkDeck({ deckId });
   }

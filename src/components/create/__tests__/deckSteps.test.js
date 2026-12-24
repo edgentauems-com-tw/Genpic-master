@@ -1,35 +1,41 @@
 import { describe, expect, it } from "vitest";
 
-import { DECK_STEPS, activeStepIndex, authoringSlideNumber, buildTimeline } from "../deckSteps";
+import { DECK_STEPS, activeStepIndex, authoringSlideNumbers, buildTimeline } from "../deckSteps";
 
 const event = (id, step, status, extra = {}) => ({ id, step, status, ...extra });
 
-describe("authoringSlideNumber", () => {
-  it("has no active page before any slide event", () => {
-    expect(authoringSlideNumber([])).toBeNull();
-    expect(authoringSlideNumber([event(1, "outline", "running")])).toBeNull();
-  });
-
-  it("reports the page whose latest event is still running", () => {
+describe("authoringSlideNumbers", () => {
+  it("lists every page still being designed", () => {
     const events = [
-      event(1, "slides", "running", { slideNumber: 1 }),
-      event(2, "slides", "succeeded", { slideNumber: 1 }),
-      event(3, "slides", "running", { slideNumber: 2 }),
+      event(1, "slides", "running"),
+      event(2, "slides", "running", { slideNumber: 3 }),
+      event(3, "slides", "running", { slideNumber: 1 }),
+      event(4, "slides", "running", { slideNumber: 2 }),
+      event(5, "slides", "succeeded", { slideNumber: 2 }),
     ];
-    expect(authoringSlideNumber(events)).toBe(2);
+    expect(authoringSlideNumbers(events)).toEqual([1, 3]);
   });
 
-  it("clears the active page once it succeeds", () => {
+  it("orders events by id before deciding", () => {
     const events = [
       event(2, "slides", "succeeded", { slideNumber: 1 }),
       event(1, "slides", "running", { slideNumber: 1 }),
     ];
-    expect(authoringSlideNumber(events)).toBeNull();
+    expect(authoringSlideNumbers(events)).toEqual([]);
+  });
+
+  it("forgets pages left running by an interrupted attempt", () => {
+    const events = [
+      event(1, "slides", "running", { slideNumber: 5 }),
+      event(2, "slides", "running"),
+      event(3, "slides", "running", { slideNumber: 1 }),
+    ];
+    expect(authoringSlideNumbers(events)).toEqual([1]);
   });
 
   it("ignores per-slide illustration events", () => {
     const events = [event(1, "images", "running", { slideNumber: 3 })];
-    expect(authoringSlideNumber(events)).toBeNull();
+    expect(authoringSlideNumbers(events)).toEqual([]);
   });
 });
 

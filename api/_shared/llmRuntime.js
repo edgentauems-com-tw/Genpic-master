@@ -94,6 +94,8 @@ const callModel = async (model, request, maxOutputTokens) => {
  * @param {{ mimeType: string, base64: string }} [params.attachment]
  * @param {string} [params.fileName]
  * @param {number} [params.maxOutputTokens]
+ * @param {number} [params.maxRetryAfterMs] Longest server-requested Retry-After to honour before
+ *   retrying the same model. Leave it at 0 in request handlers, which cannot outwait a rate limit.
  * @param {(text: string) => void} [params.onTextDelta] Streams the reply; receives each JSON text fragment.
  * @param {(text: string) => void} [params.onReasoningDelta] Streams the reply; receives each reasoning-summary fragment.
  * @param {() => void} [params.onRetry] Called before a retry; what was streamed so far is discarded.
@@ -105,6 +107,7 @@ const generateJson = async ({
   attachment,
   fileName,
   maxOutputTokens,
+  maxRetryAfterMs = 0,
   onTextDelta,
   onReasoningDelta,
   onRetry = () => {},
@@ -140,8 +143,11 @@ const generateJson = async ({
       if (!isRetryableStatus(error.status)) throw error;
 
       activeMaxOutputTokens = shrinkOutputTokens(activeMaxOutputTokens);
+      let delayMs = retryDelayMs(attempt);
       if (fallbackModel && activeModel.id !== fallbackModel.id) {
         activeModel = fallbackModel;
+      } else {
+        delayMs = Math.max(delayMs, Math.min(error.retryAfterMs || 0, maxRetryAfterMs));
       }
       console.warn("[llmRuntime] Retrying rejected request:", {
         attempt,
@@ -149,7 +155,7 @@ const generateJson = async ({
         model: activeModel.modelName,
         maxOutputTokens: activeMaxOutputTokens,
       });
-      await sleep(retryDelayMs(attempt));
+      await sleep(delayMs);
       onRetry();
     }
   }

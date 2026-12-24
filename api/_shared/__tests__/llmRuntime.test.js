@@ -125,6 +125,30 @@ describe("llmRuntime", () => {
     });
   });
 
+  it.each([
+    ["honours Retry-After for a caller that can wait", 60_000, 1, 2],
+    ["keeps the short backoff for everyone else", 0, 2, 2],
+  ])("%s", async (_name, maxRetryAfterMs, callsAfterShortWait, callsAfterLongWait) => {
+    vi.useFakeTimers();
+    const limited = new Response("{}", { status: 429, headers: { "retry-after": "30" } });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(limited)
+      .mockResolvedValueOnce(jsonResponse({ svg: "<svg></svg>" }));
+
+    const pending = generateJson({
+      llm: { model: azureModel, fallback: null },
+      systemMessage: "Author one slide",
+      userMessage: "Slide 1",
+      maxRetryAfterMs,
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetchMock).toHaveBeenCalledTimes(callsAfterShortWait);
+    await vi.advanceTimersByTimeAsync(26000);
+    await pending;
+    expect(fetchMock).toHaveBeenCalledTimes(callsAfterLongWait);
+  });
+
   it("never shrinks the output budget below the floor and finally surfaces the rejection", async () => {
     vi.useFakeTimers();
 

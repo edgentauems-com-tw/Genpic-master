@@ -53,18 +53,20 @@ export const activeStepIndex = (steps) =>
   steps.findIndex((step) => step.status === "running" || step.status === "failed");
 
 /**
- * 目前正在設計（或修正）的頁碼，讓縮圖列能標出「這一頁正在畫」。
- * 逐頁事件是 running → succeeded，因此看該頁最後一筆事件即可。
+ * 目前正在設計的所有頁碼（伺服器會同時設計數頁），讓縮圖列能標出「這一頁正在畫」。
+ * 逐頁事件是 running → succeeded，因此看該頁最後一筆事件即可；
+ * 步驟本身的事件代表重新開始或結束，先前未收尾的頁面一律清除。
  */
-export const authoringSlideNumber = (events = []) => {
+export const authoringSlideNumbers = (events = []) => {
   const ordered = [...events].sort((a, b) => (a.id || 0) - (b.id || 0));
-  let active = null;
+  const active = new Set();
 
   for (const event of ordered) {
-    if (event.slideNumber == null) continue;
-    if (event.step !== "slides" && event.step !== "quality") continue;
-    active = event.status === "running" ? event.slideNumber : null;
+    if (event.step !== "slides") continue;
+    if (event.slideNumber == null) active.clear();
+    else if (event.status === "running") active.add(event.slideNumber);
+    else active.delete(event.slideNumber);
   }
 
-  return active;
+  return [...active].sort((a, b) => a - b);
 };
