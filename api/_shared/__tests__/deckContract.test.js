@@ -15,7 +15,7 @@ import {
 } from "../deckContract";
 import { buildRecipePlan } from "../deckRecipes";
 
-const validSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-pptx-page-role="cover">
+const validSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="zh-TW" data-pptx-page-role="cover">
   <g id="title-block" data-pptx-bounds="120 260 1040 140">
     <text x="120" y="330" font-family="Noto Sans TC" font-size="56" fill="#111827">生成式 AI 導入策略</text>
   </g>
@@ -87,6 +87,11 @@ describe("inspectSlideSvg", () => {
     expect(inspectSlideSvg(badRole).join()).toContain("data-pptx-page-role 必須是");
   });
 
+  it("requires a language tag the exporter can use", () => {
+    expect(inspectSlideSvg(validSvg.replace(' lang="zh-TW"', "")).join()).toContain("lang");
+    expect(inspectSlideSvg(validSvg.replace('lang="zh-TW"', 'lang="..."')).join()).toContain("lang");
+  });
+
   it("rejects the wrong canvas, a root transform and Markdown fences", () => {
     expect(inspectSlideSvg(validSvg.replace("0 0 1280 720", "0 0 1920 1080")).join()).toContain(
       'viewBox="0 0 1280 720"'
@@ -135,7 +140,7 @@ describe("inspectSlideSvg", () => {
  */
 describe("inspectSlideSvg free-form guardrails", () => {
   const page = (body) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-pptx-page-role="content">${body}</svg>`;
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="zh-TW" data-pptx-page-role="content">${body}</svg>`;
   const textGroup = (id, bounds, extra = "") =>
     `<g id="${id}" data-pptx-bounds="${bounds}"${extra}><text x="120" y="200" font-size="20" fill="#111111">內容</text></g>`;
 
@@ -157,38 +162,48 @@ describe("inspectSlideSvg free-form guardrails", () => {
     );
   });
 
-  it("rejects overlapping ordinary root modules", () => {
-    const body = textGroup("first", "120 120 400 200") + textGroup("second", "130 130 400 200");
-    expect(inspectSlideSvg(page(body)).join()).toContain("一般根層模組");
-  });
-
-  it("requires an ordinary panel and its text to share one root module", () => {
+  it("lets root modules layer over one another", () => {
     const panel =
       '<g id="panel" data-pptx-bounds="120 120 500 300"><rect x="120" y="120" width="500" height="300" fill="#EEEEEE"/></g>';
-    expect(inspectSlideSvg(page(panel + textGroup("caption", "150 150 400 200"))).join()).toContain(
-      "一般根層模組"
-    );
-
-    const combined =
-      '<g id="panel" data-pptx-bounds="120 120 500 300"><rect x="120" y="120" width="500" height="300" fill="#EEEEEE"/><text x="150" y="200" font-size="20" fill="#111111">內容</text></g>';
-    expect(inspectSlideSvg(page(combined))).toEqual([]);
+    expect(inspectSlideSvg(page(panel + textGroup("caption", "150 150 400 200")))).toEqual([]);
   });
 
-  it("allows a declared structural decoration to overlap content", () => {
-    const decoration =
-      '<g id="decoration" data-pptx-role="decoration" data-pptx-bounds="120 120 500 300"><rect x="120" y="120" width="500" height="300" fill="#EEEEEE"/></g>';
-    expect(inspectSlideSvg(page(decoration + textGroup("caption", "150 150 400 200")))).toEqual([]);
-  });
+  describe("text painted over by a later element", () => {
+    const caption = textGroup("caption", "120 150 400 200");
+    const cover = (shape) => `<g id="cover" data-pptx-bounds="120 120 500 300">${shape}</g>`;
+    const box = 'x="120" y="120" width="500" height="300"';
 
-  it("allows root modules whose overlap is within the one-pixel tolerance", () => {
-    const body = textGroup("left", "120 120 400 200") + textGroup("right", "519 120 400 200");
-    expect(inspectSlideSvg(page(body))).toEqual([]);
+    it.each([
+      ["a filled panel", `<rect ${box} fill="#EEEEEE"/>`],
+      ["a panel with inherited fill", `<g fill="#EEEEEE"><rect ${box}/></g>`],
+      ["an image", `<image href="../images/a.png" ${box}/>`],
+    ])("rejects %s", (_name, shape) => {
+      expect(inspectSlideSvg(page(caption + cover(shape))).join()).toContain("蓋住先畫好的文字「內容」");
+    });
+
+    it.each([
+      ["an outline", `<rect ${box} fill="none" stroke="#111111"/>`],
+      ["a translucent panel", `<rect ${box} fill="#EEEEEE" fill-opacity="0.4"/>`],
+      ["a thin rule", '<rect x="120" y="205" width="500" height="3" fill="#EEEEEE"/>'],
+      ["a panel beside the text", '<rect x="300" y="120" width="300" height="300" fill="#EEEEEE"/>'],
+    ])("accepts %s", (_name, shape) => {
+      expect(inspectSlideSvg(page(caption + cover(shape)))).toEqual([]);
+    });
+
+    it("measures each wrapped and anchored line where it is painted", () => {
+      const wrapped =
+        '<g id="body" data-pptx-bounds="120 150 900 200"><text x="600" y="200" font-size="20" text-anchor="end" fill="#111111">第一行<tspan x="600" dy="60">第二行</tspan></text></g>';
+      const second = cover('<rect x="530" y="240" width="80" height="30" fill="#EEEEEE"/>');
+      const problems = inspectSlideSvg(page(wrapped + second));
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain("第二行");
+    });
   });
 });
 
 describe("inspectSlideSvg native replacement markers", () => {
   const chartGroup = (metadata, drawing = '<rect x="150" y="150" width="80" height="200" fill="#2F6FEB"/>') =>
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-pptx-page-role="content"><g id="revenue-chart" data-pptx-replace-with="chart" data-pptx-bounds="120 120 600 400">${metadata}${drawing}</g></svg>`;
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="zh-TW" data-pptx-page-role="content"><g id="revenue-chart" data-pptx-replace-with="chart" data-pptx-bounds="120 120 600 400">${metadata}${drawing}</g></svg>`;
   const payload = (type) =>
     `<metadata type="application/json">{"name":"revenue-chart","type":"${type}","categories":["Q1","Q2"],"series":[{"name":"雲端","values":[12,15]}]}</metadata>`;
 

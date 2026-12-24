@@ -26,7 +26,8 @@ const TYPE_SCALE_BOUNDS = Object.freeze({
   display: [60, 110],
   title: [32, 56],
   subtitle: [20, 30],
-  body: [16, 24],
+  /** 18px is 13.5pt, clear of the gate's 12pt body floor. */
+  body: [18, 24],
   caption: [12, 16],
 });
 

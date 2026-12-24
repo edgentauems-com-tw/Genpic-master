@@ -4,6 +4,7 @@ const {
   illustratedVariantOf,
   normalizeFrameId,
 } = require("./deckFrames");
+const { inspectTextOcclusion } = require("./deckOcclusion");
 
 const DECK_MIN_SLIDES = 4;
 const DECK_MAX_SLIDES = 20;
@@ -331,9 +332,8 @@ const applyImagePolicy = ({ outline, density }) => {
  * Collect the `<g>` elements that are direct children of the root `<svg>`,
  * with the markup each one encloses.
  *
- * The inner markup matters now that pages compose their own layout: whether a
- * module carries text decides how strictly it may overlap its neighbours, and
- * a native replacement marker has to be checked against its own children.
+ * The inner markup is kept because a native replacement marker has to be
+ * checked against its own children.
  */
 const collectRootGroups = (content) => {
   const groups = [];
@@ -377,30 +377,7 @@ const BOUNDS_VALUE = /^-?\d+(\.\d+)?(\s+-?\d+(\.\d+)?){3}$/;
 const MIN_MODULE_WIDTH = 40;
 const MIN_MODULE_HEIGHT = 24;
 
-/** v5.1 rejects ordinary root-module intersections wider and taller than this. */
-const ROOT_MODULE_OVERLAP_TOLERANCE = 1;
-
-const STRUCTURAL_ROOT_ROLES = new Set([
-  "background",
-  "chrome",
-  "decoration",
-  "footer",
-  "header",
-  "logo",
-  "page-number",
-  "watermark",
-]);
-
 const NATIVE_REPLACEMENT_KINDS = Object.freeze(["chart", "table"]);
-
-const rectangleOverlapDimensions = (first, second) => {
-  const width = Math.min(first.x + first.width, second.x + second.width) - Math.max(first.x, second.x);
-  const height = Math.min(first.y + first.height, second.y + second.height) - Math.max(first.y, second.y);
-  return {
-    width: Math.max(0, width),
-    height: Math.max(0, height),
-  };
-};
 
 /**
  * Validate a native chart/table replacement marker.
@@ -461,7 +438,6 @@ const inspectNativeMarker = (kind, inner, id) => {
 const inspectRootGroups = (content) => {
   const problems = [];
   const seenIds = new Set();
-  const moduleBoxes = [];
 
   for (const { attributes, inner } of collectRootGroups(content)) {
     const id = attributes.match(/\sid="([^"]*)"/)?.[1];
@@ -526,37 +502,6 @@ const inspectRootGroups = (content) => {
           '若這是刻意的滿版元素，請加上 data-pptx-bleed="true"'
       );
     }
-
-    const role = attributes.match(/\sdata-pptx-role="([^"]*)"/)?.[1];
-    moduleBoxes.push({
-      id: id || "",
-      role: String(role || "").trim().toLowerCase(),
-      x,
-      y,
-      width,
-      height,
-    });
-  }
-
-  for (let first = 0; first < moduleBoxes.length; first += 1) {
-    for (let second = first + 1; second < moduleBoxes.length; second += 1) {
-      const a = moduleBoxes[first];
-      const b = moduleBoxes[second];
-      if (STRUCTURAL_ROOT_ROLES.has(a.role) || STRUCTURAL_ROOT_ROLES.has(b.role)) {
-        continue;
-      }
-      const overlap = rectangleOverlapDimensions(a, b);
-      if (
-        overlap.width > ROOT_MODULE_OVERLAP_TOLERANCE &&
-        overlap.height > ROOT_MODULE_OVERLAP_TOLERANCE
-      ) {
-        problems.push(
-          `一般根層模組 <g id="${a.id}"> 與 <g id="${b.id}"> 的 data-pptx-bounds ` +
-            `重疊 ${overlap.width.toFixed(1)}px × ${overlap.height.toFixed(1)}px；` +
-            `請讓模組區域彼此分離，單軸容差最多 ${ROOT_MODULE_OVERLAP_TOLERANCE}px`
-        );
-      }
-    }
   }
 
   return problems;
@@ -583,6 +528,9 @@ const inspectSlideSvg = (svg) => {
   const rootTag = content.slice(0, content.indexOf(">") + 1);
   if (/\stransform=/.test(rootTag)) {
     problems.push("根 <svg> 禁止使用 transform");
+  }
+  if (!/\slang="[A-Za-z]{2,3}(-[A-Za-z0-9]+)*"/.test(rootTag)) {
+    problems.push('根 <svg> 缺少有效的 lang，例如 lang="zh-TW"');
   }
   const roleMatch = rootTag.match(/data-pptx-page-role="([^"]*)"/);
   if (!roleMatch) {
@@ -614,6 +562,7 @@ const inspectSlideSvg = (svg) => {
   }
 
   problems.push(...inspectRootGroups(content));
+  problems.push(...inspectTextOcclusion(content));
 
   return problems;
 };

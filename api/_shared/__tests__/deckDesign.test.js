@@ -102,6 +102,15 @@ describe("normalizeDesignSystem", () => {
     expect(system.typeScale.caption).toBeLessThanOrEqual(16);
   });
 
+  /** The gate rejects a page whose median body text is below 12pt (16px). */
+  it("keeps body text clear of the gate's readability floor", () => {
+    const system = normalizeDesignSystem(
+      goodSystem({ typeScale: { display: 96, title: 48, subtitle: 26, body: 12, caption: 12 } })
+    );
+
+    expect(system.typeScale.body).toBe(18);
+  });
+
   it("pads a thin chart palette and drops duplicates", () => {
     const system = normalizeDesignSystem(
       goodSystem({ chartPalette: ["#B4472A", "#b4472a"] })

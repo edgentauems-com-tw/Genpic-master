@@ -1,7 +1,7 @@
 # ppt-master sidecar service
 
 FastAPI wrapper around the [ppt-master](https://github.com/hugohe3/ppt-master) skill
-(MIT, Copyright (c) 2025-2026 Hugo He), pinned to release `v5.1.0`.
+(MIT, Copyright (c) 2025-2026 Hugo He), pinned to release `v8.1.0`.
 
 Pixora's Node backend owns the LLM work; this service owns everything that must run
 in Python: project scaffolding, source conversion, SVG quality validation and the
@@ -16,7 +16,7 @@ own container.
 
 ## Hard constraint: the skill is immutable
 
-`skills/ppt-master/scripts/attribution_guard.py` AST-checks 13 gate files, SHA-256
+`skills/ppt-master/scripts/attribution_guard.py` AST-checks 9 gate files, SHA-256
 checks `LICENSE`, and regex-checks `SKILL.md` frontmatter. Any modification makes
 every entry script exit with code 78. The image therefore installs the official
 release archive unchanged and mounts it read-only. Never edit anything under
@@ -39,6 +39,16 @@ All endpoints except `/health` require the `X-Pixora-Service-Key` header.
 | `POST` | `/decks/{deck_id}/check` | Run the SVG quality gate, return structured errors |
 | `POST` | `/decks/{deck_id}/export` | Compile and return the `.pptx` |
 | `DELETE` | `/decks/{deck_id}` | Delete the working directory |
+
+## Quality gate
+
+The export refuses to run without a passing report produced with
+`--canonical-authoring`, so `/check` is a prerequisite for `/export`. Before
+checking, the service runs `stamp_native_fallbacks.py`, which binds each chart or
+table marker's JSON to the artwork currently in the slide. A marker with an invalid
+payload stays unstamped and is reported by the checker as that slide's error.
+
+Rewriting a slide invalidates the report; run `/check` again before exporting.
 
 ## Environment variables
 
@@ -64,7 +74,7 @@ curl.exe http://localhost:8080/health
 ## Smoke test
 
 `smoke.py` reproduces the upstream zero-AI pipeline check: it writes a minimal SVG
-roster, runs the quality checker, exports a deck and asserts the resulting package
+roster including a chart marker, runs the quality checker, exports a deck and asserts the resulting package
 contains real slide XML.
 
 ```powershell

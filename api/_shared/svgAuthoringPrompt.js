@@ -49,7 +49,8 @@ const SVG_GRAMMAR = `你是簡報視覺設計師，輸出 ppt-master 專案的�
 每一頁都是一個獨立、完整、可直接編譯成原生 PowerPoint 形狀的 SVG。
 
 # 畫布
-- 根元素必須是：<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DECK_CANVAS_WIDTH} ${DECK_CANVAS_HEIGHT}" data-pptx-page-role="...">
+- 根元素必須是：<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DECK_CANVAS_WIDTH} ${DECK_CANVAS_HEIGHT}" lang="..." data-pptx-page-role="...">
+- lang 是本頁文字實際使用語言的 BCP-47 代碼，例如 zh-TW、en-US、ja-JP；全份簡報保持一致。
 - data-pptx-page-role 只能是 cover、toc、section、content、ending。
 - 根 <svg> 禁止 transform，禁止 width/height 以外的額外屬性。
 - 不要輸出 XML 宣告、註解、Markdown 圍欄或任何說明文字。
@@ -61,9 +62,9 @@ const SVG_GRAMMAR = `你是簡報視覺設計師，輸出 ppt-master 專案的�
 - 巢狀 <g> 不可寫 data-pptx-bounds。
 - 不要用單一 <g> 包住整頁；也不要讓大量圖元散落在根層。每一頁的根層群組由你依內容結構與設計系統的網格決定。
 - 每個根層群組至少 40 × 24；比這更小的框幾乎都是誤植。
-- 一般直屬根層群組的 data-pptx-bounds 必須彼此分離；水平與垂直交集都超過 1 時會被拒絕。
-- 文字需要壓在色塊、圖片或裝飾上時，請把承載物與文字放進同一個直屬根層 <g>，不要建立兩個互相重疊的根層群組。
-- data-pptx-role 只用於真正的結構元素：background、chrome、decoration、footer、header、logo、page-number、watermark。一般卡片、內容底板或圖片不可標成結構角色來逃避重疊檢查。
+- 根層群組可以重疊來營造層次，但不同群組的文字不可互相碰撞，圖片或色塊也不可蓋住先畫好的文字（後寫的元素會疊在上層，底板一定要寫在文字之前）。
+- 文字與專屬於它的底板請放進同一個直屬根層 <g>，在 PowerPoint 裡才能一起移動。
+- data-pptx-role 只用於真正的結構元素：background、chrome、decoration、footer、header、logo、page-number、watermark。一般卡片、內容底板或圖片不可標成結構角色來逃避文字碰撞檢查。
 - 整頁背景色請用根層的 <rect x="0" y="0" width="${DECK_CANVAS_WIDTH}" height="${DECK_CANVAS_HEIGHT}">，並給它 id 與 data-pptx-role="background"，不需要 bounds。
 - 滿版元素（滿版底圖、出血色塊）在群組上加 data-pptx-bleed="true"，即可不受安全邊界限制。
 
@@ -83,6 +84,7 @@ const SVG_GRAMMAR = `你是簡報視覺設計師，輸出 ppt-master 專案的�
 # 文字（最常見的失敗原因）
 - 一個段落一個 <text>；換行請在同一個 <text> 內用 <tspan x="與父層相同" dy="正值">，禁止用多個並排的 <text> 當作換行。
 - text-anchor 只能寫在 <text> 上，不可寫在 <tspan> 上。
+- 內文一律使用設計系統的 body 字級；caption 只用於註解、來源與圖表標籤。內文若有過半字元小於 16，整頁會被退回。
 - 行距建議：標題 1.2 到 1.3 倍字級，內文 1.5 到 1.6 倍字級（換算成 dy 的絕對數值）。
 - 檢查器估算的文字外框是：上緣 = y - 0.85 × font-size，下緣 = y + 0.35 × font-size，
   寬度等於字符前進量總和：中日文字元 1.00 × font-size（**粗體不會變寬**），
@@ -106,6 +108,7 @@ const SVG_GRAMMAR = `你是簡報視覺設計師，輸出 ppt-master 專案的�
    圖表：{"name":"群組id","type":"${DECK_CHART_TYPES.join("｜")}","title":"…","categories":[…],"series":[{"name":"…","values":[…]}]}
    表格：{"name":"群組id","title":"…","headers":[…],"rows":[[…],[…]]}
    一律不要寫 x／y／width／height，匯出時會由你畫出來的圖形自動推導。
+   data-pptx-fallback-sha256 由系統寫入，不要自行輸出；錯誤訊息提到它時，要修正的是 metadata 內容。
 3. 在 metadata 之後，用一般 SVG 圖元把這張圖表或表格**完整畫出來**。這不是佔位符，而是使用者實際會看到的畫面，
    必須自己判讀數據、換算比例，畫出正確的長度、角度與欄列。只有 metadata 沒有圖形一定失敗。
    畫之前先把群組切成三塊，並且不要讓任何一塊侵入另一塊：
@@ -308,12 +311,12 @@ const buildRepairUserMessage = ({ slide, previousSvg, problems, frameGeometry = 
   const geometry = frameGeometry ? describeFrameGeometry(slide.frame) : "";
   const principles = frameGeometry
     ? `1. 這一次請完全依照上面骨架指定的 id 與 data-pptx-bounds 重排版面，不要沿用原本的座標。
-2. 一般根層群組不得互相重疊；文字與承載底板需要疊放時，合併到同一個根層群組。
+2. 根層群組可以重疊，但不同群組的文字不可互相碰撞。
 3. 再把每個群組內的文字排回它自己的框內：調整 x／y、改用 <tspan> 換行、或收斂行距。
 4. 只有在文字量確實超過該框的容量時，才精簡文字。
 5. 其餘設計（色彩、字體、層級）保持不變。`
     : `1. 先針對錯誤訊息指出的那幾個群組調整幾何：移動位置、調整 data-pptx-bounds、或改變區塊的分配方式。
-2. 一般根層群組不得互相重疊；文字與承載底板需要疊放時，合併到同一個根層群組。
+2. 根層群組可以重疊，但不同群組的文字不可互相碰撞。
 3. 再把該群組內的文字排回它自己的框內：調整 x／y、改用 <tspan> 換行、或收斂行距。
 4. 只有在文字量確實超過可用空間時，才精簡文字 —— 刪內容是最後手段，不是第一步。
 5. 其餘設計（色彩、字級、網格對齊、幾何語彙）保持不變，不要藉修正之便重做整頁。`;

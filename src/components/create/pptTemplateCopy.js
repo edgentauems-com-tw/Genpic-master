@@ -25,6 +25,12 @@ const STYLE_COPY = {
       "用一個真實洞察撐起單一創意概念，並展示它在各種接觸點的樣貌。",
     tags: ["廣告", "品牌", "行銷企劃"],
   },
+  "duty-manual": {
+    name: "勤務手冊",
+    description:
+      "把散落各處的規定收斂成一條判斷主軸，先講原理再講規則，讓現場人員能自行判斷。",
+    tags: ["作業規範", "技術手冊", "教材"],
+  },
   "incident-postmortem": {
     name: "事故檢討報告",
     description:
@@ -36,6 +42,12 @@ const STYLE_COPY = {
     description:
       "從「為什麼是現在」講到「為什麼是這個團隊」，用數據取代形容詞。",
     tags: ["募資", "新創", "投資人"],
+  },
+  "mbb-consulting": {
+    name: "策略顧問報告",
+    description:
+      "供會前細讀的高密度策略文件：編號圖表、關鍵訊息欄與資料來源註腳一應俱全。",
+    tags: ["策略報告", "高資訊密度", "圖表佐證"],
   },
   "narrative-keynote": {
     name: "敘事型主題演講",

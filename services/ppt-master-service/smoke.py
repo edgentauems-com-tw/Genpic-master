@@ -13,7 +13,7 @@ from io import BytesIO
 
 from app import skill
 
-COVER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-pptx-page-role="cover">
+COVER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="en-US" data-pptx-page-role="cover">
   <rect x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
   <g id="cover-title" data-pptx-bounds="96 260 1088 140">
     <text x="96" y="330" font-family="DejaVu Sans, sans-serif" font-size="56" font-weight="700" fill="#1E293B">Pixora Smoke Deck</text>
@@ -22,7 +22,7 @@ COVER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" da
 </svg>
 """
 
-CONTENT_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-pptx-page-role="content">
+CONTENT_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="en-US" data-pptx-page-role="content">
   <rect x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
   <g id="content-heading" data-pptx-bounds="96 88 1088 72">
     <text x="96" y="140" font-family="DejaVu Sans, sans-serif" font-size="40" font-weight="700" fill="#1E293B">Deterministic export</text>
@@ -31,6 +31,21 @@ CONTENT_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" 
     <text x="96" y="260" font-family="DejaVu Sans, sans-serif" font-size="24" fill="#475569">Quality gate runs before every export.</text>
     <text x="96" y="316" font-family="DejaVu Sans, sans-serif" font-size="24" fill="#475569">Shapes stay natively editable in PowerPoint.</text>
     <text x="96" y="372" font-family="DejaVu Sans, sans-serif" font-size="24" fill="#475569">No agent participates in this run.</text>
+  </g>
+</svg>
+"""
+
+CHART_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="en-US" data-pptx-page-role="content">
+  <rect x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <g id="chart-heading" data-pptx-bounds="96 88 1088 72">
+    <text x="96" y="140" font-family="DejaVu Sans, sans-serif" font-size="40" font-weight="700" fill="#1E293B">Chart marker</text>
+  </g>
+  <g id="smoke-chart" data-pptx-replace-with="chart" data-pptx-bounds="96 216 480 320">
+    <metadata type="application/json">{"name":"smoke-chart","type":"column","categories":["Q1","Q2"],"series":[{"name":"Cloud","values":[10,20]}]}</metadata>
+    <rect x="140" y="380" width="120" height="100" fill="#2F6FEB"/>
+    <rect x="340" y="280" width="120" height="200" fill="#2F6FEB"/>
+    <text x="180" y="516" font-family="DejaVu Sans, sans-serif" font-size="20" fill="#475569">Q1</text>
+    <text x="380" y="516" font-family="DejaVu Sans, sans-serif" font-size="20" fill="#475569">Q2</text>
   </g>
 </svg>
 """
@@ -59,6 +74,7 @@ def main() -> int:
     try:
         skill.write_slide(deck_id, "01_cover.svg", COVER_SVG)
         skill.write_slide(deck_id, "02_content.svg", CONTENT_SVG)
+        skill.write_slide(deck_id, "03_chart.svg", CHART_SVG)
 
         report = skill.check_deck(deck_id)
         if not report["passed"]:
@@ -80,7 +96,12 @@ def main() -> int:
     finally:
         skill.delete_deck(deck_id)
 
-    expected = {"ppt/slides/slide1.xml", "ppt/slides/slide2.xml", "ppt/presentation.xml"}
+    expected = {
+        "ppt/slides/slide1.xml",
+        "ppt/slides/slide2.xml",
+        "ppt/slides/slide3.xml",
+        "ppt/presentation.xml",
+    }
     missing = expected - names
     if missing:
         print(f"[FAIL] exported package is missing parts: {sorted(missing)}")

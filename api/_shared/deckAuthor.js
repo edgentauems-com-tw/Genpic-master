@@ -349,9 +349,12 @@ const authorDeck = async ({
   }
 
   if (!report.passed) {
-    const details = (report.files || [])
-      .filter((file) => (file.errors || []).length > 0)
-      .map((file) => `${file.file}: ${file.errors[0]}`)
+    const details = [
+      ...(report.files || [])
+        .filter((file) => (file.errors || []).length > 0)
+        .map((file) => `${file.file}: ${file.errors[0]}`),
+      ...(report.projectIssues || []),
+    ]
       .slice(0, 3)
       .join("；");
     throw new Error(`投影片品質檢查未通過：${details || "未知錯誤"}`);

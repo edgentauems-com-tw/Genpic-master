@@ -8,6 +8,7 @@ gate files, `LICENSE`, or `SKILL.md` metadata are modified.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
 import subprocess
@@ -17,6 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import config
+
+logger = logging.getLogger("ppt-master-service")
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"})
@@ -161,17 +164,46 @@ def write_image(deck_id: str, name: str, payload: bytes) -> Path:
     return target
 
 
+def _stamp_native_fallbacks(project: Path) -> None:
+    """Bind chart/table JSON to the artwork currently in svg_output/.
+
+    An invalid marker leaves only its own slide unstamped, and the checker then
+    reports the cause as that slide's error, so a failure here does not raise.
+    """
+    result = run_script(
+        "stamp_native_fallbacks.py", [str(project / "svg_output"), "--write"]
+    )
+    if result.code != 0:
+        logger.warning(
+            "stamp_native_fallbacks.py exit=%s stderr=%s",
+            result.code,
+            result.stderr.strip()[-2000:],
+        )
+
+
+def _blocking_project_issues(report: dict) -> list[str]:
+    """Flatten the report's per-category project issues to blocking messages."""
+    return [
+        issue["message"]
+        for issues in (report.get("project_issues") or {}).values()
+        for issue in issues
+        if issue["severity"] == "error"
+    ]
+
+
 def check_deck(deck_id: str, *, canvas_format: str | None = None) -> dict:
     """Run the quality gate and return its structured report.
 
     Errors block the export; warnings are advisory and never block.
     """
     project = project_path(deck_id)
+    _stamp_native_fallbacks(project)
     result = run_script(
         "svg_quality_checker.py",
         [
             str(project),
             "--quick-generate",
+            "--canonical-authoring",
             "--format",
             canvas_format or config.CANVAS_FORMAT,
             "--stage",
@@ -203,7 +235,7 @@ def check_deck(deck_id: str, *, canvas_format: str | None = None) -> dict:
         "passed": result.code == 0,
         "exitCode": result.code,
         "files": files,
-        "projectIssues": list(report.get("project_issues") or []),
+        "projectIssues": _blocking_project_issues(report),
         "summary": report.get("summary") or {},
     }
 
