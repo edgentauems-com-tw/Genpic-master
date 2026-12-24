@@ -1,12 +1,25 @@
-import React from 'react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import CreatePage from './pages/CreatePage';
 import LibraryPage from './pages/LibraryPage';
-import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
 import SessionExpiryBanner from './components/auth/SessionExpiryBanner';
 import useAuth from './hooks/useAuth';
+
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+
+function PageLoading() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div
+        className="h-12 w-12 animate-spin rounded-full border-2 border-muted border-t-primary motion-reduce:animate-none"
+        aria-label="載入中"
+        role="status"
+      />
+    </div>
+  );
+}
 
 // 保護路由組件
 function ProtectedRoute({ children }) {
@@ -14,15 +27,7 @@ function ProtectedRoute({ children }) {
   const location = useLocation();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div
-          className="h-12 w-12 animate-spin rounded-full border-2 border-muted border-t-primary motion-reduce:animate-none"
-          aria-label="載入中"
-          role="status"
-        />
-      </div>
-    );
+    return <PageLoading />;
   }
 
   if (!isAuthenticated) {
@@ -42,15 +47,7 @@ function ProtectedAdminRoute({ children }) {
   const location = useLocation();
 
   if (isLoading || (isAuthenticated && !profile && !profileError)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div
-          className="h-12 w-12 animate-spin rounded-full border-2 border-muted border-t-primary motion-reduce:animate-none"
-          aria-label="載入中"
-          role="status"
-        />
-      </div>
-    );
+    return <PageLoading />;
   }
 
   if (!isAuthenticated) {
@@ -90,7 +87,9 @@ function App() {
 
           <Route path="/admin" element={
             <ProtectedAdminRoute>
-              <AdminPage />
+              <Suspense fallback={<PageLoading />}>
+                <AdminPage />
+              </Suspense>
             </ProtectedAdminRoute>
           } />
         </Routes>

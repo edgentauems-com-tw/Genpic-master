@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from "motion/react";
@@ -32,6 +32,7 @@ import { getLanguageOption } from './lib/imageTextLanguage';
 import { getImageModelSetupError, getImageQualityError } from './lib/imageModel';
 
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
 
 import ScriptEditor from './components/create/ScriptEditor';
@@ -47,11 +48,15 @@ import ImageInputs from './components/create/ImageInputs';
 import StyleAnalysisPanel from './components/create/StyleAnalysisPanel';
 import AssetCenter from './components/library/AssetCenter';
 import AppHeader from './components/common/AppHeader';
-import ChatWorkspace from './components/chat/ChatWorkspace';
-import VideoWorkspace from './components/video/VideoWorkspace';
 import useImageChat from './hooks/useImageChat';
 import useVideoSessions from './hooks/useVideoSessions';
 import { DEFAULT_IMAGE_PURPOSE } from './lib/imagePurposes';
+
+const loadChatWorkspace = () => import('./components/chat/ChatWorkspace');
+const ChatWorkspace = lazy(loadChatWorkspace);
+const loadVideoWorkspace = () => import('./components/video/VideoWorkspace');
+const VideoWorkspace = lazy(loadVideoWorkspace);
+const workspaceLoading = <Spinner className="m-auto size-5 text-muted-foreground" />;
 
 export default function InfographicGenerator({
     initialTab = 'general',
@@ -101,7 +106,20 @@ export default function InfographicGenerator({
 
     const navigate = useNavigate();
     const { user, profile, isAdmin, handleLogout, isLoading, isProfileLoading, profileError, refreshProfile } = useAuth();
-    const videoSessions = useVideoSessions({ enabled: Boolean(profile?.videoEnabled) });
+    const videoEnabled = Boolean(profile?.videoEnabled);
+    const videoSessions = useVideoSessions({ enabled: videoEnabled });
+    // Preload so a deployment that replaces these chunks cannot break the tabs mid-session.
+    useEffect(() => {
+        loadChatWorkspace().catch((error) => {
+            console.error('Chat workspace preload failed:', error);
+        });
+    }, []);
+    useEffect(() => {
+        if (!videoEnabled) return;
+        loadVideoWorkspace().catch((error) => {
+            console.error('Video workspace preload failed:', error);
+        });
+    }, [videoEnabled]);
     const modelPolicy = profile?.modelPolicy || null;
     const imageModelConfig = modelPolicy?.defaultModel
         ? profile?.imageModels?.find((model) => model.modelKey === modelPolicy.defaultModel)
@@ -686,17 +704,19 @@ export default function InfographicGenerator({
 
                 {/* ─── Chat-to-Image Tab ─── */}
                 {activeTab === 'chat' && (
-                    <ChatWorkspace
-                        chat={imageChat}
-                        savedStyles={savedStyles}
-                        templates={templates}
-                        historyItems={historyItems}
-                        imageModelConfig={imageModelConfig}
-                        modelSetupError={modelSetupError}
-                        user={user}
-                        isMobileLayout={isMobileLayout}
-                        mobileHeaderActions={mobileHeaderActions}
-                    />
+                    <Suspense fallback={workspaceLoading}>
+                        <ChatWorkspace
+                            chat={imageChat}
+                            savedStyles={savedStyles}
+                            templates={templates}
+                            historyItems={historyItems}
+                            imageModelConfig={imageModelConfig}
+                            modelSetupError={modelSetupError}
+                            user={user}
+                            isMobileLayout={isMobileLayout}
+                            mobileHeaderActions={mobileHeaderActions}
+                        />
+                    </Suspense>
                 )}
 
                 {activeTab === 'video' && profile?.videoEnabled && (
@@ -707,16 +727,18 @@ export default function InfographicGenerator({
                                 正在開啟創作紀錄…
                             </div>
                         ) : (
-                            <VideoWorkspace
-                                key={videoSessions.workspaceKey}
-                                models={profile.videoModels || []}
-                                settings={profile.videoSettings}
-                                historyItems={historyItems}
-                                initialSource={videoSource}
-                                onSaveHistory={saveVideoHistoryItem}
-                                onRefreshHistory={refreshHistory}
-                                sessions={videoSessions}
-                            />
+                            <Suspense fallback={workspaceLoading}>
+                                <VideoWorkspace
+                                    key={videoSessions.workspaceKey}
+                                    models={profile.videoModels || []}
+                                    settings={profile.videoSettings}
+                                    historyItems={historyItems}
+                                    initialSource={videoSource}
+                                    onSaveHistory={saveVideoHistoryItem}
+                                    onRefreshHistory={refreshHistory}
+                                    sessions={videoSessions}
+                                />
+                            </Suspense>
                         )}
                     </div>
                 )}

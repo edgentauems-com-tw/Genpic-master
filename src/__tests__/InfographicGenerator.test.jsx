@@ -123,11 +123,11 @@ describe("creation orchestration", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows the chat workspace without the generate bar and loads chats only on that tab", () => {
+  it("shows the chat workspace without the generate bar and loads chats only on that tab", async () => {
     localStorage.setItem("genpic_image_language", "none");
     render(<MemoryRouter><InfographicGenerator initialTab="chat" /></MemoryRouter>);
 
-    expect(screen.getByText("Chat workspace")).toBeTruthy();
+    expect(await screen.findByText("Chat workspace")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "開始生成圖片" })).toBeNull();
     expect(mocks.chatArgs).toMatchObject({
       enabled: true,

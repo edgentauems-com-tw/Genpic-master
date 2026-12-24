@@ -15,7 +15,6 @@
     "@azure/storage-blob": "^12.27.0",
     "@firecrawl/anydoc": "0.1.8",
     "@scalar/express-api-reference": "^0.10.13",
-    "dotenv": "^17.3.1",
     "eventsource-parser": "^4.1.2",
     "express": "^5.1.0",
     "fast-xml-parser": "^5.12.1",
