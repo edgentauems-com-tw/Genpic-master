@@ -7,6 +7,7 @@ vi.mock("../../config", () => ({
 import {
   apiDelete,
   apiGet,
+  apiGetBlob,
   apiPost,
   AuthExpiredError,
   setAuthExpiredHandler,
@@ -39,6 +40,47 @@ describe("apiClient", () => {
       })
     );
     expect(global.fetch.mock.calls[0][1].headers).not.toHaveProperty("X-Auth-Token");
+  });
+
+  it.each([
+    ["JavaScript", "module.exports = async () => {};"],
+    ["HTML", "<!doctype html><html><body>Pixora</body></html>"],
+    ["malformed JSON", '{"styles":'],
+    ["an empty body", ""],
+  ])("rejects a successful response containing %s instead of JSON", async (_type, body) => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: vi.fn().mockResolvedValue(body),
+    });
+
+    await expect(apiGet("/api/styles")).rejects.toThrow(
+      "API 回應格式錯誤，請確認後端服務與 API 路由設定。"
+    );
+  });
+
+  it("preserves JSON arrays and null responses", async () => {
+    const styles = [{ id: "style-1", name: "紙感插畫" }];
+    global.fetch
+      .mockResolvedValueOnce(jsonResponse(styles))
+      .mockResolvedValueOnce(jsonResponse(null));
+
+    await expect(apiGet("/api/styles")).resolves.toEqual(styles);
+    await expect(apiGet("/api/line-config")).resolves.toBeNull();
+  });
+
+  it("keeps binary downloads separate from JSON parsing", async () => {
+    const file = new Blob(["presentation"]);
+    const response = {
+      ok: true,
+      status: 200,
+      blob: vi.fn().mockResolvedValue(file),
+      text: vi.fn(),
+    };
+    global.fetch.mockResolvedValue(response);
+
+    await expect(apiGetBlob("/api/deck-jobs/job-1/download")).resolves.toBe(file);
+    expect(response.text).not.toHaveBeenCalled();
   });
 
   it("apiPost includes the in-memory CSRF token", async () => {

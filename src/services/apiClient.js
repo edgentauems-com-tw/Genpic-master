@@ -98,12 +98,11 @@ const parseResponse = async (response, responseType = "json") => {
   }
 
   const text = await response.text();
-  if (!text) return null;
 
   try {
     return JSON.parse(text);
   } catch {
-    return text;
+    throw new Error("API 回應格式錯誤，請確認後端服務與 API 路由設定。");
   }
 };
 

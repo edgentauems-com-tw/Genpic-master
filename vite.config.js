@@ -8,6 +8,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5175,
+    proxy: {
+      '/api': 'http://127.0.0.1:3000',
+    },
   },
   resolve: {
     alias: {
