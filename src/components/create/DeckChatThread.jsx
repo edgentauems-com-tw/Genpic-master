@@ -1,4 +1,5 @@
 import Markdown from "@/components/common/Markdown";
+import WebSearches from "@/components/chat/WebSearches";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message";
@@ -58,6 +59,7 @@ export function DeckChatTurn({ turn, onRetry, disabled }) {
         <Message>
           <MessageContent className="gap-1.5">
             <MessageHeader className="px-0">簡報助理</MessageHeader>
+            <WebSearches searches={turn.searches} />
             {turn.reply && <Markdown mode="static" className="leading-relaxed">{turn.reply}</Markdown>}
             {active && <p role="status" className="shimmer text-muted-foreground">正在規劃簡報…</p>}
             {turn.error_message && <p role="alert" className="text-destructive">{turn.error_message}</p>}

@@ -19,6 +19,7 @@ const { slideFileName } = require("../deckContract");
 const JSZip = require("jszip");
 const realSidecar = { ...sidecar };
 llm.generateJson = vi.fn();
+llm.streamResponse = vi.fn();
 models.resolveRoleModel = vi.fn();
 for (const key of ["getCatalog", "getFonts", "createDeck", "exportDeck", "deleteDeck"]) sidecar[key] = vi.fn();
 for (const key of ["uploadGeneratedBlob", "deleteGeneratedBlob"]) storage[key] = vi.fn();
@@ -58,6 +59,7 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
     vi.resetAllMocks();
     ({ id: chatId } = await chats.createChat(owner));
     models.resolveRoleModel.mockResolvedValue({});
+    llm.streamResponse.mockResolvedValue({ text: "無", reasoning: "", toolCalls: [], searches: [] });
     sidecar.getCatalog.mockResolvedValue({});
     sidecar.getFonts.mockResolvedValue({});
     sidecar.createDeck.mockResolvedValue({ deckId: "fixture" });
@@ -84,6 +86,27 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
   const confirm = (state, requestId = randomUUID(), identity = owner) => jobs.createDeckJob({
     ...identity, chatId, requestId, proposalId: state.proposal.id,
     baseVersionId: state.proposal.baseVersionId, revision: state.revision,
+  });
+
+  it("plans from web research and keeps the searches on the turn", async () => {
+    const search = { id: "ws_1", status: "completed", query: "Edgenta UEMS",
+      sources: [{ url: "https://www.edgentauems.com.tw/", title: "Edgenta UEMS" }] };
+    llm.streamResponse.mockImplementationOnce(async ({ onSearch }) => {
+      onSearch({ id: "ws_1", status: "searching", query: "", sources: [] });
+      return { text: "- 提供醫院設施管理（https://www.edgentauems.com.tw/）", reasoning: "", toolCalls: [], searches: [search] };
+    });
+    const state = await turn(plan, { text: "參考 https://www.edgentauems.com.tw/ 做公司介紹" });
+    expect(JSON.parse(llm.generateJson.mock.calls.at(-1)[0].userMessage).webResearch).toContain("醫院設施管理");
+    expect(state.turns.at(-1).searches).toEqual([search]);
+
+    llm.streamResponse.mockImplementationOnce(async ({ onSearch }) => {
+      onSearch({ id: "ws_2", status: "searching", query: "", sources: [] });
+      throw new Error("stream failed");
+    });
+    const failed = await turn(plan, { text: "再補充最新消息" });
+    expect(failed.turns.at(-1)).toMatchObject({
+      status: "failed", searches: [{ id: "ws_2", status: "failed", query: "", sources: [] }],
+    });
   });
 
   it("requires the latest confirmation, deduplicates concurrent work and publishes exactly the approved roster", async () => {
