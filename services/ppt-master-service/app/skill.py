@@ -164,21 +164,31 @@ def write_image(deck_id: str, name: str, payload: bytes) -> Path:
     return target
 
 
-def _stamp_native_fallbacks(project: Path) -> None:
+STAMP_ERROR = re.compile(r"^Error: .*?([^/\\]+\.svg): \1: (.+)$")
+
+
+def _stamp_native_fallbacks(project: Path) -> dict[str, list[str]]:
     """Bind chart/table JSON to the artwork currently in svg_output/.
 
-    An invalid marker leaves only its own slide unstamped, and the checker then
-    reports the cause as that slide's error, so a failure here does not raise.
+    An invalid marker leaves only its own slide unstamped. The checker then
+    reports that slide only as "requires data-pptx-fallback-sha256", so the
+    stamper's own reason is returned per file for the report to lead with.
     """
     result = run_script(
         "stamp_native_fallbacks.py", [str(project / "svg_output"), "--write"]
     )
+    errors: dict[str, list[str]] = {}
     if result.code != 0:
         logger.warning(
             "stamp_native_fallbacks.py exit=%s stderr=%s",
             result.code,
             result.stderr.strip()[-2000:],
         )
+        for line in result.stderr.splitlines():
+            match = STAMP_ERROR.match(line.strip())
+            if match:
+                errors.setdefault(match.group(1), []).append(match.group(2))
+    return errors
 
 
 def _blocking_project_issues(report: dict) -> list[str]:
@@ -197,7 +207,7 @@ def check_deck(deck_id: str, *, canvas_format: str | None = None) -> dict:
     Errors block the export; warnings are advisory and never block.
     """
     project = project_path(deck_id)
-    _stamp_native_fallbacks(project)
+    stamp_errors = _stamp_native_fallbacks(project)
     result = run_script(
         "svg_quality_checker.py",
         [
@@ -226,7 +236,10 @@ def check_deck(deck_id: str, *, canvas_format: str | None = None) -> dict:
         {
             "file": entry.get("file"),
             "passed": bool(entry.get("passed")),
-            "errors": list(entry.get("errors") or []),
+            "errors": [
+                *stamp_errors.get(entry.get("file"), []),
+                *(entry.get("errors") or []),
+            ],
             "warnings": list(entry.get("warnings") or []),
         }
         for entry in report.get("files") or []

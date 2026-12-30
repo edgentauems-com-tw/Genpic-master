@@ -3,6 +3,7 @@ const {
   DECK_CANVAS_WIDTH,
   DECK_CHART_TYPES,
   DECK_MAX_SLIDES,
+  DECK_TABLE_SCHEMA,
   normalizeImageDensity,
 } = require("./deckContract");
 const { describeDesignSystem } = require("./deckDesign");
@@ -106,7 +107,9 @@ const SVG_GRAMMAR = `你是簡報視覺設計師，輸出 ppt-master 專案的�
 1. 群組加上 data-pptx-replace-with="chart" 或 data-pptx-replace-with="table"，以及一般的 id 與 data-pptx-bounds。
 2. 群組的第一個子節點是 <metadata type="application/json">，內容為單一 JSON 物件，其中 name 必須與群組 id 相同。
    圖表：{"name":"群組id","type":"${DECK_CHART_TYPES.join("｜")}","title":"…","categories":[…],"series":[{"name":"…","values":[…]}]}
-   表格：{"name":"群組id","title":"…","headers":[…],"rows":[[…],[…]]}
+   表格：{"schema":"${DECK_TABLE_SCHEMA}","name":"群組id","columns":[表頭…],"rows":[[…],[…]]}
+   表格可另加相對比例的 column_widths／row_heights，以及 style（header_fill、header_text、body_fill、body_text、band_fill 等，取自你畫出的顏色）。
+   表格不可加 title 或 headers：表頭放在 columns，表格標題請畫在群組外。
    一律不要寫 x／y／width／height，匯出時會由你畫出來的圖形自動推導。
    data-pptx-fallback-sha256 由系統寫入，不要自行輸出；錯誤訊息提到它時，要修正的是 metadata 內容。
 3. 在 metadata 之後，用一般 SVG 圖元把這張圖表或表格**完整畫出來**。這不是佔位符，而是使用者實際會看到的畫面，

@@ -46,7 +46,8 @@ The export refuses to run without a passing report produced with
 `--canonical-authoring`, so `/check` is a prerequisite for `/export`. Before
 checking, the service runs `stamp_native_fallbacks.py`, which binds each chart or
 table marker's JSON to the artwork currently in the slide. A marker with an invalid
-payload stays unstamped and is reported by the checker as that slide's error.
+payload stays unstamped; the service puts the stamper's reason first in that slide's
+`errors`, ahead of the checker's generic missing-hash error.
 
 Rewriting a slide invalidates the report; run `/check` again before exporting.
 

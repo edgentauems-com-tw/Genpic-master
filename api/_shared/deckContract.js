@@ -102,6 +102,16 @@ const DECK_CHART_TYPES = Object.freeze([
   "area",
 ]);
 
+/**
+ * The only table payload ppt-master accepts. The fields mirror the pinned
+ * release's `semantic_table._TOP_LEVEL_FIELDS`; anything else is rejected.
+ */
+const DECK_TABLE_SCHEMA = "ppt-master.semantic-table.v2";
+const DECK_TABLE_FIELDS = Object.freeze([
+  "schema", "name", "x", "y", "width", "height", "strict_grid", "header_rows",
+  "column_widths", "row_heights", "style", "defaults", "cell_styles", "columns", "rows",
+]);
+
 const DECK_TABLE_MAX_COLUMNS = 5;
 const DECK_TABLE_MAX_ROWS = 6;
 const DECK_CHART_MAX_CATEGORIES = 6;
@@ -418,8 +428,17 @@ const inspectNativeMarker = (kind, inner, id) => {
       `${label} 的 metadata type 必須是 ${DECK_CHART_TYPES.join("、")} 其中之一`
     );
   }
-  if (kind === "table" && !Array.isArray(payload.rows) && !Array.isArray(payload.columns)) {
-    problems.push(`${label} 的 metadata 必須包含 rows 或 columns`);
+  if (kind === "table") {
+    if (payload.schema !== DECK_TABLE_SCHEMA) {
+      problems.push(`${label} 的表格 metadata 必須寫 "schema":"${DECK_TABLE_SCHEMA}"`);
+    }
+    const unknown = Object.keys(payload).filter((key) => !DECK_TABLE_FIELDS.includes(key));
+    if (unknown.length > 0) {
+      problems.push(`${label} 的表格 metadata 不支援 ${unknown.join("、")}，請移除；表頭放在 columns，表格標題畫在群組外`);
+    }
+    if (!Array.isArray(payload.rows)) {
+      problems.push(`${label} 的表格 metadata 必須包含 rows 陣列，表頭放在 columns`);
+    }
   }
 
   const withoutMetadata = inner.replace(
@@ -572,6 +591,7 @@ module.exports = {
   DECK_CANVAS_HEIGHT,
   DECK_CANVAS_WIDTH,
   DECK_CHART_TYPES,
+  DECK_TABLE_SCHEMA,
   DECK_DEFAULT_IMAGE_DENSITY,
   DECK_IMAGE_DENSITIES,
   DECK_IMAGE_ROLES,

@@ -225,6 +225,18 @@ describe("inspectSlideSvg native replacement markers", () => {
     expect(inspectSlideSvg(chartGroup(payload("donut"))).join()).toContain("metadata type 必須是");
   });
 
+  it("requires the semantic-table v2 shape that ppt-master stamps", () => {
+    const table = (json) => chartGroup(`<metadata type="application/json">${json}</metadata>`)
+      .replace('data-pptx-replace-with="chart"', 'data-pptx-replace-with="table"');
+    expect(inspectSlideSvg(table(
+      '{"schema":"ppt-master.semantic-table.v2","name":"revenue-chart","columns":["項目","金額"],"rows":[["人力","10"]],' +
+      '"column_widths":[2,1],"row_heights":[1,1],"style":{"header_fill":"#1E3A8A","header_text":"#FFFFFF"}}'
+    ))).toEqual([]);
+    const legacy = inspectSlideSvg(table('{"name":"revenue-chart","title":"成本","headers":["項目"],"rows":[["人力"]]}')).join();
+    expect(legacy).toContain('"schema":"ppt-master.semantic-table.v2"');
+    expect(legacy).toContain("不支援 title、headers");
+  });
+
   /** Upstream requires the visible fallback regardless of native eligibility. */
   it("rejects a marker with no visible drawing", () => {
     expect(inspectSlideSvg(chartGroup(payload("column"), "")).join()).toContain(
