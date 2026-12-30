@@ -1,14 +1,18 @@
 import { AlertCircle } from "@/components/icons/lucideStatus";
-import { Globe, Image as ImageIcon, MessageSquare, Palette } from "@/components/icons/lucideContent";
+import { Brain, Globe, Image as ImageIcon, MessageSquare, Palette } from "@/components/icons/lucideContent";
 import { ChevronDown } from "@/components/icons/lucideControls";
 import { Spinner } from "@/components/ui/spinner";
+import Markdown from "@/components/common/Markdown";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Message, MessageContent, MessageFooter } from "@/components/ui/message";
 import {
-  Conversation,
-  ConversationContent,
-  ConversationEmptyState,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 import { cn } from "@/lib/utils";
 import Reasoning from "./Reasoning";
 import useElapsedSeconds from "@/hooks/useElapsedSeconds";
@@ -17,24 +21,30 @@ import { getGenerationStatus } from "@/utils/generationProgress";
 function UserMessage({ message }) {
   const { style, attachmentUploadId } = message.input || {};
   return (
-    <Message from="user">
-      <MessageContent className="whitespace-pre-wrap break-words">{message.content}</MessageContent>
-      {(style || attachmentUploadId) && (
-        <div className="ml-auto flex flex-wrap justify-end gap-1.5 text-[11px] text-muted-foreground">
-          {style && (
-            <span className="inline-flex items-center gap-1">
-              <Palette className="size-3" aria-hidden="true" />
-              {style.name}
-            </span>
-          )}
-          {attachmentUploadId && (
-            <span className="inline-flex items-center gap-1">
-              <ImageIcon className="size-3" aria-hidden="true" />
-              附圖
-            </span>
-          )}
-        </div>
-      )}
+    <Message align="end">
+      <MessageContent>
+        <Bubble align="end" variant="secondary" className="max-w-[95%]">
+          <BubbleContent className="rounded-lg px-4 py-3 text-foreground">
+            <p className="whitespace-pre-wrap">{message.content}</p>
+          </BubbleContent>
+        </Bubble>
+        {(style || attachmentUploadId) && (
+          <MessageFooter className="flex-wrap gap-1.5 px-0 text-[11px] font-normal">
+            {style && (
+              <span className="inline-flex items-center gap-1">
+                <Palette className="size-3" aria-hidden="true" />
+                {style.name}
+              </span>
+            )}
+            {attachmentUploadId && (
+              <span className="inline-flex items-center gap-1">
+                <ImageIcon className="size-3" aria-hidden="true" />
+                附圖
+              </span>
+            )}
+          </MessageFooter>
+        )}
+      </MessageContent>
     </Message>
   );
 }
@@ -175,8 +185,8 @@ function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion 
   const isThinking = isResponding && !message.content && !isSearching;
 
   return (
-    <Message from="assistant">
-      <MessageContent className="w-full">
+    <Message>
+      <MessageContent>
         <Reasoning text={message.input?.reasoning ?? ""} isThinking={isThinking} />
 
         {searches.length > 0 && (
@@ -187,7 +197,7 @@ function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion 
           </div>
         )}
 
-        {message.content && <MessageResponse isAnimating={isResponding}>{message.content}</MessageResponse>}
+        {message.content && <Markdown isAnimating={isResponding}>{message.content}</Markdown>}
 
         {memoryNotes.length > 0 && (
           <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
@@ -256,46 +266,55 @@ export default function ChatThread({
   }
 
   return (
-    <Conversation className={cn("min-h-0", className)} aria-label="對話內容">
-      <ConversationContent className="gap-6">
-        {messages.length === 0 ? (
-          <ConversationEmptyState>
-            <MessageSquare className="size-10 text-muted-foreground" aria-hidden="true" />
-            <div className="space-y-1">
-              <h3 className="text-xl font-medium lg:text-sm">用對話開始創作</h3>
-              <p className="hidden text-sm text-muted-foreground lg:block">
-                描述想要的畫面，AI 會和你確認細節並產生圖片；之後直接說「標題改大一點」就能繼續修改。
-              </p>
-            </div>
-          </ConversationEmptyState>
-        ) : (
-          <>
-            {hasOlderMessages && (
-              <button
-                type="button"
-                onClick={onLoadOlder}
-                className="mx-auto rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                載入較早訊息
-              </button>
+    <MessageScrollerProvider defaultScrollPosition="last-anchor">
+      <MessageScroller className={cn("min-h-0 flex-1", className)}>
+        <MessageScrollerViewport aria-label="對話內容">
+          <MessageScrollerContent className="gap-6 p-4">
+            {messages.length === 0 ? (
+              <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
+                <MessageSquare className="size-10 text-muted-foreground" aria-hidden="true" />
+                <div className="space-y-1">
+                  <h3 className="text-xl font-medium lg:text-sm">用對話開始創作</h3>
+                  <p className="hidden text-sm text-muted-foreground lg:block">
+                    描述想要的畫面，AI 會和你確認細節並產生圖片；之後直接說「標題改大一點」就能繼續修改。
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                {hasOlderMessages && (
+                  <button
+                    type="button"
+                    onClick={onLoadOlder}
+                    className="mx-auto rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    載入較早訊息
+                  </button>
+                )}
+                {messages.map((message) => (
+                  <MessageScrollerItem
+                    key={`${message.turnId}-${message.role}`}
+                    messageId={`${message.turnId}-${message.role}`}
+                    scrollAnchor={message.role === "user"}
+                  >
+                    {message.role === "user" ? (
+                      <UserMessage message={message} />
+                    ) : (
+                      <AssistantMessage
+                        message={message}
+                        selectedJobId={selectedJobId}
+                        onSelectVersion={onSelectVersion}
+                        getVersion={getVersion}
+                      />
+                    )}
+                  </MessageScrollerItem>
+                ))}
+              </>
             )}
-            {messages.map((message) =>
-              message.role === "user" ? (
-                <UserMessage key={`${message.turnId}-user`} message={message} />
-              ) : (
-                <AssistantMessage
-                  key={`${message.turnId}-assistant`}
-                  message={message}
-                  selectedJobId={selectedJobId}
-                  onSelectVersion={onSelectVersion}
-                  getVersion={getVersion}
-                />
-              )
-            )}
-          </>
-        )}
-      </ConversationContent>
-      <ConversationScrollButton />
-    </Conversation>
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+        <MessageScrollerButton />
+      </MessageScroller>
+    </MessageScrollerProvider>
   );
 }

@@ -1,23 +1,25 @@
 import { useImperativeHandle, useRef, useState } from "react";
-import { Plus, Upload, X } from "@/components/icons/lucideControls";
-import { Image as ImageIcon, LayoutTemplate, Palette, ScanSearch } from "@/components/icons/lucideContent";
+import { ArrowUp, Plus, Upload, X } from "@/components/icons/lucideControls";
+import { Image as ImageIcon, LayoutTemplate, Palette, ScanSearch, Square } from "@/components/icons/lucideContent";
 import { AlertCircle } from "@/components/icons/lucideStatus";
 import {
-  PromptInput,
-  PromptInputButton,
-  PromptInputFooter,
-  PromptInputHeader,
-  PromptInputSubmit,
-  PromptInputTextarea,
-  PromptInputTools,
-} from "@/components/ai-elements/prompt-input";
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
+import useEnterToSubmit from "@/hooks/useEnterToSubmit";
 import { analyzeStyle } from "@/services/aiService";
 import { uploadFile } from "@/services/storageService";
 import { imageUrlToFile, pastedImageFile, readFileAsDataUrl } from "@/lib/imageFile";
@@ -38,22 +40,23 @@ const toChatStyle = ({ id, name, prompt, tags }) => ({
     .slice(0, MAX_STYLE_TAGS),
 });
 
-function Chip({ icon, label, onRemove, removeLabel, busy }) {
+function Chip({ media, label, onRemove, removeLabel, busy }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/60 py-0.5 pl-2 pr-1 text-xs">
-      {busy ? <Spinner className="size-3" aria-hidden="true" /> : icon}
-      <span className="min-w-0 truncate">{label}</span>
+    <Attachment size="xs" state={busy ? "uploading" : "done"} className="min-w-0 rounded-full pr-1">
+      <AttachmentMedia variant={media?.type === "img" ? "image" : "icon"} className="rounded-full bg-transparent">
+        {busy ? <Spinner className="size-3.5" aria-hidden="true" /> : media}
+      </AttachmentMedia>
+      <AttachmentContent>
+        <AttachmentTitle className="font-normal">{label}</AttachmentTitle>
+      </AttachmentContent>
       {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={removeLabel}
-          className="relative flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground after:absolute after:-inset-3 hover:bg-background hover:text-foreground active:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-3" aria-hidden="true" />
-        </button>
+        <AttachmentActions>
+          <AttachmentAction onClick={onRemove} aria-label={removeLabel} className="after:absolute after:-inset-2">
+            <X aria-hidden="true" />
+          </AttachmentAction>
+        </AttachmentActions>
       )}
-    </span>
+    </Attachment>
   );
 }
 
@@ -92,7 +95,9 @@ export default function ChatComposer({
   const [busy, setBusy] = useState(null);
   const [localError, setLocalError] = useState("");
 
+  const submitKeys = useEnterToSubmit();
   const isReplying = Boolean(sending);
+  const canStop = isReplying && Boolean(sending.chatId);
   const canSend = Boolean(draft.trim()) && !configurationError && !busy && !disabled;
 
   const uploadImage = async (file) => {
@@ -164,60 +169,63 @@ export default function ChatComposer({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <PromptInput
-        className="rounded-3xl bg-card px-1 transition-shadow duration-(--motion-hover) ease-emphasized has-[textarea:focus-visible]:shadow-lg has-[textarea:focus-visible]:shadow-foreground/5"
-        onSubmit={({ text }) => { if (canSend) void onSend(text); }}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canSend) void onSend(draft);
+        }}
       >
-        {hasChips && (
-          <PromptInputHeader className="justify-start pt-2">
-            {busy === "attachment" && <Chip busy label="上傳附圖中…" />}
-            {attachment && (
-              <Chip
-                icon={
-                  <img src={attachment.previewUrl} alt="" className="size-4 rounded-sm object-cover" />
-                }
-                label={attachment.name}
-                onRemove={() => onAttachmentChange(null)}
-                removeLabel="移除附圖"
-              />
-            )}
-            {busy === "style" && <Chip busy label="分析圖片風格中…" />}
-            {style && (
-              <Chip
-                icon={<Palette className="size-3.5 text-primary" aria-hidden="true" />}
-                label={style.name}
-                onRemove={() => onStyleChange(null)}
-                removeLabel="移除風格"
-              />
-            )}
-            {hasSelectedVersion && (
-              <Chip
-                icon={<ImageIcon className="size-3.5 text-primary" aria-hidden="true" />}
-                label="以所選圖片為基礎"
-                onRemove={onClearSelectedVersion}
-                removeLabel="不以目前版本為基礎"
-              />
-            )}
-          </PromptInputHeader>
-        )}
-        <PromptInputTextarea
-          ref={textareaRef}
-          aria-label="訊息"
-          placeholder={placeholder}
-          value={draft}
-          onChange={(event) => onDraftChange(event.target.value)}
-          onPaste={handlePaste}
-          maxLength={4000}
-          disabled={disabled}
-          className="text-[15px] md:text-[15px]"
-        />
-        <PromptInputFooter className="gap-1 pb-2.5">
-          <PromptInputTools className="shrink-0">
+        <InputGroup className="overflow-hidden rounded-3xl bg-card px-1 transition-shadow duration-(--motion-hover) ease-emphasized has-[textarea:focus-visible]:shadow-lg has-[textarea:focus-visible]:shadow-foreground/5">
+          {hasChips && (
+            <InputGroupAddon align="block-start" className="pb-0 pt-2">
+              <AttachmentGroup className="gap-1.5 py-0">
+                {busy === "attachment" && <Chip busy label="上傳附圖中…" />}
+                {attachment && (
+                  <Chip
+                    media={<img src={attachment.previewUrl} alt="" />}
+                    label={attachment.name}
+                    onRemove={() => onAttachmentChange(null)}
+                    removeLabel="移除附圖"
+                  />
+                )}
+                {busy === "style" && <Chip busy label="分析圖片風格中…" />}
+                {style && (
+                  <Chip
+                    media={<Palette className="text-primary" aria-hidden="true" />}
+                    label={style.name}
+                    onRemove={() => onStyleChange(null)}
+                    removeLabel="移除風格"
+                  />
+                )}
+                {hasSelectedVersion && (
+                  <Chip
+                    media={<ImageIcon className="text-primary" aria-hidden="true" />}
+                    label="以所選圖片為基礎"
+                    onRemove={onClearSelectedVersion}
+                    removeLabel="不以目前版本為基礎"
+                  />
+                )}
+              </AttachmentGroup>
+            </InputGroupAddon>
+          )}
+          <InputGroupTextarea
+            ref={textareaRef}
+            aria-label="訊息"
+            placeholder={placeholder}
+            value={draft}
+            onChange={(event) => onDraftChange(event.target.value)}
+            onPaste={handlePaste}
+            maxLength={4000}
+            disabled={disabled}
+            className="field-sizing-content max-h-48 min-h-16 text-[15px] md:text-[15px]"
+            {...submitKeys}
+          />
+          <InputGroupAddon align="block-end" className="justify-between gap-1 pb-2.5">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <PromptInputButton aria-label="加入附圖、風格或範本" disabled={disabled || Boolean(busy)}>
+                <InputGroupButton size="icon-sm" aria-label="加入附圖、風格或範本" disabled={disabled || Boolean(busy)}>
                   <Plus className="size-4" aria-hidden="true" />
-                </PromptInputButton>
+                </InputGroupButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
                 <DropdownMenuItem onSelect={() => attachmentInputRef.current?.click()}>
@@ -238,23 +246,34 @@ export default function ChatComposer({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </PromptInputTools>
-          <ChatSettingsBar
-            className="min-w-0 flex-1 justify-end overflow-x-auto [scrollbar-width:none]"
-            settings={settings}
-            quality={quality}
-            supportedQualities={supportedQualities}
-            onChange={onSettingsChange}
-            disabled={disabled}
-          />
-          <PromptInputSubmit
-            className="shrink-0"
-            status={sending?.phase}
-            onStop={sending?.chatId ? onStop : undefined}
-            disabled={isReplying ? !sending?.chatId : !canSend}
-          />
-        </PromptInputFooter>
-      </PromptInput>
+            <ChatSettingsBar
+              className="min-w-0 flex-1 justify-end overflow-x-auto [scrollbar-width:none]"
+              settings={settings}
+              quality={quality}
+              supportedQualities={supportedQualities}
+              onChange={onSettingsChange}
+              disabled={disabled}
+            />
+            <InputGroupButton
+              size="icon-sm"
+              variant="default"
+              type={canStop ? "button" : "submit"}
+              aria-label={canStop ? "停止回覆" : "送出訊息"}
+              onClick={canStop ? onStop : undefined}
+              disabled={isReplying ? !canStop : !canSend}
+              className="size-9 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/85 disabled:opacity-25"
+            >
+              {canStop ? (
+                <Square className="size-3.5 fill-current" aria-hidden="true" />
+              ) : isReplying ? (
+                <Spinner />
+              ) : (
+                <ArrowUp className="size-4" aria-hidden="true" />
+              )}
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </form>
 
       {shownError && (
         <p className="flex items-start gap-1.5 text-xs text-destructive" role="alert">

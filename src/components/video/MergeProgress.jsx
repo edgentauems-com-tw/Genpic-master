@@ -1,4 +1,3 @@
-import { Shimmer } from "@/components/ai-elements/shimmer";
 import useElapsedSeconds from "@/hooks/useElapsedSeconds";
 import { formatElapsedSeconds } from "@/utils/generationProgress";
 
@@ -18,7 +17,7 @@ export default function MergeProgress({ phase, startedAt, segmentCount }) {
   const elapsed = useElapsedSeconds(startedAt);
   return (
     <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-muted-foreground">
-      <span role="status"><Shimmer>{phaseLabel(phase, segmentCount)}</Shimmer></span>
+      <span role="status" className="shimmer">{phaseLabel(phase, segmentCount)}</span>
       {startedAt && <span className="tabular-nums" aria-hidden="true">・{formatElapsedSeconds(elapsed)}</span>}
       <span className="block">完成後會存入素材中心。</span>
     </p>

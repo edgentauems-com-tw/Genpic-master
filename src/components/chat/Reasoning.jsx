@@ -1,11 +1,10 @@
 import { Brain } from "@/components/icons/lucideContent";
 import { ChevronDown } from "@/components/icons/lucideControls";
-import { MessageResponse } from "@/components/ai-elements/message";
-import { Shimmer } from "@/components/ai-elements/shimmer";
+import Markdown from "@/components/common/Markdown";
 
 /** The model's reasoning summary: a shimmer while it thinks, then a collapsible block. */
 export default function Reasoning({ text, isThinking, label: title = isThinking ? "思考中…" : "已思考" }) {
-  const label = <span className="truncate">{isThinking ? <Shimmer>{title}</Shimmer> : title}</span>;
+  const label = <span className={isThinking ? "shimmer truncate" : "truncate"}>{title}</span>;
 
   if (!text) {
     return isThinking ? (
@@ -26,9 +25,9 @@ export default function Reasoning({ text, isThinking, label: title = isThinking 
         />
       </summary>
       <div className="mt-1.5 border-l border-border pl-3">
-        <MessageResponse className="text-xs leading-relaxed" isAnimating={isThinking}>
+        <Markdown className="text-xs leading-relaxed" isAnimating={isThinking}>
           {text}
-        </MessageResponse>
+        </Markdown>
       </div>
     </details>
   );
