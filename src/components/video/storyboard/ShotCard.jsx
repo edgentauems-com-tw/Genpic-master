@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Minus, Plus, Trash2, Upload, X } from "@/components/icons/lucideControls";
-import { Image, ImagePlus, Mic, Scissors, Sparkles } from "@/components/icons/lucideContent";
+import { Image, ImagePlus, Mic, PenLine, Scissors, Shrink } from "@/components/icons/lucideContent";
 import { AlertTriangle, Loader2 } from "@/components/icons/lucideStatus";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SelectField } from "@/components/ui/select-field";
@@ -281,7 +281,7 @@ function ScriptBody({ shot, label, onChange, onCondense, busy, fill }) {
           onClick={onCondense}
           disabled={busy}
         >
-          <Sparkles className="size-3.5" aria-hidden="true" />AI 濃縮
+          <Shrink className="size-3.5" aria-hidden="true" />AI 濃縮
         </button>
         {shot.scriptOriginal && (
           <>
@@ -463,7 +463,7 @@ export default function ShotCard({
             >
               {rewriting
                 ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                : <Sparkles className="size-3.5" aria-hidden="true" />}
+                : <PenLine className="size-3.5" aria-hidden="true" />}
             </button>
           )}
           <button

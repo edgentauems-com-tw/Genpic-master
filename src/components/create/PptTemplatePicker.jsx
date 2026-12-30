@@ -2,7 +2,7 @@ import {
   Check,
 } from "@/components/icons/lucideStatus";
 import {
-  Sparkles,
+  Bot,
 } from "@/components/icons/lucideContent";
 import { useState } from "react";
 
@@ -52,7 +52,7 @@ function TemplateGroup({ label, hint, options, value, onChange, describe, previe
           )}
         >
           <span className="flex w-full items-center gap-1.5">
-            <Sparkles className="icon-sm shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Bot className="icon-sm shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="min-w-0 truncate text-sm font-medium">由 AI 決定</span>
             {!value && <Check className="ml-auto icon-sm shrink-0 text-primary" aria-hidden="true" />}
           </span>

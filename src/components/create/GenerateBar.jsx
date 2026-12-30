@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { SlidersHorizontal } from "@/components/icons/lucideControls";
 import { Loader2 } from "@/components/icons/lucideStatus";
-import { WandSparkles } from "@/components/icons/lucideContent";
+import { ImagePlus } from "@/components/icons/lucideContent";
 import MobileSheet from "@/components/common/MobileSheet";
 import { getImageOutputLabel } from "@/lib/imageOutput";
 import { cn } from "@/lib/utils";
@@ -62,7 +62,7 @@ export default function GenerateBar({
     generationStatus,
     buttonText,
     isGeneratingText,
-    ActionIcon = WandSparkles,
+    ActionIcon = ImagePlus,
     disabled = false,
     aspectRatioLocked = false,
     onSuggestRefine,

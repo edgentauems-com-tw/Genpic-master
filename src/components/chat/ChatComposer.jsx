@@ -1,6 +1,6 @@
 import { useImperativeHandle, useRef, useState } from "react";
 import { Plus, Upload, X } from "@/components/icons/lucideControls";
-import { Image as ImageIcon, LayoutTemplate, Palette, Wand2 } from "@/components/icons/lucideContent";
+import { Image as ImageIcon, LayoutTemplate, Palette, ScanSearch } from "@/components/icons/lucideContent";
 import { AlertCircle } from "@/components/icons/lucideStatus";
 import {
   PromptInput,
@@ -229,7 +229,7 @@ export default function ChatComposer({
                   套用已存風格
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => styleInputRef.current?.click()}>
-                  <Wand2 className="size-4" aria-hidden="true" />
+                  <ScanSearch className="size-4" aria-hidden="true" />
                   從圖片分析風格
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setPicker("template")}>

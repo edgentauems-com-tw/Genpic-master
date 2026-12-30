@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Sparkles } from "@/components/icons/lucideContent";
+import { PenLine } from "@/components/icons/lucideContent";
 import { AlertCircle, Loader2 } from "@/components/icons/lucideStatus";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -140,7 +140,7 @@ export default function SegmentEditDialog({
             <Button type="submit" variant="outline" size="sm" className="h-9 shrink-0 gap-1.5 press-feedback" disabled={busy || !instruction.trim()}>
               {pending === polishKind
                 ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                : <Sparkles aria-hidden="true" />}
+                : <PenLine aria-hidden="true" />}
               AI 潤飾
             </Button>
           </form>

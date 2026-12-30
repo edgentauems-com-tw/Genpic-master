@@ -8,7 +8,7 @@ import {
   Loader2,
 } from "@/components/icons/lucideStatus";
 import {
-  Sparkles,
+  Lightbulb,
   Tag,
 } from "@/components/icons/lucideContent";
 import { Button } from "@/components/ui/button";
@@ -237,7 +237,7 @@ export default function AssetMetadataSheet({
                   {isOptimizing ? (
                     <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
-                    <Sparkles className="icon-sm" aria-hidden="true" />
+                    <Lightbulb className="icon-sm" aria-hidden="true" />
                   )}
                   {isOptimizing ? "優化中…" : "AI 優化"}
                 </Button>
@@ -257,7 +257,7 @@ export default function AssetMetadataSheet({
             />
             {optimizationNote && (
               <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm text-foreground" aria-live="polite">
-                <Sparkles className="mt-0.5 icon-sm shrink-0 text-primary" aria-hidden="true" />
+                <Lightbulb className="mt-0.5 icon-sm shrink-0 text-primary" aria-hidden="true" />
                 <p>{optimizationNote}</p>
               </div>
             )}

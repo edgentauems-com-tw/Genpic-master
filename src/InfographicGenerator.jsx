@@ -11,8 +11,7 @@ import {
   Library,
   MessageSquare,
   ImagePlus,
-  Wand2,
-  WandSparkles,
+  PenLine,
   Clapperboard,
 } from "@/components/icons/lucideContent";
 import useAuth from './hooks/useAuth';
@@ -681,7 +680,7 @@ export default function InfographicGenerator({
                                 onGenerate={generateInfographic}
                                 buttonText={workspace.purpose.buttonText}
                                 isGeneratingText={workspace.isTransform ? "AI 修改中…" : "AI 生成中…"}
-                                ActionIcon={workspace.isTransform ? Wand2 : WandSparkles}
+                                ActionIcon={workspace.isTransform ? PenLine : ImagePlus}
                                 aspectRatioLocked={workspace.aspectRatioLocked}
                                 onSuggestRefine={suggestsRefine ? focusRefineInput : undefined}
                                 compact={isMobileLayout}

@@ -1,6 +1,7 @@
 export {
   AudioLines,
   BookOpen,
+  Bot,
   Brain,
   Clapperboard,
   Clock,
@@ -32,10 +33,12 @@ export {
   PenLine,
   PlugZap,
   Presentation,
+  ScanSearch,
   Scissors,
   Settings,
   Settings2,
   ShieldCheck,
+  Shrink,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -44,6 +47,4 @@ export {
   Tag,
   User,
   Users,
-  Wand2,
-  WandSparkles,
 } from "lucide-react";

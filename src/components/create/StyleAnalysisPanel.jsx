@@ -1,7 +1,7 @@
 import React from "react";
 import { Save } from "@/components/icons/lucideControls";
 import { Loader2 } from "@/components/icons/lucideStatus";
-import { Wand2 } from "@/components/icons/lucideContent";
+import { Palette, ScanSearch } from "@/components/icons/lucideContent";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +38,7 @@ export default function StyleAnalysisPanel({
           </>
         ) : (
           <>
-            <Wand2 className="icon-sm" aria-hidden="true" />
+            <ScanSearch className="icon-sm" aria-hidden="true" />
             分析此圖片風格
           </>
         )}
@@ -50,7 +50,7 @@ export default function StyleAnalysisPanel({
     <div className="space-y-3 rounded-xl border border-border bg-background p-3 shadow-sm animate-in fade-in slide-in-from-top-2 duration-(--motion-enter) ease-emphasized motion-reduce:animate-none">
       <div className="space-y-1">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-          <Wand2 className="icon-sm text-primary" aria-hidden="true" />
+          <Palette className="icon-sm text-primary" aria-hidden="true" />
           {String(analysisResultData?.style_name || "風格分析結果")}
         </h3>
         <p className="rounded-lg border border-border/80 bg-muted/40 p-2 text-xs leading-relaxed text-muted-foreground">

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { ChevronDown, Download, Play, RotateCcw, SquarePen, Trash2, X } from "@/components/icons/lucideControls";
-import { BookOpen, Clapperboard, FileSearch, FileText, FileUp, History, ImagePlus, Layers, Sparkles } from "@/components/icons/lucideContent";
+import { BookOpen, Clapperboard, FileSearch, FileText, FileUp, History, ImagePlus, Layers } from "@/components/icons/lucideContent";
 import { AlertCircle, Check, Loader2 } from "@/components/icons/lucideStatus";
 import {
   AlertDialog,
@@ -1140,7 +1140,7 @@ export default function VideoWorkspace({
                   </Button>
                   <div className="flex">
                     <Button type="button" size="sm" className="h-[34px] gap-1 rounded-l-[11px] rounded-r-none px-2.5 text-[13px]" disabled={!canSend} onClick={() => startDraft("draft")}>
-                      <Sparkles className="size-3.5" aria-hidden="true" />生成分鏡
+                      <Clapperboard className="size-3.5" aria-hidden="true" />生成分鏡
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

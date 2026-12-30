@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState } from "react";
 import { ChevronDown, Upload } from "@/components/icons/lucideControls";
-import { AudioLines, Music, Sparkles } from "@/components/icons/lucideContent";
+import { AudioLines, Music } from "@/components/icons/lucideContent";
 import { Check, Loader2 } from "@/components/icons/lucideStatus";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudioPreview } from "@/hooks/useAudioPreview";
@@ -185,8 +185,8 @@ export default function AudioCard({
               <span className="flex items-center gap-1.5 text-xs font-medium">
                 {track.label}
                 {track.id === recommendedTrackId && (
-                  <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                    <Sparkles className="size-2.5" aria-hidden="true" />AI 推薦
+                  <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                    AI 推薦
                   </span>
                 )}
               </span>

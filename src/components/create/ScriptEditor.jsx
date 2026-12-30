@@ -8,7 +8,7 @@ import {
 } from "@/components/icons/lucideStatus";
 import {
   PenLine,
-  Wand2,
+  Lightbulb,
   LayoutTemplate,
 } from "@/components/icons/lucideContent";
 import * as M from "motion/react-m";
@@ -256,7 +256,7 @@ export default function ScriptEditor({
               {isOptimizing ? (
                 <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
               ) : (
-                <Wand2 className="icon-sm" aria-hidden="true" />
+                <Lightbulb className="icon-sm" aria-hidden="true" />
               )}
               {isOptimizing ? "優化中…" : "AI 智能優化"}
             </Button>
