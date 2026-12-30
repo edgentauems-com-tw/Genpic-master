@@ -10,6 +10,8 @@ const auth = require("./auth");
 const blobSas = require("./blob-sas");
 const deckJobs = require("./deck-jobs");
 const { startDeckJobWorker } = require("./_shared/deckJobs");
+const deckChats = require("./deck-chats");
+const { startDeckChatWorker } = require("./_shared/deckChats");
 const { startUploadCleanupWorker } = require("./_shared/uploadCleanup");
 const embeddings = require("./embeddings");
 const generateFilename = require("./generate-filename");
@@ -146,6 +148,9 @@ registerRoutes(["/api/uploads"], ["POST", "OPTIONS"], uploads);
 registerRoutes(["/api/uploads/:id"], ["POST", "OPTIONS"], uploads);
 registerRoutes(["/api/uploads/:id/:action"], ["GET", "POST", "OPTIONS"], uploads);
 registerRoutes(["/api/deck-jobs"], ["POST", "OPTIONS"], deckJobs);
+registerRoutes(["/api/deck-chats"], ["POST", "OPTIONS"], deckChats);
+registerRoutes(["/api/deck-chats/current"], ["GET", "OPTIONS"], deckChats);
+registerRoutes(["/api/deck-chats/:id/:action"], ["POST", "OPTIONS"], deckChats);
 registerRoutes(
   [
     "/api/deck-jobs/:id",
@@ -271,6 +276,7 @@ const start = () => {
   startVideoRenderWorker();
   startStoryboardJobWorker();
   startDeckJobWorker();
+  startDeckChatWorker();
   const stopUploadCleanupWorker = startUploadCleanupWorker();
   server.once("close", stopUploadCleanupWorker);
   return server;

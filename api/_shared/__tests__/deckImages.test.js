@@ -90,6 +90,11 @@ describe("deckImageBlobName", () => {
 
 describe("generateDeckImages", () => {
   const outlineOf = (slides) => ({ title: "AI 策略", art_direction: "", slides });
+  const generate = (input) => generateDeckImages({
+    imageName: (page, suffix) => `slide_${String(page.slide_number).padStart(2, "0")}.${suffix}`,
+    onStored: vi.fn(),
+    ...input,
+  });
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -107,7 +112,7 @@ describe("generateDeckImages", () => {
   it("reports the user's choice instead of claiming the deck needs no images", async () => {
     const events = [];
 
-    const images = await generateDeckImages({
+    const images = await generate({
       deckId: "deck",
       jobId: "job",
       outline: outlineOf([
@@ -138,7 +143,7 @@ describe("generateDeckImages", () => {
         new ImageModelError("not configured", "image_model_not_configured", 503)
       );
 
-      const images = await generateDeckImages({
+      const images = await generate({
         deckId: "deck",
         jobId: "job",
         outline: outlineOf([slide(), slide({ slide_number: 2 })]),
@@ -168,7 +173,7 @@ describe("generateDeckImages", () => {
   ])("reports %s lookup failures distinctly without leaking config", async (_label, error) => {
     imageModels.resolveImageModel.mockRejectedValue(error);
     const events = [];
-    const images = await generateDeckImages({
+    const images = await generate({
       deckId: "deck", jobId: "job", tenantId: "tenant", modelKey: CONFIG.modelKey,
       outline: outlineOf([slide()]), onProgress: async (event) => events.push(event),
     });
@@ -181,7 +186,7 @@ describe("generateDeckImages", () => {
   });
 
   it("resolves Flare once for the entire phase and passes that exact config to every image", async () => {
-    const images = await generateDeckImages({
+    const images = await generate({
       deckId: "deck", jobId: "job", tenantId: "tenant", modelKey: CONFIG.modelKey,
       outline: outlineOf([slide(), slide({ slide_number: 2 }), slide({ slide_number: 3 })]),
     });
@@ -203,7 +208,7 @@ describe("generateDeckImages", () => {
   it("records rendering failure per slide without falling back to another model", async () => {
     imageProviders.renderImage.mockRejectedValueOnce(new Error("test-only-secret"));
     const events = [];
-    const images = await generateDeckImages({
+    const images = await generate({
       deckId: "deck", jobId: "job", tenantId: "tenant", modelKey: CONFIG.modelKey,
       outline: outlineOf([slide(), slide({ slide_number: 2 })]),
       onProgress: async (event) => events.push(event),

@@ -9,16 +9,11 @@ const {
   listDeckJobEvents,
   listDeckSlidePreviews,
 } = require("../_shared/deckJobs");
-const { getOwnedUpload } = require("../_shared/uploads");
 const { downloadGeneratedBlob } = require("../_shared/blobStorage");
 const { deckImageBlobName } = require("../_shared/deckImages");
 const { inlineSlideImages } = require("../_shared/deckPreview");
 const { isConfigured, PPTX_CONTENT_TYPE } = require("../_shared/pptMasterClient");
-const {
-  normalizeImageDensity,
-  normalizeSlideCount,
-} = require("../_shared/deckContract");
-const { normalizeRecipeId } = require("../_shared/deckRecipes");
+const { UUID, DeckChatError } = require("../_shared/deckChatPlan");
 
 const IMAGE_CONTENT_TYPES = {
   png: "image/png",
@@ -27,45 +22,7 @@ const IMAGE_CONTENT_TYPES = {
   webp: "image/webp",
 };
 
-const isUuid = (value) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value || ""
-  );
-
-const TEMPLATE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-
-const uploadNotFound = (req) =>
-  error("找不到可用的上傳文件", "upload_not_found", 404, req);
-
-const hasUsableUploadExpiry = (upload) => {
-  const expiresAt = new Date(upload?.expires_at).getTime();
-  return Number.isFinite(expiresAt) && expiresAt > Date.now();
-};
-
-const isOwnedReadyDocument = (upload, uploadId, identity) =>
-  upload?.id === uploadId &&
-  upload.tenant_id === identity.tenantId &&
-  upload.user_id === identity.userId &&
-  upload.purpose === "document" &&
-  upload.status === "ready" &&
-  hasUsableUploadExpiry(upload);
-
-const normalizeTemplateId = (value) => {
-  const id = String(value || "").trim();
-  if (!id) return null;
-  return TEMPLATE_ID.test(id) ? id : null;
-};
-
-const BRIEF_MAX_LENGTH = 200;
-
-/** Single-line, bounded free text. Empty stays null so the prompt is untouched. */
-const normalizeBriefField = (value) => {
-  const text = String(value == null ? "" : value)
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, BRIEF_MAX_LENGTH);
-  return text || null;
-};
+const isUuid = (value) => typeof value === "string" && UUID.test(value);
 
 const buildJobBody = (job, events = [], slides = []) => {
   const body = {
@@ -91,6 +48,7 @@ const buildJobBody = (job, events = [], slides = []) => {
     })),
     slides: slides.map((slide) => ({
       slideNumber: slide.slide_number,
+      slideId: slide.slide_id,
       revision: slide.revision,
       title: slide.title,
     })),
@@ -130,9 +88,11 @@ const handleSlidePreview = async (context, req, job, slideNumber) => {
 
   const svg = await inlineSlideImages(preview.svg, async (name) => {
     const suffix = name.split(".").pop().toLowerCase();
-    const buffer = await downloadGeneratedBlob({
-      blobName: deckImageBlobName({ jobId: job.id, name }),
-    });
+    const blobName = job.assets?.[name] || (job.status === "processing" &&
+      (job.base_assets?.[name] || (name.startsWith(`${job.id}-`) &&
+        deckImageBlobName({ jobId: `${job.id}/attempt-${job.lock_version}`, name }))));
+    if (!blobName) return null;
+    const buffer = await downloadGeneratedBlob({ blobName });
     return { buffer, contentType: IMAGE_CONTENT_TYPES[suffix] || "image/png" };
   });
 
@@ -201,7 +161,7 @@ module.exports = async function (context, req) {
 
     const slideParam = req.params?.slideNumber;
     const slideNumber = slideParam == null ? null : Number(slideParam);
-    if (slideParam != null && !Number.isInteger(slideNumber)) {
+    if (slideParam != null && (!Number.isInteger(slideNumber) || slideNumber < 1)) {
       context.res = error("投影片頁碼格式無效", "bad_request", 400, req);
       return;
     }
@@ -259,61 +219,13 @@ module.exports = async function (context, req) {
     return;
   }
 
-  const body = req.body || {};
-  const topic = String(body.topic || "").trim();
-  const rawSourceUploadId = body.sourceUploadId;
-  const sourceUploadId =
-    typeof rawSourceUploadId === "string" ? rawSourceUploadId.trim().toLowerCase() : "";
-  const documentUrl =
-    typeof body.documentUrl === "string" ? body.documentUrl.trim() : "";
-
-  if (documentUrl || (Object.hasOwn(body, "documentUrl") && body.documentUrl != null)) {
-    context.res = error(
-      "簡報文件必須使用 sourceUploadId",
-      "bad_request",
-      400,
-      req
-    );
+  const { chatId, proposalId, requestId, revision, baseVersionId } = req.body || {};
+  if (![chatId, proposalId, requestId].every(isUuid) ||
+      (baseVersionId !== null && !isUuid(baseVersionId)) ||
+      !Number.isInteger(revision) || revision < 0 ||
+      Object.keys(req.body).some((key) => !["chatId", "proposalId", "requestId", "revision", "baseVersionId"].includes(key))) {
+    context.res = error("請先確認目前的簡報提案", "bad_request", 400, req);
     return;
-  }
-
-  if (rawSourceUploadId != null && rawSourceUploadId !== "" && !isUuid(sourceUploadId)) {
-    context.res = uploadNotFound(req);
-    return;
-  }
-
-  const inputKind = sourceUploadId ? "document" : "topic";
-
-  if (inputKind === "topic" && topic.length < 4) {
-    context.res = error("請輸入至少 4 個字的簡報主題", "bad_request", 400, req);
-    return;
-  }
-  if (topic.length > 2000) {
-    context.res = error("簡報主題過長", "bad_request", 400, req);
-    return;
-  }
-
-  let sourceFileName = String(body.fileName || "").trim() || null;
-  if (sourceUploadId) {
-    let upload;
-    try {
-      upload = await getOwnedUpload({
-        uploadId: sourceUploadId,
-        tenantId: identity.tenantId,
-        userId: identity.userId,
-        purpose: "document",
-        status: "ready",
-      });
-    } catch {
-      context.res = error("無法建立簡報生成工作", "deck_job_create_failed", 500, req);
-      return;
-    }
-
-    if (!isOwnedReadyDocument(upload, sourceUploadId, identity)) {
-      context.res = uploadNotFound(req);
-      return;
-    }
-    sourceFileName = upload.original_file_name;
   }
 
   let job;
@@ -321,23 +233,12 @@ module.exports = async function (context, req) {
     job = await createDeckJob({
       tenantId: identity.tenantId,
       userId: identity.userId,
-      inputKind,
-      topic: topic || null,
-      sourceUploadId: sourceUploadId || null,
-      sourceDocumentUrl: null,
-      sourceFileName,
-      slideCount: normalizeSlideCount(body.slideCount),
-      imageDensity: normalizeImageDensity(body.imageDensity),
-      styleId: normalizeTemplateId(body.styleId),
-      layoutId: normalizeTemplateId(body.layoutId),
-      brandId: normalizeTemplateId(body.brandId),
-      recipeId: normalizeRecipeId(body.recipeId),
-      briefPurpose: normalizeBriefField(body.briefPurpose),
-      briefAudience: normalizeBriefField(body.briefAudience),
-      briefOutcome: normalizeBriefField(body.briefOutcome),
+      chatId, proposalId, requestId, revision, baseVersionId,
     });
-  } catch {
-    context.res = error("無法建立簡報生成工作", "deck_job_create_failed", 500, req);
+  } catch (failure) {
+    context.res = failure instanceof DeckChatError
+      ? error(failure.message, failure.code, failure.status, req)
+      : error("無法建立簡報生成工作", "deck_job_create_failed", 500, req);
     return;
   }
 

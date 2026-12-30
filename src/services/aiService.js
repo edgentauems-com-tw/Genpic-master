@@ -115,36 +115,27 @@ export const listPptTemplates = async ({ signal } = {}) =>
   apiGet(`${API_BASE_URL}/ppt-templates`, { signal });
 
 export const createDeckJob = async ({
-  topic,
-  sourceUploadId,
-  fileName,
-  slideCount,
-  imageDensity,
-  styleId,
-  layoutId,
-  recipeId,
-  briefPurpose,
-  briefAudience,
-  briefOutcome,
+  chatId, proposalId, requestId, revision, baseVersionId,
   signal,
 }) =>
   apiPost(
     `${API_BASE_URL}/deck-jobs`,
-    {
-      topic,
-      sourceUploadId,
-      fileName,
-      slideCount,
-      imageDensity,
-      styleId,
-      layoutId,
-      recipeId,
-      briefPurpose,
-      briefAudience,
-      briefOutcome,
-    },
+    { chatId, proposalId, requestId, revision, baseVersionId },
     { signal }
   );
+
+export const getCurrentDeckChat = ({ signal } = {}) =>
+  apiGet(`${API_BASE_URL}/deck-chats/current`, { signal });
+
+export const createDeckChat = ({ replaces, signal } = {}) =>
+  apiPost(`${API_BASE_URL}/deck-chats`, { replaces }, { signal });
+
+const postDeckChat = ({ chatId, action, signal, ...body }) =>
+  apiPost(`${API_BASE_URL}/deck-chats/${encodeURIComponent(chatId)}/${action}`, body, { signal });
+
+export const sendDeckChatMessage = (input) => postDeckChat({ ...input, action: "messages" });
+export const cancelDeckProposal = (input) => postDeckChat({ ...input, action: "cancel" });
+export const restoreDeckVersion = (input) => postDeckChat({ ...input, action: "restore" });
 
 export const getDeckJob = async ({ jobId, signal }) =>
   apiGet(`${API_BASE_URL}/deck-jobs/${encodeURIComponent(jobId)}`, { signal });

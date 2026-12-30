@@ -1,0 +1,269 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
+import { env } from "node:process";
+
+const require = createRequire(import.meta.url);
+const db = require("../db");
+const llm = require("../llmRuntime");
+const models = require("../llmModels");
+const sidecar = require("../pptMasterClient");
+const storage = require("../blobStorage");
+const uploadStorage = require("../uploadStorage");
+const documentParser = require("../documentParser");
+const author = require("../deckAuthor");
+const images = require("../deckImages");
+const policy = require("../modelPolicy");
+const { DEFAULT_DESIGN_SYSTEM } = require("../deckDesign");
+const { slideFileName } = require("../deckContract");
+const JSZip = require("jszip");
+const realSidecar = { ...sidecar };
+llm.generateJson = vi.fn();
+models.resolveRoleModel = vi.fn();
+for (const key of ["getCatalog", "getFonts", "createDeck", "exportDeck", "deleteDeck"]) sidecar[key] = vi.fn();
+for (const key of ["uploadGeneratedBlob", "deleteGeneratedBlob"]) storage[key] = vi.fn();
+uploadStorage.downloadUploadBuffer = vi.fn();
+documentParser.parseDocumentBuffer = vi.fn();
+author.generateDesignSystem = vi.fn();
+author.authorDeck = vi.fn();
+images.generateDeckImages = vi.fn();
+policy.ensureModelPolicy = vi.fn();
+const chats = require("../deckChats");
+const jobs = require("../deckJobs");
+
+const databaseUrl = env.PIXORA_DECK_TEST_DATABASE_URL;
+const sidecarUrl = env.PIXORA_DECK_TEST_SIDECAR_URL;
+const owner = { tenantId: randomUUID(), userId: randomUUID() };
+const stranger = { ...owner, userId: randomUUID() };
+const outline = { title: "成本報告", slides: ["期初", "人力", "設備", "結論"].map((title) => ({ title, key_points: ["已確認內容"] })) };
+const plan = { kind: "outline", reply: "請核對大綱", settings: { slideCount: 4, imageDensity: "none" }, outline };
+
+describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
+  let chatId;
+  beforeAll(async () => {
+    env.DATABASE_URL = databaseUrl;
+    await db.query("INSERT INTO tenants (id, name) VALUES ($1, 'Deck tests')", [owner.tenantId]);
+    await db.query("INSERT INTO users (id, tenant_id, email) VALUES ($1, $2, $3), ($4, $2, $5)",
+      [owner.userId, owner.tenantId, `${owner.userId}@example.test`, stranger.userId, `${stranger.userId}@example.test`]);
+  });
+  afterAll(async () => {
+    await db.query("DELETE FROM deck_chats WHERE tenant_id = $1", [owner.tenantId]);
+    await db.query("DELETE FROM users WHERE tenant_id = $1", [owner.tenantId]);
+    await db.query("DELETE FROM tenants WHERE id = $1", [owner.tenantId]);
+    await db.getPool().end();
+  });
+  beforeEach(async () => {
+    await db.query("DELETE FROM deck_chats WHERE tenant_id = $1", [owner.tenantId]);
+    await db.query("DELETE FROM uploads WHERE tenant_id = $1", [owner.tenantId]);
+    vi.resetAllMocks();
+    ({ id: chatId } = await chats.createChat(owner));
+    models.resolveRoleModel.mockResolvedValue({});
+    sidecar.getCatalog.mockResolvedValue({});
+    sidecar.getFonts.mockResolvedValue({});
+    sidecar.createDeck.mockResolvedValue({ deckId: "fixture" });
+    sidecar.exportDeck.mockResolvedValue(Buffer.from("test pptx"));
+    images.generateDeckImages.mockResolvedValue({});
+    sidecar.deleteDeck.mockResolvedValue();
+    policy.ensureModelPolicy.mockResolvedValue({ defaultModel: "test-model" });
+    author.generateDesignSystem.mockResolvedValue(DEFAULT_DESIGN_SYSTEM);
+    author.authorDeck.mockImplementation(async ({ outline, retained }) => ({
+      authored: outline.slides.map((slide) => ({
+        slide, svg: retained[slide.slideId] || `<svg><text>${slide.title}</text></svg>`,
+      })),
+    }));
+  });
+
+  const read = () => chats.readCurrent(owner);
+  const turn = async (response, request = { text: "直接做四頁" }) => {
+    llm.generateJson.mockResolvedValueOnce(response);
+    const { revision } = await read();
+    await chats.enqueueTurn({ ...owner, chatId, revision, requestId: randomUUID(), request });
+    expect(await chats.processNextDeckTurn()).toBe(true);
+    return read();
+  };
+  const confirm = (state, requestId = randomUUID(), identity = owner) => jobs.createDeckJob({
+    ...identity, chatId, requestId, proposalId: state.proposal.id,
+    baseVersionId: state.proposal.baseVersionId, revision: state.revision,
+  });
+
+  it("requires the latest confirmation, deduplicates concurrent work and publishes exactly the approved roster", async () => {
+    const draft = await turn(plan);
+    const approved = await turn({ ...plan, outline: { ...outline, title: "已核對的標題" } });
+    expect(approved.jobs).toEqual([]);
+    expect(sidecar.exportDeck).not.toHaveBeenCalled();
+    await expect(confirm(draft)).rejects.toMatchObject({ status: 409 });
+    await expect(confirm(approved, randomUUID(), stranger)).rejects.toMatchObject({ status: 404 });
+    expect(await chats.readCurrent(stranger)).toBeNull();
+
+    const requestId = randomUUID();
+    const outcomes = await Promise.allSettled([
+      confirm(approved, requestId), confirm(approved, requestId), confirm(approved),
+    ]);
+    const successes = outcomes.filter(({ status }) => status === "fulfilled").map(({ value }) => value);
+    expect(successes.length).toBeGreaterThanOrEqual(1);
+    expect(new Set(successes.map(({ id }) => id)).size).toBe(1);
+    expect(outcomes.filter(({ status }) => status === "rejected").every(({ reason }) => reason.status === 409)).toBe(true);
+    const [winner] = successes;
+    const { rows: [{ request_id: committedRequestId }] } = await db.query(
+      "SELECT request_id FROM deck_generation_jobs WHERE id = $1", [winner.id]
+    );
+    await expect(confirm(approved, committedRequestId)).resolves.toMatchObject({ id: winner.id });
+    await jobs.processNextDeckJob();
+    expect(llm.generateJson).toHaveBeenCalledTimes(2);
+    expect(sidecar.exportDeck).toHaveBeenCalledTimes(1);
+    expect((await read()).versionId).toBe(winner.id);
+    const saved = await jobs.getDeckJobForUser({ ...owner, jobId: winner.id });
+    expect(saved).toMatchObject({ status: "succeeded", deck_title: "已核對的標題", image_model_key: null });
+    expect(await jobs.getDeckJobForUser({ ...stranger, jobId: winner.id })).toBeNull();
+    expect((await jobs.listDeckSlidePreviews({ jobId: winner.id })).map(({ title }) => title)).toEqual(outline.slides.map(({ title }) => title));
+  });
+
+  it("retains the original after a failed second repaint and restores a successful branch without re-export", async () => {
+    const first = await confirm(await turn(plan));
+    await jobs.processNextDeckJob();
+    const original = await read();
+    const [page] = (await jobs.listDeckSlidePreviews({ jobId: first.id }));
+    const edited = await turn({ kind: "edit", reply: "更新本頁", operations: [
+      { type: "revise", instruction: "更新人力數字", content: { title: "新版期初" } },
+    ] }, { text: "修改這頁", selection: page.slide_id });
+    const directJob = edited.jobs[0];
+    expect(directJob.base_version_id).toBe(first.id);
+    await jobs.processNextDeckJob();
+    const newVersion = await read();
+    expect(newVersion.versionId).toBe(directJob.id);
+    const batch = await turn({ kind: "edit", reply: "重畫兩張", operations: [
+      { type: "repaint", page: 2, instruction: "新圖一" }, { type: "repaint", page: 3, instruction: "新圖二" },
+    ] });
+    expect(batch.jobs).toHaveLength(2);
+    images.generateDeckImages.mockImplementationOnce(async ({ onStored }) => {
+      onStored("first.png");
+      return { 2: ["first.png"] };
+    });
+    const failed = await confirm(batch);
+    await jobs.processNextDeckJob();
+    const retained = await read();
+    expect(retained.versionId).toBe(newVersion.versionId);
+    expect(retained.proposal.id).toBe(batch.proposal.id);
+    expect(retained.jobs.find(({ id }) => id === failed.id)).toMatchObject({ status: "failed", error_message: expect.stringContaining("第 3 頁") });
+    expect(storage.deleteGeneratedBlob).toHaveBeenCalledWith({ blobName: expect.stringContaining(failed.id) });
+    expect(sidecar.exportDeck).toHaveBeenCalledTimes(2);
+
+    await chats.updateChat({ ...owner, chatId, revision: retained.revision, versionId: original.versionId });
+    expect((await read()).versionId).toBe(first.id);
+    expect(sidecar.exportDeck).toHaveBeenCalledTimes(2);
+    expect((await jobs.getDeckJobForUser({ ...owner, jobId: newVersion.versionId })).status).toBe("succeeded");
+  });
+
+  it("keeps an owned attachment through clarification without disclosing its upload ID", async () => {
+    const upload = async (userId, hours) => {
+      const id = randomUUID();
+      await db.query(
+        `INSERT INTO uploads (id, tenant_id, user_id, purpose, original_file_name, content_type,
+           size_bytes, blob_name, status, expires_at)
+         VALUES ($1, $2, $3, 'document', 'brief.txt', 'text/plain', 8, $4, 'ready', now() + make_interval(hours => $5))`,
+        [id, owner.tenantId, userId, `fixtures/${id}`, hours]
+      );
+      return id;
+    };
+    for (const sourceUploadId of [await upload(stranger.userId, 1), await upload(owner.userId, -1)]) {
+      await expect(chats.enqueueTurn({
+        ...owner, chatId, revision: 0, requestId: randomUUID(), request: { sourceUploadId },
+      })).rejects.toMatchObject({ status: 404 });
+    }
+    const sourceUploadId = await upload(owner.userId, 1);
+    uploadStorage.downloadUploadBuffer.mockResolvedValue(Buffer.from("document"));
+    documentParser.parseDocumentBuffer.mockResolvedValue({ kind: "text", text: "可信任的附件內容" });
+    const question = await turn({ kind: "question", reply: "要向什麼對象簡報？" }, { sourceUploadId });
+    expect(question.proposal).toBeNull();
+    const draft = await turn(plan, { text: "改向採購部主管匯報" });
+    const prompt = JSON.parse(llm.generateJson.mock.calls.at(-1)[0].userMessage);
+    expect(prompt.material).toContain("可信任的附件內容");
+    expect(prompt.text).toBe("改向採購部主管匯報");
+    expect(draft.proposal.snapshot.fileName).toBe("brief.txt");
+    expect(JSON.stringify(draft)).not.toContain(sourceUploadId);
+  });
+
+  it("respects explicit controls while letting a later instruction update the draft", async () => {
+    const initial = await turn({ ...plan, settings: { ...plan.settings, imageDensity: "every" } },
+      { settings: { slideCount: 4, imageDensity: "none" } });
+    expect(initial.proposal.snapshot.settings).toMatchObject({ slideCount: 4, imageDensity: "none" });
+    const revised = await turn({ ...plan, settings: { imageDensity: "key" } }, { text: "改成重點頁配圖" });
+    expect(revised.proposal.snapshot.settings).toMatchObject({ slideCount: 4, imageDensity: "key" });
+    expect(revised.proposal.snapshot.outline.slides.some(({ needs_image }) => needs_image)).toBe(true);
+    const renamed = await turn({ ...plan, settings: {} }, { text: "換一個標題" });
+    expect(renamed.proposal.snapshot.settings).toMatchObject({ slideCount: 4, imageDensity: "key" });
+    expect(renamed.jobs).toEqual([]);
+  });
+
+  it("prevents a timed-out worker from publishing or deleting the winning attempt", async () => {
+    const accepted = await confirm(await turn(plan));
+    let enteredUpload;
+    const atUpload = new Promise((resolve) => { enteredUpload = resolve; });
+    let releaseUpload;
+    storage.uploadGeneratedBlob.mockImplementationOnce(() => {
+      enteredUpload();
+      return new Promise((resolve) => { releaseUpload = resolve; });
+    });
+    const stale = jobs.processNextDeckJob();
+    await atUpload;
+    try {
+      await db.query("UPDATE deck_generation_jobs SET locked_at = now() - interval '1 day' WHERE id = $1", [accepted.id]);
+      await jobs.processNextDeckJob();
+    } finally {
+      releaseUpload();
+      await stale;
+    }
+    expect((await read()).versionId).toBe(accepted.id);
+    expect(await jobs.getDeckJobForUser({ ...owner, jobId: accepted.id })).toMatchObject({
+      status: "succeeded",
+      result_blob_name: expect.stringContaining("/attempt-2/"),
+    });
+    expect(storage.deleteGeneratedBlob).toHaveBeenCalledExactlyOnceWith({
+      blobName: expect.stringContaining("/attempt-1/"),
+    });
+  });
+
+  it.skipIf(!sidecarUrl)("exports native PowerPoint pages in the confirmed order through the real sidecar", async () => {
+    env.PPT_MASTER_SERVICE_URL = sidecarUrl;
+    env.PPT_MASTER_SERVICE_KEY = env.PIXORA_DECK_TEST_SIDECAR_KEY;
+    for (const key of ["getCatalog", "getFonts", "createDeck", "exportDeck", "deleteDeck"]) {
+      sidecar[key].mockImplementation(realSidecar[key]);
+    }
+    const names = ["Kickoff", "Staffing", "Equipment", "Decision"];
+    author.authorDeck.mockImplementation(async ({ deckId, outline, retained }) => {
+      const authored = [];
+      for (const [index, slide] of outline.slides.entries()) {
+        const svg = retained[slide.slideId] || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="en-US" data-pptx-page-role="${slide.page_role}">
+          <rect width="1280" height="720" fill="#FFFFFF"/>
+          <g id="heading" data-pptx-bounds="96 88 1088 100">
+            <text x="96" y="143" font-family="DejaVu Sans, sans-serif" font-size="42" fill="#1E293B">${slide.title}</text>
+          </g>
+        </svg>`;
+        await sidecar.writeSlide({ deckId, name: slideFileName(index), content: svg });
+        authored.push({ slide, svg });
+      }
+      expect(await sidecar.checkDeck({ deckId })).toMatchObject({ passed: true });
+      return { authored };
+    });
+    const exportPlan = { ...plan, outline: { ...outline, slides: names.map((title) => ({ title })) } };
+    const first = await confirm(await turn(exportPlan));
+    await jobs.processNextDeckJob();
+    expect((await read()).versionId).toBe(first.id);
+    const changed = await confirm(await turn({ kind: "edit", reply: "設備優先", operations: [
+      { type: "move", page: 3, afterPage: 1 },
+    ] }));
+    await jobs.processNextDeckJob();
+    expect((await read()).versionId).toBe(changed.id);
+    const packageOf = async (id) => {
+      const artifact = storage.uploadGeneratedBlob.mock.calls.find(([{ blobName }]) => blobName.includes(id))[0];
+      const zip = await JSZip.loadAsync(artifact.buffer);
+      return Promise.all(names.map(async (_name, index) => {
+        const xml = await zip.file(`ppt/slides/slide${index + 1}.xml`).async("string");
+        expect(xml).toContain("<p:sp>");
+        return names.find((name) => xml.includes(`>${name}<`));
+      }));
+    };
+    expect(await packageOf(first.id)).toEqual(names);
+    expect(await packageOf(changed.id)).toEqual(["Kickoff", "Equipment", "Staffing", "Decision"]);
+  }, 45_000);
+});

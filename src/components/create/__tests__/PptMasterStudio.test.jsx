@@ -1,236 +1,158 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const deckState = vi.hoisted(() => ({ current: null }));
-
-vi.mock("@/hooks/usePptMasterDeck", () => ({
-  default: () => deckState.current,
-}));
-
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import PptMasterStudio from "../PptMasterStudio";
+import { createDeckChat, createDeckJob, getCurrentDeckChat, sendDeckChatMessage } from "@/services/aiService";
+import { uploadFile } from "@/services/storageService";
+import usePptMasterDeck from "@/hooks/usePptMasterDeck";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
-const baseState = {
-  templates: {
-    styles: [{ id: "consulting-decision", name: "Consulting Decision", summary: "" }],
-    layouts: [{ id: "presentation_core", name: "Presentation Core", summary: "", pageCount: 20 }],
+vi.mock("@/services/aiService", () => ({
+  cancelDeckProposal: vi.fn(), createDeckChat: vi.fn(), createDeckJob: vi.fn(),
+  getCurrentDeckChat: vi.fn(), restoreDeckVersion: vi.fn(), sendDeckChatMessage: vi.fn(),
+  listPptTemplates: vi.fn().mockResolvedValue({ styles: [], layouts: [] }),
+}));
+vi.mock("@/services/storageService", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/hooks/usePptMasterDeck", () => ({ default: vi.fn(), downloadDeck: vi.fn() }));
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(), MOBILE_LAYOUT_QUERY: "" }));
+
+const base = { id: "chat", revision: 3, versionId: null, jobs: [], turns: [], proposal: null };
+const completed = {
+  ...base, versionId: "current", jobs: [
+    { id: "current", status: "succeeded", deck_title: "成本報告" },
+    { id: "previous", status: "succeeded", deck_title: "成本初稿" },
+  ],
+};
+const slides = [
+  { slideId: "first", slideNumber: 1, title: "總覽" },
+  { slideId: "second", slideNumber: 2, title: "設備採購" },
+];
+const proposal = {
+  id: "new-proposal", baseVersionId: null,
+  snapshot: {
+    kind: "generate",
+    settings: { imageDensity: "none", recipeId: "general" },
+    outline: { title: "成本報告", slides: [{ slideId: "page", title: "設備採購", key_points: ["已核對報價"] }] },
   },
-  templatesError: null,
-  isGenerating: false,
-  progress: { phase: "", current: 0, total: 0, startedAt: null },
-  events: [],
-  slides: [],
-  slidePreviews: {},
-  deck: null,
-  error: null,
-  generate: vi.fn(),
-  stopWatching: vi.fn(),
-  download: vi.fn(),
-  reset: vi.fn(),
 };
 
-describe("PptMasterStudio setup collapsing", () => {
+describe("deck conversation workspace", () => {
   beforeEach(() => {
-    deckState.current = { ...baseState };
+    vi.clearAllMocks();
+    getCurrentDeckChat.mockResolvedValue({ chat: base });
+    useMediaQuery.mockReturnValue(false);
+    usePptMasterDeck.mockImplementation(({ jobId, preview }) => (
+      completed.jobs.some(({ id }) => id === jobId)
+        ? { job: { slideCount: slides.length, slides }, slidePreviews: preview === false ? {} : {
+          1: { url: "/first.svg", title: "總覽" }, 2: { url: "/second.svg", title: "設備採購" },
+        } }
+        : {}
+    ));
   });
+  afterEach(cleanup);
 
-  afterEach(() => cleanup());
-
-  it("shows the full form while idle", () => {
+  it("inserts a suggestion as an editable draft without sending it", async () => {
     render(<PptMasterStudio />);
-
-    expect(screen.getByLabelText("簡報主題")).toBeInTheDocument();
-    expect(screen.queryByText("查看設定")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "專案進度" }));
+    const input = screen.getByRole("textbox", { name: "簡報訊息" });
+    expect(input.value).toContain("里程碑");
+    expect(document.activeElement).toBe(input);
+    expect(sendDeckChatMessage).not.toHaveBeenCalled();
+    expect(createDeckJob).not.toHaveBeenCalled();
   });
 
-  it("collapses the setup cards while generating", () => {
-    deckState.current = {
-      ...baseState,
-      isGenerating: true,
-      progress: { phase: "逐頁設計版面", current: 3, total: 8, startedAt: null },
-      events: [{ id: 1, step: "slides", status: "running", detail: "逐頁設計版面，共 8 頁" }],
-    };
-
+  it("presents a restored outline and submits only that proposal when confirmed", async () => {
+    getCurrentDeckChat.mockResolvedValue({ chat: { ...base, proposal } });
+    createDeckJob.mockResolvedValue({ jobId: "job" });
     render(<PptMasterStudio />);
+    const card = await screen.findByRole("region", { name: "簡報大綱" });
+    expect(within(within(screen.getByRole("region", { name: "簡報對話" })).getByRole("list", { name: "逐頁大綱" })).getByText("已核對報價")).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(createDeckJob).not.toHaveBeenCalled();
 
-    expect(screen.queryByLabelText("簡報主題")).not.toBeInTheDocument();
-    expect(screen.getByText("查看設定")).toBeInTheDocument();
-    expect(screen.getByText("AI 正在設計你的簡報")).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole("button", { name: "一鍵生成" }));
+    expect(createDeckJob).toHaveBeenCalledExactlyOnceWith({
+      chatId: base.id, revision: base.revision, proposalId: proposal.id, baseVersionId: null,
+      requestId: expect.any(String), signal: expect.any(AbortSignal),
+    });
   });
 
-  it("re-opens the setup on demand without losing the progress card", async () => {
-    const user = userEvent.setup();
-    deckState.current = {
-      ...baseState,
-      isGenerating: true,
-      progress: { phase: "逐頁設計版面", current: 3, total: 8, startedAt: null },
-      events: [{ id: 1, step: "slides", status: "running", detail: "逐頁設計版面，共 8 頁" }],
-    };
-
+  it.each(["queued", "processing"])("does not offer preview for the first %s job", async (status) => {
+    getCurrentDeckChat.mockResolvedValue({ chat: { ...base, jobs: [{ id: "working", status }] } });
     render(<PptMasterStudio />);
-    await user.click(screen.getByRole("button", { name: /查看設定/ }));
-
-    expect(screen.getByLabelText("簡報主題")).toBeInTheDocument();
-    expect(screen.getByText("收合設定")).toBeInTheDocument();
-    expect(screen.getByText("AI 正在設計你的簡報")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "停止追蹤" });
+    expect(screen.queryByRole("button", { name: "簡報預覽" })).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "working", tracking: true, preview: false });
   });
 
-  it("keeps the setup collapsed once the deck is ready", () => {
-    deckState.current = {
-      ...baseState,
-      deck: { jobId: "deck-1", title: "AI 導入策略", slideCount: 8, fileName: "a.pptx" },
-    };
-
-    render(<PptMasterStudio />);
-
-    expect(screen.queryByLabelText("簡報主題")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /下載 PPTX/ })).toBeInTheDocument();
-  });
-});
-
-describe("PptMasterStudio slide previews", () => {
-  beforeEach(() => {
-    deckState.current = { ...baseState };
-  });
-
-  afterEach(() => cleanup());
-
-  it("hides the rail until a deck is being generated", () => {
-    render(<PptMasterStudio />);
-
-    expect(screen.queryByText("投影片預覽")).not.toBeInTheDocument();
-    expect(screen.getByText("簡報藍圖")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /產生簡報/ })).toBeDisabled();
-  });
-
-  it("shows the rail with a placeholder for every planned page while generating", () => {
-    deckState.current = {
-      ...baseState,
-      isGenerating: true,
-      progress: { phase: "逐頁設計版面", current: 1, total: 4, startedAt: null },
-      events: [{ id: 1, step: "slides", status: "running", slideNumber: 2, detail: "設計第 2 頁" }],
-      slides: [{ slideNumber: 1, revision: 1, title: "封面" }],
-      slidePreviews: { 1: { revision: 1, title: "封面", url: "blob:slide-1" } },
-    };
-
-    render(<PptMasterStudio />);
-
-    expect(screen.getByText("投影片預覽")).toBeInTheDocument();
-    expect(screen.getByText("1/4")).toBeInTheDocument();
-    // 舞台的大圖與縮圖列各一張，兩者指向同一份授稿。
-    const previews = screen.getAllByAltText("第 1 頁預覽");
-    expect(previews).toHaveLength(2);
-    previews.forEach((image) => expect(image).toHaveAttribute("src", "blob:slide-1"));
-  });
-
-  it("follows the newest page until another one is picked", async () => {
-    const user = userEvent.setup();
-    deckState.current = {
-      ...baseState,
-      isGenerating: true,
-      progress: { phase: "逐頁設計版面", current: 2, total: 3, startedAt: null },
-      slides: [
-        { slideNumber: 1, revision: 1, title: "封面" },
-        { slideNumber: 2, revision: 1, title: "市場現況" },
-      ],
-      slidePreviews: {
-        1: { revision: 1, title: "封面", url: "blob:slide-1" },
-        2: { revision: 1, title: "市場現況", url: "blob:slide-2" },
-      },
-    };
-
-    render(<PptMasterStudio />);
-
-    expect(screen.getByText("跟隨最新")).toBeInTheDocument();
-    expect(screen.getAllByAltText("第 2 頁預覽")).toHaveLength(2);
-
-    await user.click(screen.getByRole("button", { name: "第 1 頁：封面" }));
-    expect(screen.getAllByAltText("第 1 頁預覽")).toHaveLength(2);
-    expect(screen.getAllByAltText("第 2 頁預覽")).toHaveLength(1);
-
-    await user.click(screen.getByRole("button", { name: "回到最新" }));
-    expect(screen.getAllByAltText("第 2 頁預覽")).toHaveLength(2);
-  });
-});
-
-describe("PptMasterStudio image density", () => {
-  beforeEach(() => {
-    deckState.current = { ...baseState, generate: vi.fn().mockResolvedValue(undefined) };
-  });
-
-  afterEach(() => cleanup());
-
-  it("defaults to illustrating the key pages", () => {
-    render(<PptMasterStudio />);
-
-    expect(screen.getByRole("button", { name: /重點配圖/ })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-  });
-
-  it("sends the chosen density to the generator", async () => {
+  it("opens the finished deck on demand while preserving the draft and selected page", async () => {
+    getCurrentDeckChat.mockResolvedValue({ chat: completed });
     const user = userEvent.setup();
     render(<PptMasterStudio />);
-
-    await user.type(screen.getByLabelText("簡報主題"), "生成式 AI 導入策略");
-    await user.click(screen.getByRole("button", { name: /每頁配圖/ }));
-    await user.click(screen.getByRole("button", { name: /產生簡報/ }));
-
-    expect(deckState.current.generate).toHaveBeenCalledWith(
-      expect.objectContaining({ imageDensity: "every" })
-    );
+    const open = await screen.findByRole("button", { name: "開啟簡報" });
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "current", preview: false });
+    const input = screen.getByRole("textbox", { name: "簡報訊息" });
+    await user.type(input, "修改第二頁");
+    await user.click(open);
+    const sidebar = within(screen.getByRole("complementary", { name: "簡報側邊欄" }));
+    expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "current", preview: true });
+    await user.click(sidebar.getByRole("button", { name: "第 2 頁：設備採購" }));
+    await user.click(sidebar.getByText("簡報版本", { selector: "summary" }));
+    await user.click(sidebar.getByRole("button", { name: "預覽" }));
+    expect(sidebar.getByRole("button", { name: "回到目前版本" })).toBeTruthy();
+    expect(within(sidebar.getByRole("list", { name: "投影片頁面" })).queryByRole("button")).toBeNull();
+    expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "previous" });
+    await user.click(sidebar.getByRole("button", { name: "回到目前版本" }));
+    await user.click(sidebar.getByRole("button", { name: "關閉簡報" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.activeElement).toBe(open);
+    expect(input.value).toBe("修改第二頁");
+    await user.click(open);
+    expect(screen.getByRole("button", { name: "第 2 頁：設備採購", pressed: true })).toBeTruthy();
   });
 
-  it("prefills the suggested slide count and density when a recipe is picked", async () => {
+  it("opens the finished deck in a dialog on mobile and restores focus when dismissed", async () => {
+    useMediaQuery.mockReturnValue(true);
+    getCurrentDeckChat.mockResolvedValue({ chat: completed });
     const user = userEvent.setup();
     render(<PptMasterStudio />);
-
-    await user.type(screen.getByLabelText("簡報主題"), "生成式 AI 導入策略");
-    await user.click(screen.getByRole("button", { name: /研究分析/ }));
-
-    expect(screen.getByLabelText("投影片頁數")).toHaveValue(14);
-
-    await user.click(screen.getByRole("button", { name: /產生簡報/ }));
-
-    expect(deckState.current.generate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        recipeId: "research-report",
-        slideCount: 14,
-        imageDensity: "none",
-      })
-    );
+    const open = await screen.findByRole("button", { name: "開啟簡報" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(open);
+    const dialog = within(screen.getByRole("dialog", { name: "投影片預覽" }));
+    expect(dialog.getByRole("button", { name: "下載 PPTX", exact: true })).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(open);
+    });
   });
 
-  it("does not prefill a preferred style that the tenant does not offer", async () => {
-    const user = userEvent.setup();
-    render(<PptMasterStudio />);
-
-    await user.type(screen.getByLabelText("簡報主題"), "生成式 AI 導入策略");
-    await user.click(screen.getByRole("button", { name: /投資提案/ }));
-    await user.click(screen.getByRole("button", { name: /產生簡報/ }));
-
-    expect(deckState.current.generate).toHaveBeenCalledWith(
-      expect.objectContaining({ recipeId: "pitch-deck", styleId: null })
-    );
-  });
-
-  it("sends the structured brief to the generator", async () => {
-    const user = userEvent.setup();
-    render(<PptMasterStudio />);
-
-    await user.type(screen.getByLabelText("簡報主題"), "生成式 AI 導入策略");
-    await user.type(screen.getByLabelText("簡報目的"), "爭取預算");
-    await user.type(screen.getByLabelText("聽眾對象"), "財務長");
-    await user.type(screen.getByLabelText("期望成果"), "當場核准");
-    await user.click(screen.getByRole("button", { name: /產生簡報/ }));
-
-    expect(deckState.current.generate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        briefPurpose: "爭取預算",
-        briefAudience: "財務長",
-        briefOutcome: "當場核准",
-      })
-    );
+  it("retains the draft and document on a failed send and retries the same request", async () => {
+    sendDeckChatMessage.mockRejectedValueOnce(new Error("連線中斷")).mockResolvedValueOnce({ id: "turn" });
+    uploadFile.mockResolvedValue({ uploadId: "owned-document" });
+    const { container } = render(<PptMasterStudio />);
+    await screen.findByText("想做什麼簡報？");
+    const input = screen.getByRole("textbox", { name: "簡報訊息" });
+    await userEvent.type(input, "做一份成本報告");
+    const file = new File(["test"], "brief.txt", { type: "text/plain" });
+    fireEvent.change(container.querySelector("input[type=file]"), { target: { files: [file] } });
+    const send = screen.getByRole("button", { name: "送出", exact: true });
+    await userEvent.click(send);
+    await screen.findByText("連線中斷");
+    expect(input.value).toBe("做一份成本報告");
+    expect(screen.getByText("brief.txt")).toBeTruthy();
+    await userEvent.click(send);
+    await waitFor(() => expect(input.value).toBe(""));
+    expect(uploadFile).toHaveBeenCalledExactlyOnceWith(file, "document");
+    expect(sendDeckChatMessage.mock.calls[1][0]).toMatchObject({
+      text: "做一份成本報告", sourceUploadId: "owned-document",
+      requestId: sendDeckChatMessage.mock.calls[0][0].requestId,
+    });
+    expect(createDeckJob).not.toHaveBeenCalled();
+    expect(createDeckChat).not.toHaveBeenCalled();
   });
 });

@@ -693,10 +693,7 @@ export default function InfographicGenerator({
 
                 {/* ─── Document Tab: PPT Master ─── */}
                 {activeTab === 'document' && (
-                    <div className="flex-1 min-h-0 overflow-hidden px-4 py-3 lg:px-8">
-                        <p className="mb-3 text-xs text-muted-foreground">
-                            由 AI 逐頁設計版面，直接產出套用專業模板的 PowerPoint。
-                        </p>
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 lg:px-8">
                         <PptMasterStudio />
                     </div>
                 )}

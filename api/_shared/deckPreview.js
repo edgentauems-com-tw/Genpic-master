@@ -23,6 +23,11 @@ const listSlideImageNames = (svg) => {
   return [...names];
 };
 
+const replaceSlideImage = (svg, previous, next) =>
+  svg.replace(IMAGE_HREF, (match, prefix, href, suffix) =>
+    imageNameFromHref(href) === previous ? `${prefix}../images/${next}${suffix}` : match
+  );
+
 /**
  * Replace workspace image references with data URLs.
  *
@@ -60,4 +65,4 @@ const inlineSlideImages = async (svg, resolveImage) => {
   });
 };
 
-module.exports = { inlineSlideImages, listSlideImageNames };
+module.exports = { inlineSlideImages, listSlideImageNames, replaceSlideImage };

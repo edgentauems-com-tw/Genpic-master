@@ -10,6 +10,7 @@ import { apiGet, apiPost } from "../apiClient";
 import {
   analyzeStyle,
   createDeckJob,
+  sendDeckChatMessage,
   draftVideoStoryboard,
   generateImage,
   transformImage,
@@ -100,31 +101,13 @@ describe("aiService", () => {
     expect(apiPost.mock.calls.at(-1)[1]).not.toHaveProperty("imageBase64");
   });
 
-  it("sends a source upload ID and never a caller-selected document URL for deck jobs", async () => {
-    await createDeckJob({
-      topic: null,
-      sourceUploadId: "123e4567-e89b-42d3-a456-426614174000",
-      fileName: "brief.pdf",
-      slideCount: 8,
-      imageDensity: "every",
-      styleId: null,
-      layoutId: null,
-    });
-
-    expect(apiPost).toHaveBeenCalledWith(
-      "/api/deck-jobs",
-      {
-        topic: null,
-        sourceUploadId: "123e4567-e89b-42d3-a456-426614174000",
-        fileName: "brief.pdf",
-        slideCount: 8,
-        imageDensity: "every",
-        styleId: null,
-        layoutId: null,
-      },
-      { signal: undefined }
-    );
-    expect(apiPost.mock.calls.at(-1)[1]).not.toHaveProperty("documentUrl");
+  it("sends attachments with the planning turn and confirms jobs by proposal only", async () => {
+    const turn = { sourceUploadId: "owned-upload", text: "說明", revision: 0, requestId: "turn" };
+    await sendDeckChatMessage({ chatId: "chat", ...turn });
+    expect(apiPost).toHaveBeenCalledWith("/api/deck-chats/chat/messages", turn, { signal: undefined });
+    const confirmation = { chatId: "chat", proposalId: "proposal", baseVersionId: null, revision: 2, requestId: "confirmation" };
+    await createDeckJob({ ...confirmation, documentUrl: "https://example.com/untrusted" });
+    expect(apiPost).toHaveBeenCalledWith("/api/deck-jobs", confirmation, { signal: undefined });
   });
 
   it("waits for queued image jobs until the result is ready", async () => {

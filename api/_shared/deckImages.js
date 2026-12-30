@@ -60,6 +60,8 @@ const generateDeckImages = async ({
   tenantId,
   modelKey,
   onProgress,
+  imageName,
+  onStored,
 }) => {
   const wanted = outline.slides.filter(
     (slide) => slide.needs_image && slide.image_prompt
@@ -121,9 +123,7 @@ const generateDeckImages = async ({
         aspectRatio: "16:9",
       });
       const suffix = MIME_SUFFIXES[contentType] || "png";
-      const name = `slide_${String(slide.slide_number).padStart(2, "0")}.${suffix}`;
-
-      await pptMaster.writeImage({ deckId, name, buffer, contentType });
+      const name = imageName(slide, suffix);
 
       /**
        * The sidecar workspace is deleted once the deck is exported, but the
@@ -134,12 +134,9 @@ const generateDeckImages = async ({
         blobName: deckImageBlobName({ jobId, name }),
         buffer,
         contentType,
-      }).catch((uploadError) =>
-        console.warn("[deck-jobs] Failed to store illustration for preview:", {
-          slide: slide.slide_number,
-          message: uploadError.message,
-        })
-      );
+      });
+      onStored(name);
+      await pptMaster.writeImage({ deckId, name, buffer, contentType });
 
       imagesBySlide[slide.slide_number] = [name];
       completed += 1;

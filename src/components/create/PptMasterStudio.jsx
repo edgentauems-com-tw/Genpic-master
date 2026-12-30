@@ -1,308 +1,209 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Download,
-  RotateCcw,
-  X,
-} from "@/components/icons/lucideControls";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-} from "@/components/icons/lucideStatus";
-import {
-  Compass,
-  FileText,
-  Image as ImageIcon,
-  Layers,
-  LayoutTemplate,
-  Palette,
-  Presentation,
-} from "@/components/icons/lucideContent";
+  MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 import { Button } from "@/components/ui/button";
+import { Presentation } from "@/components/icons/lucideContent";
+import { Plus } from "@/components/icons/lucideControls";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { MAX_DOCUMENT_FILE_SIZE, isSupportedDocumentFile } from "@/lib/documentFormats";
 import { cn } from "@/lib/utils";
+import { useMediaQuery, MOBILE_LAYOUT_QUERY } from "@/hooks/useMediaQuery";
+import useDeckChat, { isDeckWorkActive } from "@/hooks/useDeckChat";
 import usePptMasterDeck from "@/hooks/usePptMasterDeck";
-import DeckBlueprint from "./DeckBlueprint";
-import DeckPreviewStage from "./DeckPreviewStage";
+import DeckChatProposal from "./DeckChatProposal";
+import DeckChatComposer from "./DeckChatComposer";
+import { DeckChatTurn, DeckChatWelcome } from "./DeckChatThread";
+import DeckChatSettings from "./DeckChatSettings";
+import DeckSidebar from "./DeckSidebar";
 import DeckProgress from "./DeckProgress";
-import DeckSetupForm from "./DeckSetupForm";
-import DeckSetupSummary from "./DeckSetupSummary";
-import DeckTimeline from "./DeckTimeline";
-import { authoringSlideNumbers } from "./deckSteps";
-import { describeImageDensity, describeLayout, describeStyle } from "./pptTemplateCopy";
-import { DEFAULT_RECIPE_ID, describeRecipe } from "./pptRecipeCopy";
 
-const INITIAL_SETUP = {
-  topic: "",
-  file: null,
-  slideCount: 8,
-  imageDensity: "key",
-  styleId: null,
-  layoutId: null,
-  recipeId: DEFAULT_RECIPE_ID,
-  briefPurpose: "",
-  briefAudience: "",
-  briefOutcome: "",
-};
-
-/**
- * 把設定收斂成一份可重複使用的摘要：收合列與右側藍圖講的是同一件事，
- * 只是詳略不同，因此在同一個地方推導，避免兩邊各說各話。
- */
-const buildSetupDigest = (setup, templates) => {
-  const style = templates.styles.find((option) => option.id === setup.styleId);
-  const layout = templates.layouts.find((option) => option.id === setup.layoutId);
-  const topic = setup.topic.trim();
-  const items = [
-    { id: "recipe", icon: Compass, label: "簡報用途", value: describeRecipe(setup.recipeId).name },
-    { id: "slides", icon: Layers, label: "頁數", value: `${setup.slideCount} 頁` },
-    {
-      id: "density",
-      icon: ImageIcon,
-      label: "AI 配圖",
-      value: describeImageDensity(setup.imageDensity).name,
-    },
-    {
-      id: "style",
-      icon: Palette,
-      label: "設計風格",
-      value: style ? describeStyle(style).name : "由 AI 決定",
-    },
-    {
-      id: "layout",
-      icon: LayoutTemplate,
-      label: "版面骨架",
-      value: layout ? describeLayout(layout).name : "由 AI 決定",
-    },
-    setup.file
-      ? { id: "file", icon: FileText, label: "參考文件", value: setup.file.name }
-      : null,
-  ].filter(Boolean);
-
-  return {
-    title: topic || setup.file?.name || "尚未填寫主題",
-    items,
-    styleName: style ? describeStyle(style).name : "",
-    meta: items
-      .filter((item) => item.id !== "file")
-      .map((item) => item.value)
-      .join(" · "),
-  };
-};
-
-/**
- * 「設計簡報」子頁籤：以 ppt-master 的設計語彙，從主題或文件一次產出完整 PPTX。
- *
- * 版面是固定高度的雙欄工作區：左欄走設定動線並自行捲動，右欄常駐「藍圖／預覽」舞台，
- * 操作列與錯誤訊息釘在底部，因此無論表單多長，主要行動與生成狀態都不會捲出視線。
- */
 export default function PptMasterStudio() {
-  const [setup, setSetup] = useState(INITIAL_SETUP);
-  const [downloadError, setDownloadError] = useState(null);
-  const [showSetup, setShowSetup] = useState(false);
-  const [selectedSlide, setSelectedSlide] = useState(null);
+  const { chat, loading, pending, action, error, send, confirm, cancel, restore, startOver } = useDeckChat();
+  const [draft, setDraft] = useState("");
+  const [file, setFile] = useState(null);
+  const [localError, setLocalError] = useState(null);
+  const [selection, setSelection] = useState(null);
+  const [pausedJob, setPausedJob] = useState(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
+  const input = useRef(null);
+  const textarea = useRef(null);
+  const previewTrigger = useRef(null);
+  const previewToggle = useRef(null);
+  const sidebarClose = useRef(null);
+  const mobile = useMediaQuery(MOBILE_LAYOUT_QUERY);
+  const working = chat?.jobs.find(isDeckWorkActive);
+  const workingId = working?.id;
+  const tracking = Boolean(workingId && pausedJob !== workingId);
+  const versions = chat?.jobs.filter(({ status }) => status === "succeeded") || [];
+  const version = versions.find(({ id }) => id === chat?.versionId);
+  const showPreview = Boolean(version && previewOpen);
+  const work = usePptMasterDeck({ jobId: tracking ? workingId : null, tracking, preview: false });
+  const current = usePptMasterDeck({ jobId: version?.id, preview: showPreview });
+  const jobError = work.error || (!showPreview && current.error);
+  const slides = current.job?.slides || [];
+  const picked = slides.find((slide) => slide.slideId === selection?.id) ??
+    slides.find((slide) => slide.slideNumber === Math.min(selection?.page ?? 0, slides.length));
+  const page = picked?.slideNumber ?? 1;
+  const selected = slides.find((slide) => slide.slideNumber === page);
+  const busy = loading || pending || Boolean(action);
+  const proposal = chat?.proposal;
+  useEffect(() => {
+    if (showPreview && !mobile) sidebarClose.current?.focus();
+  }, [showPreview, mobile]);
 
-  const {
-    templates,
-    templatesError,
-    isGenerating,
-    progress,
-    events,
-    slides,
-    slidePreviews,
-    deck,
-    error,
-    generate,
-    stopWatching,
-    download,
-    reset,
-  } = usePptMasterDeck();
+  const openPreview = (event) => {
+    previewTrigger.current = event.currentTarget;
+    setPreviewOpen(true);
+  };
+  const closePreview = () => {
+    setPreviewOpen(false);
+    (previewTrigger.current?.isConnected ? previewTrigger.current : previewToggle.current)?.focus();
+  };
 
-  const updateSetup = (patch) => setSetup((current) => ({ ...current, ...patch }));
-
-  const canGenerate = Boolean(setup.file) || setup.topic.trim().length >= 4;
-  /** 設定已定案（生成中或已產出）時收合，把版位讓給進度與結果。 */
-  const isSetupLocked = isGenerating || Boolean(deck);
-  const digest = buildSetupDigest(setup, templates);
-
-  const railTotal = Math.max(progress.total || 0, slides.length, deck?.slideCount || 0);
-  const showStage = railTotal > 0 && (isGenerating || slides.length > 0);
-  const activeSlides = authoringSlideNumbers(events);
-  const authoredNumbers = Object.keys(slidePreviews)
-    .map(Number)
-    .filter(Number.isFinite);
-  const latestSlide = authoredNumbers.length > 0 ? Math.max(...authoredNumbers) : null;
-  const stageSlide = selectedSlide ?? latestSlide;
-
-  const handleGenerate = async () => {
-    setDownloadError(null);
-    setShowSetup(false);
-    setSelectedSlide(null);
-    try {
-      await generate(setup);
-    } catch (generationError) {
-      if (generationError?.name !== "AbortError") {
-        console.error("Deck generation failed:", generationError);
-      }
+  const clearFile = () => {
+    setFile(null);
+    if (input.current) input.current.value = "";
+  };
+  const sendDraft = async (text) => {
+    if (busy || (!text.trim() && !file)) return;
+    setLocalError(null);
+    if (await send({ text, file, selection: selected?.slideId })) {
+      setDraft("");
+      clearFile();
     }
   };
-
-  const handleDownload = async () => {
-    setDownloadError(null);
-    try {
-      await download();
-    } catch (downloadFailure) {
-      setDownloadError(downloadFailure.message || "簡報下載失敗，請稍後重試。");
+  const chooseFile = (event) => {
+    const next = event.target.files?.[0];
+    if (!next) return;
+    if (!isSupportedDocumentFile(next) || next.size > MAX_DOCUMENT_FILE_SIZE) {
+      clearFile();
+      setLocalError("請選擇 50 MB 以內的支援文件");
+      return;
     }
+    setLocalError(null);
+    setFile(next);
   };
-
-  const handleStartOver = () => {
-    reset();
-    setDownloadError(null);
-    setShowSetup(false);
-    setSelectedSlide(null);
-  };
-
-  const StatusIcon = isGenerating ? Loader2 : deck ? CheckCircle2 : Presentation;
-
-  const actionHint = isGenerating
-    ? "生成在雲端進行，離開或重新整理都不會中斷。"
-    : deck
-      ? `共 ${deck.slideCount} 頁，已是可直接編輯的原生 PowerPoint 投影片。`
-      : canGenerate
-        ? `AI 會逐頁設計 ${setup.slideCount} 頁並通過版面品質檢查，約需 5–15 分鐘。`
-        : "請先填寫簡報主題（至少 4 個字）或上傳參考文件。";
-
-  const setupForm = (
-    <DeckSetupForm
-      value={setup}
-      onChange={updateSetup}
-      templates={templates}
-      templatesError={templatesError}
-      disabled={isGenerating}
+  const sidebar = version && (
+    <DeckSidebar versions={versions} versionId={version.id} current={current} page={page}
+      busy={busy} restore={restore} regenerate={() => send({ regenerate: true, text: "重新規劃整份簡報" })}
+      onSelect={(number) => setSelection(number ? {
+        page: number, id: slides.find((slide) => slide.slideNumber === number)?.slideId,
+      } : null)}
     />
   );
 
+  // Outcomes of the newest turn share its scroll item so a new turn stays the last anchor.
+  const latest = (
+    <>
+      {version && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Presentation className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-primary">簡報已完成</p>
+            <p className="break-words text-sm font-semibold">{version.deck_title}</p>
+          </div>
+          <Button variant="outline" size="sm" aria-expanded={showPreview}
+            aria-controls={showPreview && !mobile ? "deck-sidebar" : undefined}
+            aria-haspopup={mobile ? "dialog" : undefined}
+            onClick={showPreview ? closePreview : openPreview}>{showPreview ? "關閉預覽" : "開啟簡報"}</Button>
+        </div>
+      )}
+      {proposal && <DeckChatProposal proposal={proposal} disabled={busy} onConfirm={confirm} onCancel={cancel} />}
+      {proposal?.snapshot.kind === "generate" && (
+        <details className="rounded-lg border border-border px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium">調整簡報設定</summary>
+          <DeckChatSettings key={proposal.id} settings={proposal.snapshot.settings} lockedFields={proposal.snapshot.lockedFields} disabled={busy}
+            onSubmit={(settings) => send({ settings })} />
+        </details>
+      )}
+      {working && tracking && <DeckProgress phase={work.job?.phase} startedAt={work.job?.startedAt}
+        current={work.job?.progress?.current} total={work.job?.progress?.total} events={work.job?.events} />}
+      {chat?.jobs[0]?.status === "failed" && <p role="alert" className="text-sm text-destructive">{chat.jobs[0].error_message}</p>}
+    </>
+  );
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar lg:overflow-hidden">
-        <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-4 lg:grid lg:h-full lg:grid-cols-12 lg:gap-6">
-          <div
-            className={cn(
-              "min-w-0 space-y-3 custom-scrollbar lg:min-h-0 lg:overflow-y-auto lg:pb-4 lg:pr-1",
-              isSetupLocked ? "lg:col-span-5" : "lg:col-span-7"
-            )}
-          >
-            {isSetupLocked ? (
-              <DeckSetupSummary
-                title={deck?.title || digest.title}
-                meta={digest.meta}
-                expanded={showSetup}
-                onToggle={() => setShowSetup((current) => !current)}
-              >
-                {setupForm}
-              </DeckSetupSummary>
-            ) : (
-              setupForm
-            )}
-
-            {isGenerating && (
-              <DeckProgress
-                phase={progress.phase}
-                current={progress.current}
-                total={progress.total}
-                startedAt={progress.startedAt}
-                events={events}
-              />
-            )}
-
-            {error && !isGenerating && events.length > 0 && (
-              <div className="rounded-xl border border-border bg-card p-3">
-                <p className="mb-2 text-sm font-medium text-foreground">生成歷程</p>
-                <DeckTimeline events={events} />
-              </div>
-            )}
-          </div>
-
-          <div
-            className={cn(
-              "min-w-0 lg:min-h-0 lg:pb-4",
-              isSetupLocked ? "lg:col-span-7" : "lg:col-span-5"
-            )}
-          >
-            {showStage ? (
-              <DeckPreviewStage
-                total={railTotal}
-                slides={slides}
-                previews={slidePreviews}
-                activeSlideNumbers={activeSlides}
-                stageSlideNumber={stageSlide}
-                followingLatest={selectedSlide === null}
-                onSelect={setSelectedSlide}
-              />
-            ) : (
-              <DeckBlueprint
-                title={digest.title}
-                items={digest.items}
-                styleId={setup.styleId}
-                styleName={digest.styleName}
-              />
-            )}
+    <div className={cn("grid min-h-0 flex-1 gap-4", showPreview && !mobile && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
+      <section className="mx-auto flex min-h-0 w-full min-w-0 max-w-3xl flex-col" aria-label="簡報對話">
+        <div className="flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-border/70 pb-2 lg:px-4 lg:py-3">
+          <h2 className="min-w-0 truncate text-sm font-semibold">簡報助理</h2>
+          <div className="flex shrink-0 gap-1">
+            {version && <Button ref={previewToggle} variant="outline" size="sm" className="px-2.5"
+              aria-expanded={showPreview} aria-controls={showPreview && !mobile ? "deck-sidebar" : undefined}
+              aria-haspopup={mobile ? "dialog" : undefined}
+              onClick={showPreview ? closePreview : openPreview}>簡報預覽</Button>}
+            {chat && <Button variant="ghost" size="sm" className="gap-1.5 px-2.5" disabled={busy} onClick={() => setNewOpen(true)}>
+              <Plus aria-hidden="true" />新對話
+            </Button>}
           </div>
         </div>
-      </div>
-
-      <div className="shrink-0 space-y-2 pt-3">
-        {(error || downloadError) && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-xl border border-destructive/50 bg-destructive/10 px-3 py-2.5"
-          >
-            <AlertCircle className="mt-0.5 icon-sm shrink-0 text-destructive" aria-hidden="true" />
-            <span className="min-w-0 text-sm text-foreground">{error || downloadError}</span>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card/90 px-3 py-2.5 shadow-sm backdrop-blur sm:flex-row sm:items-center">
-          <StatusIcon
-            className={cn(
-              "icon-md shrink-0",
-              isGenerating && "animate-spin motion-reduce:animate-none",
-              deck && !isGenerating ? "text-success" : "text-primary"
-            )}
-            aria-hidden="true"
-          />
-          <p className="min-w-0 flex-1 text-xs text-muted-foreground">{actionHint}</p>
-          <div className="flex shrink-0 flex-wrap justify-end gap-2">
-            {isGenerating ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={stopWatching}
-                aria-label="停止追蹤這份簡報；雲端上的生成不會因此中止"
-              >
-                <X className="mr-2 icon-sm" aria-hidden="true" />
-                停止追蹤
-              </Button>
-            ) : deck ? (
-              <>
-                <Button type="button" variant="outline" onClick={handleStartOver}>
-                  <RotateCcw className="mr-2 icon-sm" aria-hidden="true" />
-                  重新產生
-                </Button>
-                <Button type="button" onClick={handleDownload}>
-                  <Download className="mr-2 icon-sm" aria-hidden="true" />
-                  下載 PPTX
-                </Button>
-              </>
-            ) : (
-              <Button type="button" onClick={handleGenerate} disabled={!canGenerate}>
-                <Presentation className="icon-sm mr-2" aria-hidden="true" />
-                產生簡報
-              </Button>
-            )}
-          </div>
+        <MessageScrollerProvider key={loading ? "loading" : chat?.id ?? "new"} defaultScrollPosition="last-anchor">
+          <MessageScroller className="min-h-0 flex-1">
+            <MessageScrollerViewport aria-label="簡報訊息紀錄">
+              <MessageScrollerContent className="gap-5 px-1 py-4 lg:px-4">
+                {!chat?.turns.length && !loading && <DeckChatWelcome disabled={busy || Boolean(draft.trim())}
+                  onSuggest={(text) => { setDraft(text); textarea.current?.focus(); }} />}
+                {loading && <p role="status" className="text-sm text-muted-foreground">正在讀取簡報對話…</p>}
+                {chat?.turns.map((turn, index, turns) => (
+                  <MessageScrollerItem key={turn.id} messageId={turn.id} scrollAnchor className="flex flex-col gap-5">
+                    <DeckChatTurn turn={turn} disabled={busy}
+                      onRetry={index === turns.length - 1 ? () => send({ retryTurnId: turn.id }) : undefined} />
+                    {index === turns.length - 1 && latest}
+                  </MessageScrollerItem>
+                ))}
+                {!chat?.turns.length && <MessageScrollerItem className="flex flex-col gap-5 empty:hidden">{latest}</MessageScrollerItem>}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+          </MessageScroller>
+        </MessageScrollerProvider>
+        <div className="flex shrink-0 flex-col gap-2 pb-[env(safe-area-inset-bottom)] lg:p-3">
+          {working && <Button className="self-end" size="sm" variant="ghost" onClick={() => setPausedJob(tracking ? workingId : null)}>
+            {tracking ? "停止追蹤" : "繼續追蹤"}
+          </Button>}
+          {(localError || error || jobError) && <p role="alert" className="text-sm text-destructive">{localError || error || jobError}</p>}
+          <DeckChatComposer draft={draft} setDraft={setDraft} file={file} selected={!working && selected}
+            input={input} textarea={textarea} chooseFile={chooseFile} clearFile={clearFile}
+            onSend={sendDraft} busy={busy} sending={action === "send"} editing={Boolean(version)} />
         </div>
-      </div>
+      </section>
+      {showPreview && !mobile && (
+        <aside id="deck-sidebar" aria-label="簡報側邊欄" className="flex min-h-0 min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card/35 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">投影片預覽</h2>
+            <Button ref={sidebarClose} variant="ghost" size="sm" onClick={closePreview}>關閉簡報</Button>
+          </div>
+          {sidebar}
+        </aside>
+      )}
+      <Dialog open={mobile && showPreview} onOpenChange={setPreviewOpen}>
+        <DialogContent aria-describedby={undefined} onCloseAutoFocus={(event) => {
+          const trigger = previewTrigger.current?.isConnected ? previewTrigger.current : previewToggle.current;
+          if (trigger) { event.preventDefault(); trigger.focus(); }
+        }} className="grid-rows-[auto_minmax(0,1fr)] overflow-hidden max-lg:h-dvh max-lg:w-screen max-lg:max-w-none max-lg:rounded-none">
+          <DialogTitle>投影片預覽</DialogTitle>
+          {mobile && showPreview && sidebar}
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={newOpen} onOpenChange={setNewOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>開始新的簡報對話？</AlertDialogTitle>
+            <AlertDialogDescription>目前沒有跨對話清單。開啟新對話後，將無法從這裡回到本串；需要保留時請先下載簡報。</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>返回</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => {
+              if (await startOver()) { setDraft(""); clearFile(); setSelection(null); setPreviewOpen(false); }
+            }}>開始新對話</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

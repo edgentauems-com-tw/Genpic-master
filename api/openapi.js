@@ -764,13 +764,54 @@ addOperation("/api/image-chat-memory", "put", {
 });
 
 addOperation("/api/deck-jobs", "post", {
-  summary: "Queue a PPT Master deck generation job",
-  description: "Pins the tenant image model at admission. Image-free decks do not require an image model; later policy changes do not change this job's illustrations.",
+  summary: "Confirm a deck outline or batch-edit proposal",
+  description: "Queues only the current approved snapshot. The request ID deduplicates submissions; stale or busy chats return 409. Pins the tenant image model when illustrations are needed.",
   tags: ["AI"],
-  body: true,
+  bodySchema: {
+    type: "object", additionalProperties: false,
+    required: ["chatId", "proposalId", "requestId", "revision", "baseVersionId"],
+    properties: {
+      chatId: { type: "string", format: "uuid" },
+      proposalId: { type: "string", format: "uuid" },
+      requestId: { type: "string", format: "uuid" },
+      revision: { type: "integer", minimum: 0 },
+      baseVersionId: { type: ["string", "null"], format: "uuid" },
+    },
+  },
   csrf: true,
   successStatuses: [202],
 });
+paths["/api/deck-jobs"].post.responses[409] = response("Stale proposal or busy chat");
+
+addOperation("/api/deck-chats/current", "get", {
+  summary: "Read the current deck chat, its proposal, turns and versions",
+  tags: ["AI"],
+});
+addOperation("/api/deck-chats", "post", {
+  summary: "Create a deck chat or replace the expected current chat",
+  tags: ["AI"], csrf: true, successStatuses: [201],
+  bodySchema: { type: "object", properties: { replaces: { type: "string", format: "uuid" } } },
+});
+for (const [action, summary, properties, required, success] of [
+  ["messages", "Queue a deck chat turn", {
+    requestId: { type: "string", format: "uuid" }, text: { type: "string", maxLength: 2000 },
+    selection: { type: "string", format: "uuid" }, sourceUploadId: { type: "string", format: "uuid" },
+    regenerate: { type: "boolean" }, settings: { type: "object" },
+    retryTurnId: { type: "string", format: "uuid", description: "Retry a failed turn against the same version without changing its input" },
+  }, ["requestId"], 202],
+  ["cancel", "Discard the current proposal", { proposalId: { type: "string", format: "uuid" } }, ["proposalId"], 200],
+  ["restore", "Restore a successful version in this chat", { versionId: { type: "string", format: "uuid" } }, ["versionId"], 200],
+]) {
+  const path = `/api/deck-chats/{id}/${action}`;
+  addOperation(path, "post", {
+    summary, tags: ["AI"], csrf: true, parameters: pathParameters("id"), successStatuses: [success],
+    bodySchema: {
+      type: "object", required: ["revision", ...required],
+      properties: { revision: { type: "integer", minimum: 0 }, ...properties },
+    },
+  });
+  paths[path].post.responses[409] = response("Stale revision or busy chat");
+}
 
 addOperation("/api/deck-jobs/{id}", "get", {
   summary: "Get the status of a PPT Master deck generation job",

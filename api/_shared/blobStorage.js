@@ -106,6 +106,11 @@ const generatedBlobExists = async ({ blobName }) => {
   return containerClient.getBlockBlobClient(blobName).exists();
 };
 
+const deleteGeneratedBlob = async ({ blobName }) => {
+  const containerClient = await getContainerClient(getGeneratedContainerName());
+  await containerClient.getBlockBlobClient(blobName).deleteIfExists();
+};
+
 const uploadGeneratedStream = async ({ blobName, stream, contentType, contentLength }) => {
   const containerName = process.env.BLOB_CONTAINER_GENERATED || "generated";
   const containerClient = await getContainerClient(containerName);
@@ -141,6 +146,7 @@ const uploadGeneratedImage = async ({ blobName, source }) => {
 const downloadGeneratedImage = async ({ blobName }) => downloadGeneratedBlob({ blobName });
 
 module.exports = {
+  deleteGeneratedBlob,
   downloadGeneratedBlob,
   downloadGeneratedImage,
   fetchImageSource,

@@ -3,9 +3,7 @@ const { generateJson } = require("./llmRuntime");
 const pptMaster = require("./pptMasterClient");
 const {
   DECK_MAX_REPAIR_ROUNDS,
-  applyImagePolicy,
   inspectSlideSvg,
-  normalizeOutline,
   slideFileName,
 } = require("./deckContract");
 const {
@@ -16,14 +14,9 @@ const {
 } = require("./deckDesign");
 const {
   buildAuthoringSystemPrompt,
-  buildOutlineSystemPrompt,
-  buildOutlineUserMessage,
   buildRepairUserMessage,
   buildSlideUserMessage,
 } = require("./svgAuthoringPrompt");
-const { buildRecipePlan } = require("./deckRecipes");
-
-const SOURCE_EXCERPT_LIMIT = 60000;
 
 /** Pages share only the design system, so they can be authored side by side. */
 const SLIDE_CONCURRENCY = 3;
@@ -39,37 +32,6 @@ const stripSvgWrapper = (value) => {
   const end = candidate.lastIndexOf("</svg>");
   if (start === -1 || end === -1) return candidate;
   return candidate.slice(start, end + "</svg>".length).trim();
-};
-
-const generateOutline = async ({
-  topic,
-  sourceMarkdown,
-  slideCount,
-  imageDensity,
-  templateSpecs,
-  recipeId,
-  brief,
-  llm,
-}) => {
-  const material = sourceMarkdown
-    ? `素材內容：\n${sourceMarkdown.slice(0, SOURCE_EXCERPT_LIMIT)}`
-    : `簡報主題：${topic}\n請依據這個主題自行建構完整、具體且有實質內容的簡報論述。`;
-
-  const outline = await generateJson({
-    systemMessage: buildOutlineSystemPrompt({ imageDensity, recipeId, slideCount }),
-    userMessage: buildOutlineUserMessage({ material, slideCount, templateSpecs, brief }),
-    maxOutputTokens: 16000,
-    llm,
-  });
-
-  const normalized = normalizeOutline(outline, {
-    slideCount,
-    spine: buildRecipePlan(recipeId, slideCount),
-  });
-  if (normalized.slides.length === 0) {
-    throw new Error("AI 未能產生簡報大綱，請調整主題或更換文件");
-  }
-  return applyImagePolicy({ outline: normalized, density: imageDensity });
 };
 
 /**
@@ -150,6 +112,7 @@ const authorSlideWithRepair = async ({
   totalSlides,
   availableImages,
   frameGeometry,
+  edit,
 }) => {
   let svg = await authorSlideSvg({
     systemMessage,
@@ -160,7 +123,7 @@ const authorSlideWithRepair = async ({
       totalSlides,
       availableImages,
       frameGeometry,
-    }),
+    }) + (edit ? `\n修改要求：${edit.instruction}\n${edit.context}\n原稿：${edit.svg || "無"}\n僅在要求範圍內修改，遵守可用圖片清單。` : ""),
   });
 
   let problems = inspectSlideSvg(svg);
@@ -195,6 +158,8 @@ const authorDeck = async ({
   onProgress,
   onSlidePreview,
   llm,
+  retained = {},
+  edits = {},
 }) => {
   const totalSlides = outline.slides.length;
   const authored = [];
@@ -215,7 +180,16 @@ const authorDeck = async ({
     });
 
     const fileName = slideFileName(index);
+    const existing = retained[slide.slideId];
+    if (existing) {
+      await pptMaster.writeSlide({ deckId, name: fileName, content: existing });
+      authored[index] = { slide, fileName, svg: existing, retained: true };
+      await onSlidePreview?.({ slideNumber: slide.slide_number, title: slide.title, svg: existing });
+      completed += 1;
+      return;
+    }
     const availableImages = imagesBySlide[slide.slide_number] || [];
+    const edit = edits[slide.slideId];
     let { svg, attempts, problems } = await authorSlideWithRepair({
       systemMessage,
       llm,
@@ -224,6 +198,7 @@ const authorDeck = async ({
       totalSlides,
       availableImages,
       frameGeometry: false,
+      edit: edit && { ...edit, context: `新版順序：${outline.slides.map((page) => `${page.slide_number}. ${page.title}`).join("；")}` },
     });
 
     /**
@@ -234,7 +209,7 @@ const authorDeck = async ({
      * retreat rate is the signal that the inversion is not working.
      */
     let retreated = false;
-    if (problems.length > 0) {
+    if (problems.length > 0 && !edits[slide.slideId]) {
       retreated = true;
       await onProgress?.({
         step: "slides",
@@ -313,7 +288,7 @@ const authorDeck = async ({
   let report = await pptMaster.checkDeck({ deckId });
   for (let round = 1; round <= DECK_MAX_REPAIR_ROUNDS && !report.passed; round += 1) {
     const failing = authored.filter(
-      (item) => collectSlideProblems(report, item.fileName).length > 0
+      (item) => !item.retained && collectSlideProblems(report, item.fileName).length > 0
     );
     if (failing.length === 0) break;
 
@@ -372,13 +347,12 @@ const authorDeck = async ({
     detail: "全部通過品質檢查",
   });
 
-  return { report, slideCount: authored.length };
+  return { report, slideCount: authored.length, authored };
 };
 
 module.exports = {
   authorDeck,
   buildAuthoringSystemPrompt,
   generateDesignSystem,
-  generateOutline,
   stripSvgWrapper,
 };

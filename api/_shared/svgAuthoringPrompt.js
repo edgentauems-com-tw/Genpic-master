@@ -228,7 +228,8 @@ const buildOutlineUserMessage = ({ material, slideCount, templateSpecs, brief })
       : "";
   const task = describeBrief(brief);
 
-  return `${material}${task ? `\n\n${task}` : ""}\n\n請規劃 ${slideCount} 頁的簡報大綱。${guidance}`;
+  const length = slideCount == null ? "" : `\n\n請規劃 ${slideCount} 頁的簡報大綱。`;
+  return `${material}${task ? `\n\n${task}` : ""}${length}${guidance}`;
 };
 
 /** Chart and table data, restated for the author in the shape metadata needs. */
