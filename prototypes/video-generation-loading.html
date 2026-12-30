@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>影片生成動畫 Mockup</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #687386;
+      --line: #dfe4ec;
+      --primary: #2563eb;
+      --primary-soft: #dbeafe;
+      --success: #16a36a;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans TC", "Segoe UI", sans-serif;
+    }
+    button { font: inherit; }
+    .shell {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 104px;
+    }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+    }
+    h1 { margin: 0; font-size: clamp(26px, 4vw, 42px); letter-spacing: -.035em; }
+    .lead { max-width: 650px; margin: 12px 0 24px; color: var(--muted); line-height: 1.7; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .button {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0 14px;
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .button:hover { border-color: #b8c2d1; }
+    .button:active { transform: scale(.98); }
+    .button.primary { border-color: var(--primary); background: var(--primary); color: white; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(340px, .78fr);
+      min-height: 570px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: 0 18px 50px rgb(23 32 51 / .08);
+    }
+    .thread { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+    .prompt {
+      display: flex;
+      gap: 12px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .avatar {
+      display: grid;
+      width: 30px;
+      height: 30px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .prompt p { margin: 1px 0 12px; line-height: 1.65; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { border-radius: 999px; background: #f0f3f8; padding: 4px 8px; color: var(--muted); font-size: 11px; }
+    .notes { margin: auto 4px 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .canvas {
+      position: relative;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border-left: 1px solid var(--line);
+      background-color: #edf1f6;
+      background-image: radial-gradient(#cbd3df 1px, transparent 1px);
+      background-size: 20px 20px;
+      padding: 28px;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      border-radius: 18px;
+      background: #101722;
+      box-shadow: 0 22px 55px rgb(15 23 42 / .22);
+    }
+    .statusbar {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 42px 18px 16px;
+      background: linear-gradient(transparent, rgb(4 8 15 / .88));
+      color: white;
+    }
+    .status-main { min-width: 0; }
+    .status-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+    .status-detail { margin-top: 4px; color: rgb(255 255 255 / .66); font-size: 11px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #78a9ff; }
+    .time { font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; font-size: 11px; color: rgb(255 255 255 / .72); }
+
+    /* A: 膠片掃描 */
+    .scan {
+      background:
+        radial-gradient(circle at 20% 28%, rgb(78 139 255 / .23), transparent 34%),
+        radial-gradient(circle at 80% 72%, rgb(95 217 178 / .14), transparent 36%),
+        #101722;
+    }
+    .scan::before {
+      content: "";
+      position: absolute;
+      inset: -60%;
+      background: repeating-linear-gradient(90deg, transparent 0 23px, rgb(255 255 255 / .035) 24px 25px);
+      transform: rotate(7deg);
+    }
+    .scan-frame {
+      position: absolute;
+      inset: 36px 32px 54px;
+      border: 1px solid rgb(255 255 255 / .14);
+      border-radius: 10px;
+    }
+    .scan-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 30%;
+      background: linear-gradient(90deg, transparent, rgb(112 164 255 / .16), rgb(255 255 255 / .32), transparent);
+      animation: scan 3.8s var(--ease) infinite;
+    }
+    .film-ticks {
+      position: absolute;
+      inset: 16px 20px auto;
+      display: flex;
+      justify-content: space-between;
+    }
+    .film-ticks i { width: 10px; height: 5px; border-radius: 1px; background: rgb(255 255 255 / .3); }
+    @keyframes scan { from { transform: translateX(-120%); } to { transform: translateX(420%); } }
+
+    /* B: 分鏡進度 */
+    .storyboard { background: #eef2f7; }
+    .storyboard .statusbar { background: linear-gradient(transparent, rgb(238 242 247 / .96)); color: var(--text); }
+    .storyboard .status-detail, .storyboard .time { color: var(--muted); }
+    .frames { position: absolute; inset: 36px 24px 70px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: center; }
+    .frame {
+      position: relative;
+      aspect-ratio: 9 / 12;
+      overflow: hidden;
+      border: 1px solid #d7dee8;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #dce4ef, #f9fbfd);
+      transition: transform 240ms var(--ease), border-color 180ms ease, opacity 180ms ease;
+    }
+    .frame.active { transform: translateY(-8px); border-color: #70a4ff; box-shadow: 0 8px 24px rgb(37 99 235 / .15); }
+    .frame.done::after { content: "✓"; position: absolute; right: 8px; top: 8px; color: white; background: var(--success); border-radius: 50%; width: 20px; height: 20px; display: grid; place-items: center; font-size: 12px; }
+    .frame::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, transparent 25%, rgb(255 255 255 / .8) 50%, transparent 75%);
+      transform: translateX(-120%);
+    }
+    .frame.active::before { animation: shimmer 2.6s ease-in-out infinite; }
+    .frame-label { position: absolute; inset: auto 0 0; padding: 22px 8px 8px; background: linear-gradient(transparent, rgb(15 23 42 / .42)); color: white; font-size: 10px; }
+    @keyframes shimmer { 50%, 100% { transform: translateX(120%); } }
+
+    /* C: 流光呼吸 */
+    .ambient { background: #0f172a; }
+    .ambient::before {
+      content: "";
+      position: absolute;
+      width: 64%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgb(87 147 255 / .44), rgb(70 98 255 / .12) 38%, transparent 72%);
+      filter: blur(14px);
+      animation: breathe 4.8s ease-in-out infinite;
+    }
+    .orbit, .orbit::before, .orbit::after {
+      position: absolute;
+      border: 1px solid rgb(255 255 255 / .18);
+      border-radius: 50%;
+      content: "";
+    }
+    .orbit { width: 48%; aspect-ratio: 1; animation: rotate 18s linear infinite; }
+    .orbit::before { inset: 16%; border-color: rgb(98 154 255 / .28); }
+    .orbit::after { width: 8px; height: 8px; left: 50%; top: -4px; background: #8bb6ff; box-shadow: 0 0 18px #6ca0ff; }
+    .ambient-mark { position: absolute; width: 52px; height: 52px; border-radius: 16px; background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .2); backdrop-filter: blur(16px); display: grid; place-items: center; color: white; font-size: 24px; }
+    @keyframes breathe { 50% { transform: scale(1.08); opacity: .72; } }
+    @keyframes rotate { to { transform: rotate(360deg); } }
+
+    .complete { animation: complete 300ms var(--ease) both; }
+    @keyframes complete { from { opacity: .65; transform: scale(.98); } to { opacity: 1; transform: scale(1); } }
+    .complete-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      background: rgb(9 14 24 / .88);
+      color: white;
+      text-align: center;
+    }
+    .complete-overlay strong { font-size: 18px; }
+    .complete-overlay p { margin: 6px 0 0; color: rgb(255 255 255 / .7); font-size: 12px; }
+    .switcher {
+      position: fixed;
+      z-index: 30;
+      left: 50%;
+      bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transform: translateX(-50%);
+      border: 1px solid rgb(255 255 255 / .16);
+      border-radius: 999px;
+      padding: 6px;
+      background: rgb(15 23 42 / .94);
+      box-shadow: 0 12px 36px rgb(15 23 42 / .3);
+      color: white;
+      backdrop-filter: blur(16px);
+    }
+    .switcher button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: transparent; color: white; cursor: pointer; }
+    .switcher button:hover { background: rgb(255 255 255 / .1); }
+    .variant-label { min-width: 190px; text-align: center; font-size: 12px; }
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 20px, 560px); padding-top: 18px; }
+      .workspace { grid-template-columns: 1fr; }
+      .canvas { min-height: 350px; border-left: 0; border-top: 1px solid var(--line); }
+      .thread { min-height: 300px; padding: 16px; }
+      .variant-label { min-width: 154px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
+    body.reduce *, body.reduce *::before, body.reduce *::after {
+      animation: none !important;
+      transition-duration: 120ms !important;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <p class="eyebrow">PROTOTYPE · VIDEO GENERATION</p>
+    <h1 id="title">膠片掃描</h1>
+    <p class="lead" id="description"></p>
+    <div class="toolbar">
+      <button class="button" id="phase">下一階段</button>
+      <button class="button primary" id="finish">模擬完成</button>
+      <button class="button" id="motion">減少動態：關</button>
+    </div>
+    <section class="workspace" aria-label="影片生成動畫 mockup">
+      <div class="thread">
+        <div class="prompt">
+          <span class="avatar">你</span>
+          <div>
+            <p>珍珠奶茶在台北夜市燈光中緩慢旋轉，鏡頭平順推近；維持「歡迎光臨 台北夜市」字樣。</p>
+            <div class="chips">
+              <span class="chip">MiniMax H3 Max</span><span class="chip">5 秒</span><span class="chip">768P</span><span class="chip">16:9</span>
+            </div>
+          </div>
+        </div>
+        <p class="notes">
+          原則：生成動畫是偶發但可能停留數分鐘，因此保留空間感與狀態資訊，不使用旋轉載入器、
+          閃爍提醒或慶祝式動態。完成時只做一次短淡入。
+        </p>
+      </div>
+      <div class="canvas">
+        <div class="stage scan" id="stage">
+          <div id="visual"></div>
+          <div class="statusbar">
+            <div class="status-main">
+              <div class="status-title"><span class="dot"></span><span id="status">生成中</span></div>
+              <div class="status-detail" id="detail">模型正在建立鏡頭與逐格動態</div>
+            </div>
+            <span class="time" id="time">00:18</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <nav class="switcher" aria-label="切換 mockup">
+    <button type="button" id="prev" aria-label="上一個候選">←</button>
+    <span class="variant-label" id="label">A · 膠片掃描</span>
+    <button type="button" id="next" aria-label="下一個候選">→</button>
+  </nav>
+  <script>
+    const variants = [
+      {
+        key: "A",
+        name: "膠片掃描",
+        description: "像是在看片台等待沖片。適合影片與圖片共用相同產品語言；資訊少、舞台感強，等待 30 秒內最自然。",
+        className: "scan",
+        visual: '<span class="film-ticks">' + "<i></i>".repeat(12) + '</span><span class="scan-frame"></span><span class="scan-line"></span>',
+      },
+      {
+        key: "B",
+        name: "分鏡進度",
+        description: "把等待拆成三個可理解的製作階段。適合 Kling 這種 3–5 分鐘工作，對等待知覺與狀態溝通最有幫助。",
+        className: "storyboard",
+        visual: '<div class="frames"><div class="frame done"><span class="frame-label">描述解析</span></div><div class="frame active"><span class="frame-label">畫面生成</span></div><div class="frame"><span class="frame-label">影片轉存</span></div></div>',
+      },
+      {
+        key: "C",
+        name: "流光呼吸",
+        description: "最克制、像 AI 引擎在低功率運轉。適合把注意力留在工作串流，適合多人併行生成，不會讓多張卡片互相干擾。",
+        className: "ambient",
+        visual: '<span class="orbit"></span><span class="ambient-mark">✦</span>',
+      },
+    ];
+    const phases = [
+      ["排隊中", "已進入佇列，等待模型容量"],
+      ["生成中", "模型正在建立鏡頭與逐格動態"],
+      ["轉存中", "成品生成完成，正在安全儲存影片"],
+    ];
+    let current = Number(new URLSearchParams(location.search).get("variant")) || 0;
+    let phase = 1;
+    const stage = document.querySelector("#stage");
+    const visual = document.querySelector("#visual");
+    const setVariant = (next) => {
+      current = (next + variants.length) % variants.length;
+      const item = variants[current];
+      history.replaceState(null, "", `?variant=${current}`);
+      document.querySelector("#title").textContent = item.name;
+      document.querySelector("#description").textContent = item.description;
+      document.querySelector("#label").textContent = `${item.key} · ${item.name}`;
+      stage.className = `stage ${item.className}`;
+      visual.innerHTML = item.visual;
+    };
+    const setPhase = (next) => {
+      phase = (next + phases.length) % phases.length;
+      document.querySelector("#status").textContent = phases[phase][0];
+      document.querySelector("#detail").textContent = phases[phase][1];
+    };
+    document.querySelector("#prev").onclick = () => setVariant(current - 1);
+    document.querySelector("#next").onclick = () => setVariant(current + 1);
+    document.querySelector("#phase").onclick = () => setPhase(phase + 1);
+    document.querySelector("#finish").onclick = () => {
+      stage.classList.add("complete");
+      stage.insertAdjacentHTML("beforeend", '<div class="complete-overlay"><div><strong>影片已生成</strong><p>點一下即可預覽與下載</p></div></div>');
+    };
+    document.querySelector("#motion").onclick = (event) => {
+      const reduced = document.body.classList.toggle("reduce");
+      event.currentTarget.textContent = `減少動態：${reduced ? "開" : "關"}`;
+    };
+    addEventListener("keydown", (event) => {
+      if (event.target.matches("input, textarea, [contenteditable]")) return;
+      if (event.key === "ArrowLeft") setVariant(current - 1);
+      if (event.key === "ArrowRight") setVariant(current + 1);
+    });
+    setVariant(current);
+  </script>
+</body>
+</html>
