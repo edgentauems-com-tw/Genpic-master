@@ -31,7 +31,7 @@ export function DeckChatSuggestions({ onSuggest, disabled }) {
   );
 }
 
-export function DeckChatTurn({ turn, onRetry, disabled }) {
+export function DeckChatTurn({ turn, onRetry, disabled, assistant }) {
   const active = isDeckWorkActive(turn);
   return (
     <div className="space-y-4">
@@ -49,10 +49,10 @@ export function DeckChatTurn({ turn, onRetry, disabled }) {
           </Bubble>
         </MessageContent>
       </Message>
-      {(turn.reply || active || turn.error_message) && (
+      {(assistant || turn.reply || active || turn.error_message) && (
         <Message>
           <MessageContent className="gap-1.5">
-            <MessageHeader className="px-0">簡報助理</MessageHeader>
+            {assistant || <MessageHeader className="px-0">簡報助理</MessageHeader>}
             <WebSearches searches={turn.searches} />
             {turn.reply && <Markdown mode="static" className="leading-relaxed">{turn.reply}</Markdown>}
             {active && <p role="status" className="shimmer text-muted-foreground">正在規劃簡報…</p>}

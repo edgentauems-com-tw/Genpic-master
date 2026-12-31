@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import CreateAssistant from "./CreateAssistant";
 
-export default function CreateStartShell({ layout, children, explore, historyLoading, historyError, tools, mobileActions }) {
+export default function CreateStartShell({ layout, children, explore, historyLoading, historyError, tools, mobileActions, activity }) {
   const [pulsing, setPulsing] = useState(false);
   if (pulsing && !layout.active) setPulsing(false);
 
@@ -22,7 +23,10 @@ export default function CreateStartShell({ layout, children, explore, historyLoa
         <div className="pointer-events-auto">{tools}</div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 lg:px-8 custom-scrollbar">
-        <div className="mx-auto flex w-full max-w-3xl flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[clamp(3rem,50svh-18rem,18rem)]">
+        <div className="mx-auto flex w-full max-w-3xl flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[clamp(0.5rem,50svh-24.5rem,11.5rem)]">
+          <div className="flex h-26 justify-center">
+            {layout.active && <CreateAssistant mode={layout.mode} activity={activity} large />}
+          </div>
           <h1 className="text-balance text-center text-[clamp(1.75rem,3.1vw,2.5rem)] font-bold leading-[1.2] tracking-[-0.045em]">
             今天想創作什麼？
           </h1>

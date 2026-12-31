@@ -29,6 +29,8 @@ import {
   MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import CreateWorkspaceShell, { CreateConversationMenu } from "@/components/create/CreateWorkspaceShell";
+import CreateAssistant from "@/components/create/CreateAssistant";
+import { videoActivity } from "@/components/create/assistantActivity";
 import { COMPOSER, COMPOSER_INPUT, COMPOSER_SEND, COMPOSER_SETTING, COMPOSER_TOOLS } from "@/components/create/createComposerStyles";
 import useCreateCanvas from "@/hooks/useCreateCanvas";
 import useVideoGeneration from "@/hooks/useVideoGeneration";
@@ -36,11 +38,12 @@ import useVideoStoryboard from "@/hooks/useVideoStoryboard";
 import { createVideoLastFrame, downloadVideoSubtitles, videoDownloadUrl } from "@/services/aiService";
 import { imageJobImageUrl } from "@/services/imageChatService";
 import { uploadFile, uploadImageUrl } from "@/services/storageService";
-import { readFileAsDataUrl } from "@/lib/imageFile";
+import { pastedImageFile, readFileAsDataUrl } from "@/lib/imageFile";
 import {
   SCRIPT_DOCUMENT_ACCEPT, SOURCE_DOCUMENT_ACCEPT, durationChoices, narrationExtensions, segmentRange, storyboardHasSoundtrack, storyboardSeconds,
 } from "@/lib/videoStoryboard";
 import { cn } from "@/lib/utils";
+import MessageImage from "@/components/chat/MessageImage";
 import Reasoning from "@/components/chat/Reasoning";
 import ScriptTemplateDialog from "./ScriptTemplateDialog";
 import SegmentedPlayer from "./SegmentedPlayer";
@@ -106,9 +109,7 @@ const sessionSnapshot = ({ messages, board, pendingJob, turns, settings, brief }
   return {
     title: title.trim().slice(0, 40),
     state: {
-      messages: messages.map((message) => (
-        message.attachment ? { ...message, attachment: savedSource(message.attachment) } : message
-      )),
+      messages,
       board: board && {
         storyboard: board.storyboard,
         shotNotes: board.shotNotes,
@@ -206,18 +207,24 @@ function ElapsedTime() {
   );
 }
 
+function MessageFrames({ start, end }) {
+  if (!start && !end) return null;
+  return (
+    <div className="flex min-w-0 justify-end gap-2">
+      {start && <MessageImage src={start} alt="首影格" />}
+      {end && <MessageImage src={end} alt="尾影格" />}
+    </div>
+  );
+}
+
 function VideoUserMessage({ text, attachment }) {
   return (
     <Message align="end">
       <MessageContent>
+        <MessageFrames start={attachment?.previewUrl} end={attachment?.endSource?.previewUrl} />
         <Bubble align="end" variant="muted" className="max-w-[92%]">
           <BubbleContent className="px-4">
-            {attachment && (
-              <span className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground">
-                <FramePreview previewUrl={attachment.previewUrl} className="size-8 shrink-0 rounded-md object-cover" />
-                <span className="truncate">{attachment.name}</span>
-              </span>
-            )}
+            {attachment && <p className="mb-2 truncate text-[11px] text-muted-foreground">{attachment.name}</p>}
             <p className="line-clamp-6 whitespace-pre-wrap">{text}</p>
           </BubbleContent>
         </Bubble>
@@ -338,6 +345,11 @@ function VideoTurn({ turn, isActive, onOpen, onRegenerate, onRetry, onCancel, on
         isActive && "ring-1 ring-primary/35"
       )}
     >
+      {turn.options && (
+        <MessageFrames start={savedPreviewUrl(turn.options)} end={savedPreviewUrl({
+          sourceUploadId: turn.options.endSourceUploadId, sourceImageJobId: turn.options.endSourceImageJobId,
+        })} />
+      )}
       {turn.storyboard ? (
         <StoryboardSummaryCard
           summary={summaryOf(turn.storyboard)}
@@ -622,6 +634,12 @@ export default function VideoWorkspace({
     !isTerminal(turn.status)
   );
   const isStart = !sessions.activeId && !thread.length && !board && !pending;
+  const latest = thread.at(-1);
+  const showProgress = pending && pending !== "frame";
+  const activity = layout.active && videoActivity({
+    pending, latest, error: submitError, brief, source, uploading: isUploading,
+  });
+  const assistant = activity && <CreateAssistant mode="video" activity={activity} />;
   const hasCanvasContent = Boolean(drafting || board || videos.turns.length);
   const canvas = useCreateCanvas({
     layout, hasContent: hasCanvasContent, generationKey: videos.turns.at(-1)?.clientId,
@@ -667,9 +685,7 @@ export default function VideoWorkspace({
     void videos.retryFailed(turn);
   };
 
-  const attachment = source
-    ? { previewUrl: source.previewUrl, name: source.name, sourceImageJobId: source.sourceImageJobId }
-    : null;
+  const attachment = source && { ...savedSource(source), endSource: savedSource(endSource) };
 
   const directGenerate = () => {
     if (!canSend || !hasQuota) return;
@@ -913,6 +929,7 @@ export default function VideoWorkspace({
               const message = item.message;
               return (
                 <MessageScrollerItem key={item.key} messageId={item.key} scrollAnchor>
+                  {item === latest && !showProgress && message?.role !== "user" && assistant}
                   {item.type === "turn" ? (
                   <VideoTurn
                     turn={item.turn}
@@ -945,8 +962,9 @@ export default function VideoWorkspace({
                 </MessageScrollerItem>
               );
             })}
-            {pending && pending !== "frame" && (
+            {showProgress && (
               <MessageScrollerItem>
+                {assistant}
                 <StoryboardProgress progress={storyboard.progress}
                   waitingLabel={drafting ? "AI 正在擬分鏡…" : "AI 正在修改分鏡…"} />
               </MessageScrollerItem>
@@ -999,6 +1017,12 @@ export default function VideoWorkspace({
               ref={briefRef}
               value={brief}
               onChange={(event) => setBrief(event.target.value)}
+              onPaste={(event) => {
+                const file = pastedImageFile(event);
+                if (!file || source || revising || isUploading) return;
+                event.preventDefault();
+                void handleFile(file);
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || !revising) return;
                 event.preventDefault();
@@ -1280,7 +1304,7 @@ export default function VideoWorkspace({
   return (
     <>
       {isStart ? (
-        <VideoStartView layout={layout} recentVideos={recentVideos} historyLoading={historyLoading} historyError={historyError} onOpen={openHistory}
+        <VideoStartView layout={layout} activity={activity} recentVideos={recentVideos} historyLoading={historyLoading} historyError={historyError} onOpen={openHistory}
           hasDraft={Boolean(brief.trim())} onSuggest={(text) => { setBrief(text); briefRef.current?.focus(); }}>
           {composer}
         </VideoStartView>

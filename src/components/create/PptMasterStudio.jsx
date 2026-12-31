@@ -17,6 +17,8 @@ import DeckChatComposer from "./DeckChatComposer";
 import { DeckChatTurn, DeckChatSuggestions } from "./DeckChatThread";
 import DeckSidebar from "./DeckSidebar";
 import DeckProgress from "./DeckProgress";
+import CreateAssistant from "./CreateAssistant";
+import { deckActivity } from "./assistantActivity";
 import CreateStartShell from "./CreateStartShell";
 import CreateWorkspaceShell, { CREATE_ICON_BUTTON, CreateConversationMenu } from "./CreateWorkspaceShell";
 import MobileResultView from "./MobileResultView";
@@ -119,6 +121,10 @@ export default function PptMasterStudio({ deckChat, layout }) {
   );
 
   const errorMessage = localError || error || jobError;
+  const activity = layout.active && !loading && deckActivity({
+    chat, action, pending, working, tracking, events: work.job?.events, error: errorMessage, draft, file,
+  });
+  const assistant = activity && <CreateAssistant mode="deck" activity={activity} />;
   const composer = (
     <div className="flex shrink-0 flex-col gap-2">
       {working && <Button className="self-end" size="sm" variant="ghost" onClick={() => setPausedJob(tracking ? workingId : null)}>
@@ -145,7 +151,7 @@ export default function PptMasterStudio({ deckChat, layout }) {
   return (
     <>
       {isStart ? (
-        <CreateStartShell layout={layout} tools={clearAction} mobileActions={moreActions}
+        <CreateStartShell layout={layout} activity={activity} tools={clearAction} mobileActions={moreActions}
           explore={<DeckChatSuggestions disabled={busy || Boolean(draft.trim())}
             onSuggest={(text) => { setDraft(text); textarea.current?.focus(); }} />}>
           {composer}
@@ -163,11 +169,12 @@ export default function PptMasterStudio({ deckChat, layout }) {
                 {chat?.turns.map((turn, index, turns) => (
                   <MessageScrollerItem key={turn.id} messageId={turn.id} scrollAnchor className="flex flex-col gap-5">
                     <DeckChatTurn turn={turn} disabled={busy}
+                      assistant={index === turns.length - 1 && assistant}
                       onRetry={index === turns.length - 1 ? () => send({ retryTurnId: turn.id }) : undefined} />
                     {index === turns.length - 1 && latest}
                   </MessageScrollerItem>
                 ))}
-                {!chat?.turns.length && <MessageScrollerItem className="flex flex-col gap-5 empty:hidden">{latest}</MessageScrollerItem>}
+                {!chat?.turns.length && <MessageScrollerItem className="flex flex-col gap-5 empty:hidden">{assistant}{latest}</MessageScrollerItem>}
               </MessageScrollerContent>
             </MessageScrollerViewport>
             <MessageScrollerButton />

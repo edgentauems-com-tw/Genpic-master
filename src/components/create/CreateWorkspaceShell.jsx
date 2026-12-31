@@ -62,7 +62,7 @@ export default function CreateWorkspaceShell({
   );
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-4 px-3 pb-3 pt-1 lg:px-4 lg:pb-4 lg:pt-2",
-      canvasOpen && "lg:grid lg:grid-cols-[400px_minmax(0,1fr)]")}>
+      canvasOpen && "lg:grid lg:grid-cols-[clamp(28rem,42%,var(--container-3xl))_minmax(0,1fr)]")}>
       {layout.active && layout.isMobile && layout.mobileHeaderActions &&
         createPortal(<>{layout.historyTrigger}{layout.menu}{tools}</>, layout.mobileHeaderActions)}
       <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={label}>

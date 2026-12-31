@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import VideoWorkspace from "../VideoWorkspace";
 
 vi.mock("@/hooks/useMediaQuery", () => ({
@@ -9,8 +9,8 @@ vi.mock("@/hooks/useMediaQuery", () => ({
 }));
 
 vi.mock("@/hooks/useVideoGeneration", () => ({
-  default: () => ({
-    turns: [],
+  default: ({ initialTurns }) => ({
+    turns: initialTurns || [],
     activeTurnId: null,
     setActiveTurnId: vi.fn(),
     submit: vi.fn(),
@@ -21,14 +21,15 @@ vi.mock("@/hooks/useVideoGeneration", () => ({
   }),
 }));
 
+const draft = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/useVideoStoryboard", () => ({
-  default: () => ({
-    messages: [],
+  default: ({ initial }) => ({
+    messages: initial?.messages || [],
     board: null,
     pending: null,
     pendingJob: null,
     inspection: { status: "idle" },
-    draft: vi.fn(),
+    draft,
     fromScript: vi.fn(),
     importScript: vi.fn(),
     draftFromDocument: vi.fn(),
@@ -95,6 +96,32 @@ const createSessions = (initialState = null) => ({
 });
 
 describe("VideoWorkspace", () => {
+  it("keeps uploaded frames in the storyboard message after reopening, without embedding image bytes", () => {
+    const props = { layout, models: [MINIMAX], settings: { remainingQuota: 5 } };
+    const settings = {
+      modelKey: MINIMAX.modelKey,
+      source: { sourceUploadId: "start", previewUrl: "data:image/png;base64,AQ==", name: "start.png" },
+      endSource: { sourceUploadId: "end", previewUrl: "data:image/png;base64,Ag==", name: "end.png" },
+    };
+    const { unmount } = render(<VideoWorkspace {...props} sessions={createSessions({ brief: "山景", settings })} />);
+    fireEvent.click(screen.getByRole("button", { name: "生成分鏡" }));
+    const { attachment } = draft.mock.lastCall[0];
+    expect(JSON.stringify(attachment)).not.toContain("data:image");
+    unmount();
+
+    const messages = [{ id: "m1", role: "user", text: "山景", attachment }];
+    render(<VideoWorkspace {...props} sessions={createSessions({ messages, settings: {} })} />);
+    expect(screen.getByRole("img", { name: "首影格" })).toHaveAttribute("src", "/api/uploads/start/image");
+    expect(screen.getByRole("img", { name: "尾影格" })).toHaveAttribute("src", "/api/uploads/end/image");
+  });
+
+  it("shows a direct generation's own frame even after the composer changes", () => {
+    const turns = [{ clientId: "t1", brief: "河流", status: "failed", options: { sourceUploadId: "original" } }];
+    render(<VideoWorkspace layout={layout} models={[MINIMAX]} settings={{ remainingQuota: 5 }}
+      sessions={createSessions({ turns, settings: { source: { sourceUploadId: "next", name: "new.png" } } })} />);
+    expect(screen.getByRole("img", { name: "首影格" })).toHaveAttribute("src", "/api/uploads/original/image");
+  });
+
   it("selects MiniMax by default even when Kling is listed first", () => {
     render(
       <VideoWorkspace

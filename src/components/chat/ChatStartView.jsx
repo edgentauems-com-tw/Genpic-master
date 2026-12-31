@@ -12,7 +12,7 @@ const captionOf = (item) => item.userScript?.trim() || item.fullPrompt?.trim() |
  * user's recent images; picking one attaches it so the next message edits it.
  */
 export default function ChatStartView({
-  children, historyItems, historyLoading, historyError, onContinue, layout, tools, mobileActions, hasDraft, onSuggest,
+  children, historyItems, historyLoading, historyError, onContinue, layout, tools, mobileActions, hasDraft, onSuggest, activity,
 }) {
   const recent = historyItems.filter((item) => !item.videoProjectId && item.imageUrl).slice(0, RECENT_LIMIT);
 
@@ -53,7 +53,7 @@ export default function ChatStartView({
   ) : <CreatePromptExamples mode="image" disabled={hasDraft} onSuggest={onSuggest} />;
 
   return (
-    <CreateStartShell layout={layout} tools={tools} mobileActions={mobileActions}
+    <CreateStartShell layout={layout} tools={tools} mobileActions={mobileActions} activity={activity}
       explore={explore} historyLoading={historyLoading} historyError={historyError}>
       {children}
     </CreateStartShell>

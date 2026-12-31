@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +30,35 @@ const renderThread = (message) =>
   );
 
 afterEach(cleanup);
+
+describe("ChatThread user attachments", () => {
+  it("opens the sent upload independently of the generated version and keeps the style label", async () => {
+    const user = userEvent.setup();
+    renderThread({
+      role: "user", turnId: "1", content: "請參考這張圖",
+      input: { attachmentUploadId: "upload-1", sourceJobId: "job-1", style: { name: "水彩" } },
+    });
+    expect(screen.getByText("水彩")).toBeVisible();
+    expect(screen.getByRole("img", { name: "附圖" })).toHaveAttribute("src", "/api/uploads/upload-1/image");
+    await user.click(screen.getByRole("button", { name: "放大查看附圖" }));
+    const dialog = screen.getByRole("dialog", { name: "放大查看附圖" });
+    expect(within(dialog).getByRole("img")).toHaveAttribute("src", "/api/uploads/upload-1/image");
+  });
+
+  it("can retry an unavailable upload without losing the message", async () => {
+    const user = userEvent.setup();
+    renderThread({ role: "user", turnId: "2", content: "改成橫式", input: { attachmentUploadId: "upload-2" } });
+    fireEvent.error(screen.getByRole("img", { name: "附圖" }));
+    expect(screen.getByText("改成橫式")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /附圖載入失敗/ }));
+    expect(screen.getByRole("img", { name: "附圖" })).toHaveAttribute("src", "/api/uploads/upload-2/image");
+  });
+
+  it("does not show edit masks as attachments", () => {
+    renderThread({ role: "user", turnId: "3", content: "改天空", input: { maskUploadId: "mask", sourceJobId: "job" } });
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+});
 
 describe("ChatThread reply actions", () => {
   it("copies the reply once and targets the chosen image instead of the active version", async () => {

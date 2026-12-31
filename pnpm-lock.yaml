@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@meowsora/bloub-react':
+        specifier: 3.0.1
+        version: 3.0.1(react@19.2.5)
       '@paper-design/shaders-react':
         specifier: 0.0.80
         version: 0.0.80(@types/react@19.2.14)(react@19.2.5)
@@ -616,6 +619,14 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@meowsora/bloub-core@3.0.1':
+    resolution: {integrity: sha512-Pgk8ihNs57HMXMUhlTBk2RMzrXKZVdQG/byY4eLRu3B6JWpIa63V0LTWbwp0no8+IUoyCZQm40iNbOQ6svNG3g==}
+
+  '@meowsora/bloub-react@3.0.1':
+    resolution: {integrity: sha512-NDFwaHNnjtzPwf5XK1AvHSvBlUwyzE1MOwEuFu3TbBfnFUh751tpqnIbEOQ/WSu5AJuEpcl92ugdF56E81TagA==}
+    peerDependencies:
+      react: ^19.0.0
 
   '@modelcontextprotocol/core@2.6.0':
     resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
@@ -3895,6 +3906,13 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
+
+  '@meowsora/bloub-core@3.0.1': {}
+
+  '@meowsora/bloub-react@3.0.1(react@19.2.5)':
+    dependencies:
+      '@meowsora/bloub-core': 3.0.1
+      react: 19.2.5
 
   '@modelcontextprotocol/core@2.6.0':
     dependencies:

@@ -1,7 +1,8 @@
 import { AlertCircle } from "@/components/icons/lucideStatus";
-import { Brain, Image as ImageIcon, MessageSquare, Palette } from "@/components/icons/lucideContent";
+import { Brain, MessageSquare, Palette } from "@/components/icons/lucideContent";
 import { Spinner } from "@/components/ui/spinner";
 import Markdown from "@/components/common/Markdown";
+import CreateAssistant from "@/components/create/CreateAssistant";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Message, MessageContent, MessageFooter } from "@/components/ui/message";
 import {
@@ -13,6 +14,8 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { cn } from "@/lib/utils";
+import { uploadImageUrl } from "@/services/storageService";
+import MessageImage from "./MessageImage";
 import Reasoning from "./Reasoning";
 import ReplyActions from "./ReplyActions";
 import WebSearches from "./WebSearches";
@@ -24,25 +27,16 @@ function UserMessage({ message }) {
   return (
     <Message align="end">
       <MessageContent>
+        {attachmentUploadId && <MessageImage src={uploadImageUrl(attachmentUploadId)} alt="附圖" />}
         <Bubble align="end" variant="muted" className="max-w-[92%]">
           <BubbleContent className="px-4">
             <p className="whitespace-pre-wrap">{message.content}</p>
           </BubbleContent>
         </Bubble>
-        {(style || attachmentUploadId) && (
-          <MessageFooter className="flex-wrap gap-1.5 px-0 text-[11px] font-normal">
-            {style && (
-              <span className="inline-flex items-center gap-1">
-                <Palette className="size-3" aria-hidden="true" />
-                {style.name}
-              </span>
-            )}
-            {attachmentUploadId && (
-              <span className="inline-flex items-center gap-1">
-                <ImageIcon className="size-3" aria-hidden="true" />
-                附圖
-              </span>
-            )}
+        {style && (
+          <MessageFooter className="gap-1 px-0 text-[11px] font-normal">
+            <Palette className="size-3" aria-hidden="true" />
+            {style.name}
           </MessageFooter>
         )}
       </MessageContent>
@@ -105,7 +99,7 @@ function ImageTile({ image, startedAt, selectedJobId, onSelectVersion, version, 
   );
 }
 
-function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion, actions }) {
+function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion, actions, activity }) {
   const isResponding = message.status === "responding";
   const searches = message.input?.searches ?? [];
   const memoryNotes = message.input?.memoryNotes ?? [];
@@ -119,6 +113,7 @@ function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion,
   return (
     <Message>
       <MessageContent>
+        {activity && <CreateAssistant mode="image" activity={activity} />}
         <Reasoning text={message.input?.reasoning ?? ""} isThinking={isThinking} />
         <WebSearches searches={searches} />
 
@@ -174,6 +169,7 @@ function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion,
 
 export default function ChatThread({
   messages,
+  activity,
   hasOlderMessages,
   onLoadOlder,
   isLoading,
@@ -231,6 +227,7 @@ export default function ChatThread({
                     ) : (
                       <AssistantMessage
                         message={message}
+                        activity={message === messages.at(-1) && activity}
                         selectedJobId={selectedJobId}
                         onSelectVersion={onSelectVersion}
                         getVersion={getVersion}

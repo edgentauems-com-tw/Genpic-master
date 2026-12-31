@@ -2,7 +2,7 @@ import { VideoCard } from "@/components/library/VideoGallery";
 import CreatePromptExamples from "@/components/create/CreatePromptExamples";
 import CreateStartShell from "@/components/create/CreateStartShell";
 
-export default function VideoStartView({ layout, recentVideos, historyLoading, historyError, onOpen, children, hasDraft, onSuggest }) {
+export default function VideoStartView({ layout, recentVideos, historyLoading, historyError, onOpen, children, hasDraft, onSuggest, activity }) {
   const explore = recentVideos.length ? (
     <div>
       <h2 className="mb-2 text-xs font-semibold text-muted-foreground">最近影片</h2>
@@ -17,7 +17,7 @@ export default function VideoStartView({ layout, recentVideos, historyLoading, h
   ) : <CreatePromptExamples mode="video" disabled={hasDraft} onSuggest={onSuggest} />;
 
   return (
-    <CreateStartShell layout={layout} explore={explore} historyLoading={historyLoading} historyError={historyError}>
+    <CreateStartShell layout={layout} activity={activity} explore={explore} historyLoading={historyLoading} historyError={historyError}>
       {children}
     </CreateStartShell>
   );

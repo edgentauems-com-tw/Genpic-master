@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import ImagePreview from "@/components/create/ImagePreview";
 import MobileResultView from "@/components/create/MobileResultView";
+import { imageActivity } from "@/components/create/assistantActivity";
 import CreateWorkspaceShell, { CREATE_ICON_BUTTON, CreateConversationMenu } from "@/components/create/CreateWorkspaceShell";
 import PreciseEditor from "@/components/edit/PreciseEditor";
 import VersionStrip from "@/components/create/VersionStrip";
@@ -72,6 +73,7 @@ export default function ChatWorkspace({
   const isBusy = Boolean(chat.sending);
   const hasImage = Boolean(generatedImage || pendingImage);
   const isStart = !chat.chat && chat.messages.length === 0 && !chat.isLoadingChat;
+  const activity = layout.active && imageActivity(chat);
   const canvas = useCreateCanvas({
     layout, hasContent: hasImage && !chat.isLoadingChat, sessionKey: chat.chat?.id,
     autoOpen: false, busy: isBusy,
@@ -214,7 +216,7 @@ export default function ChatWorkspace({
       </AlertDialog>
 
       {isStart ? (
-        <ChatStartView layout={layout} historyItems={historyItems} historyLoading={historyLoading} historyError={historyError}
+        <ChatStartView layout={layout} activity={activity} historyItems={historyItems} historyLoading={historyLoading} historyError={historyError}
           onContinue={handleContinue} tools={memoryAction} mobileActions={moreActions}
           hasDraft={Boolean(chat.draft.trim())} onSuggest={(text) => { chat.setDraft(text); composerRef.current?.focus(); }}>
           {errorBanner && <div className="mb-3">{errorBanner}</div>}
@@ -237,6 +239,7 @@ export default function ChatWorkspace({
 
           <ChatThread
             className="flex-1"
+            activity={activity}
             messages={chat.messages}
             hasOlderMessages={chat.hasOlderMessages}
             onLoadOlder={chat.loadOlderMessages}
