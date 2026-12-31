@@ -150,6 +150,7 @@ registerRoutes(["/api/uploads/:id/:action"], ["GET", "POST", "OPTIONS"], uploads
 registerRoutes(["/api/deck-jobs"], ["POST", "OPTIONS"], deckJobs);
 registerRoutes(["/api/deck-chats"], ["POST", "OPTIONS"], deckChats);
 registerRoutes(["/api/deck-chats/current"], ["GET", "OPTIONS"], deckChats);
+registerRoutes(["/api/deck-chats/:id"], ["DELETE", "OPTIONS"], deckChats);
 registerRoutes(["/api/deck-chats/:id/:action"], ["POST", "OPTIONS"], deckChats);
 registerRoutes(
   [

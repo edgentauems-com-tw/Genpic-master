@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "../config";
-import { apiGet, apiGetBlob, apiPost } from "./apiClient";
+import { apiDelete, apiGet, apiGetBlob, apiPost } from "./apiClient";
 import {
   requireImageJobId,
   requireImageJobAdmission,
@@ -129,6 +129,9 @@ export const getCurrentDeckChat = ({ signal } = {}) =>
 
 export const createDeckChat = ({ replaces, signal } = {}) =>
   apiPost(`${API_BASE_URL}/deck-chats`, { replaces }, { signal });
+
+export const deleteDeckChat = ({ chatId, signal }) =>
+  apiDelete(`${API_BASE_URL}/deck-chats/${encodeURIComponent(chatId)}`, { signal });
 
 const postDeckChat = ({ chatId, action, signal, ...body }) =>
   apiPost(`${API_BASE_URL}/deck-chats/${encodeURIComponent(chatId)}/${action}`, body, { signal });

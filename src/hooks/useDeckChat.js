@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  cancelDeckProposal, createDeckChat, createDeckJob, getCurrentDeckChat,
+  cancelDeckProposal, createDeckChat, createDeckJob, deleteDeckChat, getCurrentDeckChat,
   restoreDeckVersion, sendDeckChatMessage,
 } from "../services/aiService";
 import { uploadFile } from "../services/storageService";
@@ -130,5 +130,6 @@ export default function useDeckChat() {
   const startOver = () => run("new", null, (state, _id, signal) => createDeckChat({
     replaces: state?.id, signal,
   }));
-  return { chat, loading, pending, action, error: error?.message, send, confirm, cancel, restore, startOver };
+  const clear = () => run("clear", null, (state, _id, signal) => deleteDeckChat({ chatId: state.id, signal }));
+  return { chat, loading, pending, action, error: error?.message, send, confirm, cancel, restore, startOver, clear };
 }

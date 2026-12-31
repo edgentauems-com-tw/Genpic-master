@@ -3,6 +3,7 @@ const { query } = require("./db");
 const { withImageModelTransaction } = require("./imageModels");
 const { resolveOwnedDocumentUpload } = require("./documentUploads");
 const { extractSourceMarkdown, admitDeckJob, wakeDeckJobWorker } = require("./deckJobs");
+const { deleteGeneratedBlob } = require("./blobStorage");
 const { resolveRoleModel } = require("./llmModels");
 const { generateJson } = require("./llmRuntime");
 const { researchDeckTurn } = require("./deckResearch");
@@ -136,6 +137,29 @@ const updateChat = async ({ tenantId, userId, chatId, revision, proposalId, vers
     );
     return { id: chatId };
   });
+
+/**
+ * Deletes the caller's current deck chat with its turns, versions and stored
+ * decks. Busy chats are refused so no worker writes into a deleted chat.
+ */
+const deleteChat = async ({ tenantId, userId, chatId }) => {
+  const blobNames = await withImageModelTransaction(tenantId, async (client) => {
+    await lockChat(client, { chatId, tenantId, userId });
+    if ((await activeTurn(client, chatId)).rowCount || (await activeJob(client, chatId)).rowCount) {
+      throw new DeckChatError("簡報仍在規劃或生成，完成後再清除", "chat_busy", 409);
+    }
+    const { rows } = await client.query(
+      "SELECT result_blob_name, assets FROM deck_generation_jobs WHERE chat_id = $1", [chatId]
+    );
+    await client.query("DELETE FROM deck_chats WHERE id = $1", [chatId]);
+    return [...new Set(rows.flatMap(({ result_blob_name: result, assets }) =>
+      [result, ...Object.values(assets || {})]).filter(Boolean))];
+  });
+  const results = await Promise.allSettled(blobNames.map((blobName) => deleteGeneratedBlob({ blobName })));
+  if (results.some(({ status }) => status === "rejected")) {
+    console.warn("[deck-chat] Failed to delete stored decks:", { chatId });
+  }
+};
 
 const claim = async () => {
   const { rows: [turn] } = await query(
@@ -343,4 +367,4 @@ const worker = createJobPoller({
   cycle: processNextDeckTurn,
 });
 
-module.exports = { readCurrent, createChat, enqueueTurn, updateChat, processNextDeckTurn, startDeckChatWorker: worker.start };
+module.exports = { readCurrent, createChat, enqueueTurn, updateChat, deleteChat, processNextDeckTurn, startDeckChatWorker: worker.start };

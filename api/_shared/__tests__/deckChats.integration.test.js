@@ -113,6 +113,21 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
     });
   });
 
+  it("clears an idle chat with its versions and stored decks, but never a busy or foreign one", async () => {
+    const first = await confirm(await turn(plan));
+    await expect(chats.deleteChat({ ...owner, chatId })).rejects.toMatchObject({ status: 409, code: "chat_busy" });
+    await jobs.processNextDeckJob();
+    const { rows: [saved] } = await db.query("SELECT result_blob_name FROM deck_generation_jobs WHERE id = $1", [first.id]);
+    await db.query("UPDATE deck_generation_jobs SET assets = $2 WHERE id = $1", [first.id, { 2: "decks/shared.png" }]);
+    await expect(chats.deleteChat({ ...stranger, chatId })).rejects.toMatchObject({ status: 404 });
+
+    await chats.deleteChat({ ...owner, chatId });
+    expect(await read()).toBeNull();
+    expect((await db.query("SELECT 1 FROM deck_generation_jobs WHERE id = $1", [first.id])).rowCount).toBe(0);
+    expect(storage.deleteGeneratedBlob.mock.calls.map(([{ blobName }]) => blobName).sort())
+      .toEqual([saved.result_blob_name, "decks/shared.png"].sort());
+  });
+
   it("requires the latest confirmation, deduplicates concurrent work and publishes exactly the approved roster", async () => {
     const draft = await turn(plan);
     const approved = await turn({ ...plan, outline: { ...outline, title: "已核對的標題" } });

@@ -4,7 +4,7 @@ import {
 } from "@/components/ui/message-scroller";
 import { Button } from "@/components/ui/button";
 import { Presentation } from "@/components/icons/lucideContent";
-import { Plus } from "@/components/icons/lucideControls";
+import { Plus, Trash2 } from "@/components/icons/lucideControls";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { MAX_DOCUMENT_FILE_SIZE, isSupportedDocumentFile } from "@/lib/documentFormats";
@@ -19,7 +19,7 @@ import DeckSidebar from "./DeckSidebar";
 import DeckProgress from "./DeckProgress";
 
 export default function PptMasterStudio() {
-  const { chat, loading, pending, action, error, send, confirm, cancel, restore, startOver } = useDeckChat();
+  const { chat, loading, pending, action, error, send, confirm, cancel, restore, startOver, clear } = useDeckChat();
   const [draft, setDraft] = useState("");
   const [file, setFile] = useState(null);
   const [localError, setLocalError] = useState(null);
@@ -27,6 +27,7 @@ export default function PptMasterStudio() {
   const [pausedJob, setPausedJob] = useState(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
   const input = useRef(null);
   const textarea = useRef(null);
   const previewTrigger = useRef(null);
@@ -133,6 +134,10 @@ export default function PptMasterStudio() {
             {chat && <Button variant="ghost" size="sm" className="gap-1.5 px-2.5" disabled={busy} onClick={() => setNewOpen(true)}>
               <Plus aria-hidden="true" />新對話
             </Button>}
+            {chat && <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground"
+              aria-label="清除對話" disabled={busy} onClick={() => setClearOpen(true)}>
+              <Trash2 className="size-4" aria-hidden="true" />
+            </Button>}
           </div>
         </div>
         <MessageScrollerProvider key={loading ? "loading" : chat?.id ?? "new"} defaultScrollPosition="last-anchor">
@@ -194,6 +199,20 @@ export default function PptMasterStudio() {
             <AlertDialogAction onClick={async () => {
               if (await startOver()) { setDraft(""); clearFile(); setSelection(null); setPreviewOpen(false); }
             }}>開始新對話</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>清除這串簡報對話？</AlertDialogTitle>
+            <AlertDialogDescription>訊息、待確認的大綱與所有已生成的簡報版本都會永久刪除，無法復原。需要保留時請先下載簡報。</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>返回</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => {
+              if (await clear()) { setDraft(""); clearFile(); setSelection(null); setPreviewOpen(false); }
+            }}>清除對話</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

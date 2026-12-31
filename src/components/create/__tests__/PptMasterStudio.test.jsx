@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PptMasterStudio from "../PptMasterStudio";
-import { createDeckChat, createDeckJob, getCurrentDeckChat, sendDeckChatMessage } from "@/services/aiService";
+import { createDeckChat, createDeckJob, deleteDeckChat, getCurrentDeckChat, sendDeckChatMessage } from "@/services/aiService";
 import { uploadFile } from "@/services/storageService";
 import usePptMasterDeck from "@/hooks/usePptMasterDeck";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 vi.mock("@/services/aiService", () => ({
-  cancelDeckProposal: vi.fn(), createDeckChat: vi.fn(), createDeckJob: vi.fn(),
+  cancelDeckProposal: vi.fn(), createDeckChat: vi.fn(), createDeckJob: vi.fn(), deleteDeckChat: vi.fn(),
   getCurrentDeckChat: vi.fn(), restoreDeckVersion: vi.fn(), sendDeckChatMessage: vi.fn(),
   listPptTemplates: vi.fn().mockResolvedValue({ styles: [], layouts: [] }),
 }));
@@ -173,5 +173,20 @@ describe("deck conversation workspace", () => {
     await userEvent.click(within(card).getByRole("button", { name: "依設定更新大綱" }));
     await waitFor(() => expect(sendDeckChatMessage).toHaveBeenCalledOnce());
     expect(sendDeckChatMessage.mock.calls[0][0].settings).toEqual({ slideCount: 10 });
+  });
+  it("clears the chat only after confirmation and returns to the welcome screen", async () => {
+    getCurrentDeckChat.mockResolvedValueOnce({ chat: { ...completed, turns: [{ id: "turn", status: "succeeded", text: "做成本報告", reply: "好" }] } })
+      .mockResolvedValue({ chat: null });
+    deleteDeckChat.mockResolvedValue(null);
+    render(<PptMasterStudio />);
+    await userEvent.click(await screen.findByRole("button", { name: "清除對話" }));
+    const dialog = screen.getByRole("alertdialog", { name: "清除這串簡報對話？" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "返回" }));
+    expect(deleteDeckChat).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "清除對話" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "清除對話" }));
+    expect(deleteDeckChat).toHaveBeenCalledExactlyOnceWith({ chatId: completed.id, signal: expect.any(AbortSignal) });
+    expect(await screen.findByText("想做什麼簡報？")).toBeTruthy();
   });
 });

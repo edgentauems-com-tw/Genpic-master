@@ -4,7 +4,7 @@ const { rateLimit } = require("../_shared/rateLimit");
 const { resolveIdentity } = require("../_shared/identity");
 const { isConfigured } = require("../_shared/pptMasterClient");
 const { UUID, SETTINGS, DeckChatError, mergeSettings } = require("../_shared/deckChatPlan");
-const { readCurrent, createChat, enqueueTurn, updateChat } = require("../_shared/deckChats");
+const { readCurrent, createChat, enqueueTurn, updateChat, deleteChat } = require("../_shared/deckChats");
 
 const validId = (value) => typeof value === "string" && UUID.test(value);
 const badRequest = () => new DeckChatError("簡報對話請求格式無效", "bad_request");
@@ -31,6 +31,9 @@ module.exports = async (context, req) => {
     } else if (method === "POST" && !chatId) {
       if (body.replaces != null && !validId(body.replaces)) throw badRequest();
       context.res = ok(await createChat({ ...identity, replaces: body.replaces }), 201, req);
+    } else if (method === "DELETE" && validId(chatId) && !action) {
+      await deleteChat({ ...identity, chatId });
+      context.res = options(req);
     } else if (method === "POST" && validId(chatId)) {
       const { revision } = body;
       if (!Number.isInteger(revision) || revision < 0) throw badRequest();

@@ -787,6 +787,15 @@ addOperation("/api/deck-chats/current", "get", {
   summary: "Read the current deck chat, its proposal, turns and versions",
   tags: ["AI"],
 });
+addOperation("/api/deck-chats/{id}", "delete", {
+  summary: "Clear the current deck chat",
+  description: "Deletes the chat with its turns, proposal, versions and stored decks. Returns 409 `chat_busy` while a turn or deck job is in progress.",
+  tags: ["AI"],
+  csrf: true,
+  successStatuses: [204],
+  parameters: pathParameters("id"),
+});
+paths["/api/deck-chats/{id}"].delete.responses[409] = response("A turn or deck job is still in progress");
 addOperation("/api/deck-chats", "post", {
   summary: "Create a deck chat or replace the expected current chat",
   tags: ["AI"], csrf: true, successStatuses: [201],
