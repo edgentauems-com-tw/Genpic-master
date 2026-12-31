@@ -131,6 +131,7 @@ export default function ImagePreview({
         <Button
           type="button"
           variant="outline"
+          aria-label="轉成影片"
           onClick={onConvertToVideo}
           className="mr-1 h-[34px] shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-semibold"
         >

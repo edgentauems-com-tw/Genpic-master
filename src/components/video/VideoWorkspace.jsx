@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { ChevronDown, Download, Play, RotateCcw, SquarePen, Trash2, X } from "@/components/icons/lucideControls";
-import { BookOpen, Clapperboard, FileSearch, FileText, FileUp, History, ImagePlus, Layers } from "@/components/icons/lucideContent";
+import { ArrowUp, ChevronDown, Download, Play, RotateCcw, X } from "@/components/icons/lucideControls";
+import { BookOpen, Clapperboard, FileSearch, FileText, FileUp, ImagePlus, Layers } from "@/components/icons/lucideContent";
 import { AlertCircle, Check, Loader2 } from "@/components/icons/lucideStatus";
 import {
   AlertDialog,
@@ -22,8 +22,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SelectField } from "@/components/ui/select-field";
-import { Textarea } from "@/components/ui/textarea";
-import { MOBILE_LAYOUT_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
+import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/components/ui/input-group";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Message, MessageContent } from "@/components/ui/message";
+import {
+  MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
+import CreateWorkspaceShell, { CreateConversationMenu } from "@/components/create/CreateWorkspaceShell";
+import { COMPOSER, COMPOSER_INPUT, COMPOSER_SEND, COMPOSER_SETTING, COMPOSER_TOOLS } from "@/components/create/createComposerStyles";
+import useCreateCanvas from "@/hooks/useCreateCanvas";
 import useVideoGeneration from "@/hooks/useVideoGeneration";
 import useVideoStoryboard from "@/hooks/useVideoStoryboard";
 import { createVideoLastFrame, downloadVideoSubtitles, videoDownloadUrl } from "@/services/aiService";
@@ -34,11 +41,11 @@ import {
   SCRIPT_DOCUMENT_ACCEPT, SOURCE_DOCUMENT_ACCEPT, durationChoices, narrationExtensions, segmentRange, storyboardHasSoundtrack, storyboardSeconds,
 } from "@/lib/videoStoryboard";
 import { cn } from "@/lib/utils";
-import ChatHistory from "@/components/chat/ChatHistory";
 import Reasoning from "@/components/chat/Reasoning";
 import ScriptTemplateDialog from "./ScriptTemplateDialog";
 import SegmentedPlayer from "./SegmentedPlayer";
 import VideoStream from "./VideoStream";
+import VideoStartView from "./VideoStartView";
 import SegmentEditDialog from "./SegmentEditDialog";
 import SegmentGrid, { ViewModeToggle } from "./SegmentGrid";
 import { STATUS_LABELS, hasSegmentGrid, isTerminal, playableSources } from "./videoStatus";
@@ -57,10 +64,8 @@ const SAVE_STATUS_LABELS = {
   error: "儲存失敗",
 };
 
-const ICON_BUTTON_CLASS = "size-9 rounded-full text-muted-foreground hover:text-foreground";
-
-const CHIP_CLASS =
-  "inline-flex h-8 items-center rounded-[10px] border border-border px-2 text-xs whitespace-nowrap press-feedback hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted";
+const CHIP_CLASS = cn(COMPOSER_SETTING,
+  "inline-flex min-w-0 touch-manipulation items-center whitespace-nowrap press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring");
 
 function SettingRow({ label, children }) {
   return (
@@ -201,19 +206,23 @@ function ElapsedTime() {
   );
 }
 
-function UserBubble({ text, attachment }) {
+function VideoUserMessage({ text, attachment }) {
   return (
-    <div className="storyboard-enter flex justify-end">
-      <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/10 px-3.5 py-2.5 text-sm leading-relaxed">
-        {attachment && (
-          <span className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground">
-            <FramePreview previewUrl={attachment.previewUrl} className="size-8 shrink-0 rounded-md object-cover" />
-            <span className="truncate">{attachment.name}</span>
-          </span>
-        )}
-        <p className="line-clamp-6 whitespace-pre-wrap">{text}</p>
-      </div>
-    </div>
+    <Message align="end">
+      <MessageContent>
+        <Bubble align="end" variant="muted" className="max-w-[92%]">
+          <BubbleContent className="px-4">
+            {attachment && (
+              <span className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+                <FramePreview previewUrl={attachment.previewUrl} className="size-8 shrink-0 rounded-md object-cover" />
+                <span className="truncate">{attachment.name}</span>
+              </span>
+            )}
+            <p className="line-clamp-6 whitespace-pre-wrap">{text}</p>
+          </BubbleContent>
+        </Bubble>
+      </MessageContent>
+    </Message>
   );
 }
 
@@ -523,11 +532,16 @@ export default function VideoWorkspace({
   models = [],
   settings,
   historyItems = [],
+  historyLoading,
+  historyError,
   initialSource = null,
   onSaveHistory,
   onRefreshHistory,
   sessions,
+  layout,
+  onNew,
 }) {
+  const { isMobile } = layout;
   const [restored] = useState(() => sessions.getInitialState());
   const defaultModel = defaultVideoModel(models);
   const restoredModel = models.find((item) => item.modelKey === restored?.settings.modelKey) || null;
@@ -556,8 +570,6 @@ export default function VideoWorkspace({
   const scriptFileRef = useRef(null);
   const sourceFileRef = useRef(null);
   const briefRef = useRef(null);
-  const threadEndRef = useRef(null);
-  const isMobile = useMediaQuery(MOBILE_LAYOUT_QUERY);
   const videos = useVideoGeneration({ onSaved: onSaveHistory, onMerged: onRefreshHistory, initialTurns: restored?.turns });
 
   const model = models.find((item) => item.modelKey === modelKey) || defaultModel;
@@ -589,10 +601,6 @@ export default function VideoWorkspace({
   );
   const latestStoryboardId = [...storyboard.messages].reverse().find((message) => message.kind === "storyboard")?.id;
 
-  useEffect(() => {
-    threadEndRef.current?.scrollIntoView({ block: "nearest" });
-  }, [thread.length]);
-
   const { record } = sessions;
   const activeModelKey = model?.modelKey || "";
   useEffect(() => {
@@ -613,7 +621,12 @@ export default function VideoWorkspace({
   const isBusy = Boolean(pending) || videos.turns.some((turn) =>
     !isTerminal(turn.status)
   );
-  const recentSessions = sessions.items.filter((item) => item.id !== sessions.activeId).slice(0, 3);
+  const isStart = !sessions.activeId && !thread.length && !board && !pending;
+  const hasCanvasContent = Boolean(drafting || board || videos.turns.length);
+  const canvas = useCreateCanvas({
+    layout, hasContent: hasCanvasContent, generationKey: videos.turns.at(-1)?.clientId,
+    busy: isBusy,
+  });
 
   const isStaticOnlyBoard = board?.segments?.length === 0;
   const generateBlocker = !hasQuota && !isStaticOnlyBoard
@@ -639,6 +652,7 @@ export default function VideoWorkspace({
   });
 
   const runVideo = async (request) => {
+    canvas.show();
     setSubmitError("");
     try {
       await videos.submit(request);
@@ -649,6 +663,7 @@ export default function VideoWorkspace({
 
   const retryTurn = (turn) => {
     setSubmitError("");
+    canvas.show();
     void videos.retryFailed(turn);
   };
 
@@ -668,6 +683,7 @@ export default function VideoWorkspace({
     const text = brief.trim();
     setBrief("");
     setBoardVisible(true);
+    canvas.show();
     if (kind === "script") void storyboard.fromScript({ script: text, attachment });
     else void storyboard.draft({ brief: text, durationSeconds, attachment });
   };
@@ -675,6 +691,7 @@ export default function VideoWorkspace({
   const importScript = (file) => {
     if (!file || !canStart) return;
     setBoardVisible(true);
+    canvas.show();
     void storyboard.importScript({ file, attachment });
   };
 
@@ -684,6 +701,7 @@ export default function VideoWorkspace({
     const text = brief.trim();
     setBrief("");
     setBoardVisible(true);
+    canvas.show();
     void storyboard.draftFromDocument({ file, brief: text, durationSeconds, attachment });
   };
 
@@ -720,11 +738,13 @@ export default function VideoWorkspace({
   const openMessage = (message, isLatest) => {
     if (!(isLatest && board)) storyboard.open(message.storyboard, { reopened: false });
     setBoardVisible(true);
+    canvas.show();
   };
 
   const editFromTurn = (turn) => {
     storyboard.open(turn.storyboard, { baseProjectId: turn.projectId || null });
     setBoardVisible(true);
+    canvas.show();
   };
 
   const canEditSegments = (turn) => Boolean(
@@ -884,73 +904,27 @@ export default function VideoWorkspace({
     onGenerate: confirmGenerate,
   };
 
-  return (
-    <div className="grid min-h-0 flex-1 gap-3 overflow-hidden lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-5">
-      <section className="flex min-h-0 flex-col overflow-hidden" aria-label="影片工作串流">
-        <header className="flex shrink-0 items-center gap-0.5 py-1 pl-1 pr-0">
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-sm font-semibold">{sessions.title || "新的影片創作"}</h2>
-            {(sessions.activeId || sessions.saveStatus !== "saved") && (
-              <p
-                className={cn("text-[11px]", sessions.saveStatus === "error" ? "text-destructive" : "text-muted-foreground")}
-                aria-live="polite"
-              >
-                {SAVE_STATUS_LABELS[sessions.saveStatus]}
-              </p>
-            )}
-          </div>
-          <ChatHistory
-            chats={sessions.items}
-            activeChatId={sessions.activeId}
-            hasMore={sessions.hasMore}
-            isLoading={sessions.isLoading}
-            onOpen={(id) => void sessions.open(id)}
-            onLoadMore={sessions.loadMore}
-            triggerClassName={ICON_BUTTON_CLASS}
-            label="創作紀錄"
-            heading="最近的影片創作"
-            emptyText="還沒有創作紀錄"
-            untitled="未命名創作"
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            className={ICON_BUTTON_CLASS}
-            aria-label="新的影片創作"
-            onClick={sessions.startNew}
-            disabled={(!sessions.activeId && thread.length === 0) || isBusy}
-          >
-            <SquarePen className="size-4" aria-hidden="true" />
-          </Button>
-          {sessions.activeId && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className={ICON_BUTTON_CLASS}
-              aria-label="刪除這段創作"
-              disabled={isBusy}
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-            </Button>
-          )}
-        </header>
-        {sessions.error && (
-          <p role="alert" className="flex shrink-0 items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">
-            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            {sessions.error}
-          </p>
-        )}
-        <div className="min-h-0 flex-1 overflow-y-auto px-1 py-2 custom-scrollbar">
-          <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+  const conversation = (
+    <MessageScrollerProvider defaultScrollPosition="last-anchor">
+      <MessageScroller className="min-h-0 flex-1">
+        <MessageScrollerViewport aria-label="影片訊息紀錄">
+          <MessageScrollerContent className="gap-3 px-1 py-2">
             {thread.map((item) => {
-              if (item.type === "turn") {
-                return (
+              const message = item.message;
+              return (
+                <MessageScrollerItem key={item.key} messageId={item.key} scrollAnchor>
+                  {item.type === "turn" ? (
                   <VideoTurn
-                    key={item.key}
                     turn={item.turn}
                     isActive={item.turn.clientId === videos.activeTurnId}
-                    onOpen={(turn) => setPlayerVideo({ clientId: turn.clientId })}
+                    onOpen={(turn) => {
+                      if (isMobile) setPlayerVideo({ clientId: turn.clientId });
+                      else {
+                        videos.setActiveTurnId(turn.clientId);
+                        setBoardVisible(false);
+                        canvas.show();
+                      }
+                    }}
                     onRegenerate={regenerate}
                     onRetry={retryTurn}
                     onCancel={videos.cancel}
@@ -960,55 +934,54 @@ export default function VideoWorkspace({
                     onEditStoryboard={editFromTurn}
                     onMerge={videos.retryMerge}
                   />
-                );
-              }
-              const { message } = item;
-              if (message.role === "user") return <UserBubble key={item.key} text={message.text} attachment={message.attachment} />;
-              return (
+                  ) : message.role === "user" ? <VideoUserMessage text={message.text} attachment={message.attachment} /> : (
                 <AgentMessage
-                  key={item.key}
                   message={message}
                   isLatest={message.id === latestStoryboardId}
                   onOpen={openMessage}
                   onQuestion={askAbout}
                 />
+                  )}
+                </MessageScrollerItem>
               );
             })}
             {pending && pending !== "frame" && (
-              <StoryboardProgress
-                progress={storyboard.progress}
-                waitingLabel={drafting ? "AI 正在擬分鏡…" : "AI 正在修改分鏡…"}
-              />
+              <MessageScrollerItem>
+                <StoryboardProgress progress={storyboard.progress}
+                  waitingLabel={drafting ? "AI 正在擬分鏡…" : "AI 正在修改分鏡…"} />
+              </MessageScrollerItem>
             )}
-            <div ref={threadEndRef} />
-          </div>
-        </div>
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+        <MessageScrollerButton />
+      </MessageScroller>
+    </MessageScrollerProvider>
+  );
 
-        <div className="mx-auto w-full max-w-2xl rounded-[22px] border border-border bg-card p-3 shadow-sm">
-          <div className="flex gap-2.5">
-            <div className="relative shrink-0">
+  const composer = (
+    <div className="flex shrink-0 flex-col gap-2">
+        {[sessions.error, submitError].filter(Boolean).map((error) => (
+          <p key={error} role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/50 bg-destructive/5 p-2.5 text-sm text-destructive">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{error}
+          </p>
+        ))}
+        <InputGroup className={COMPOSER}>
+          <div className="flex w-full items-start">
+            {source && <div className="relative ml-3 mt-3 shrink-0">
               <button
                 type="button"
-                className={cn(
-                  "flex size-14 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-xl text-muted-foreground press-feedback hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
-                  source ? "ring-1 ring-border" : "border border-dashed border-border"
-                )}
+                className="flex size-14 items-center justify-center overflow-hidden rounded-xl text-muted-foreground ring-1 ring-border press-feedback hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                 onClick={() => fileRef.current?.click()}
                 disabled={isUploading}
-                aria-label={source ? `更換首影格（${source.name}）` : "上傳首影格"}
+                aria-label={`更換首影格（${source.name}）`}
               >
                 {isUploading ? (
                   <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                ) : source ? (
-                  <FramePreview previewUrl={source.previewUrl} className="size-full object-cover animate-in fade-in duration-(--motion-enter) ease-emphasized" />
                 ) : (
-                  <>
-                    <ImagePlus className="size-4" aria-hidden="true" />
-                    <span className="text-[10px] leading-none">首影格</span>
-                  </>
+                  <FramePreview previewUrl={source.previewUrl} className="size-full object-cover animate-in fade-in duration-(--motion-enter) ease-emphasized" />
                 )}
               </button>
-              {source && !isUploading && (
+              {!isUploading && (
                 <button
                   type="button"
                   className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-foreground text-background shadow-sm after:absolute after:-inset-2 press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1021,8 +994,8 @@ export default function VideoWorkspace({
                   <X className="size-3" aria-hidden="true" />
                 </button>
               )}
-            </div>
-            <Textarea
+            </div>}
+            <InputGroupTextarea
               ref={briefRef}
               value={brief}
               onChange={(event) => setBrief(event.target.value)}
@@ -1031,16 +1004,23 @@ export default function VideoWorkspace({
                 event.preventDefault();
                 sendRevision();
               }}
-              placeholder={revising ? "告訴 AI 怎麼調整，例如「第 2 幕改成夜景」" : "一兩句話概述影片（主題、氣氛、長度）…"}
+              placeholder={revising ? "告訴 AI 怎麼調整，例如「第 2 幕改成夜景」" : "描述場景、鏡頭或節奏，也可以從一張首影格開始。"}
               maxLength={revising ? 4000 : 50000}
-              className="min-h-14 max-h-30 min-w-0 flex-1 resize-none border-0 bg-transparent p-0.5 text-sm shadow-none field-sizing-content focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+              className={cn(COMPOSER_INPUT, "min-w-0", source && "pl-3")}
               aria-label={revising ? "告訴 AI 要怎麼調整" : "影片概述"}
             />
           </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-1 gap-y-2">
+          <InputGroupAddon align="block-end" className={cn(COMPOSER_TOOLS, "gap-y-2")}>
+            {!source && (
+              <Button type="button" variant="ghost" size="sm" className={cn(COMPOSER_SETTING, "@max-[20rem]:size-10 @max-[20rem]:px-0")} aria-label="上傳首影格"
+                disabled={isUploading} onClick={() => fileRef.current?.click()}>
+                {isUploading ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
+                <span className="@max-[20rem]:hidden">首影格</span>
+              </Button>
+            )}
             <Popover>
               <PopoverTrigger asChild>
-                <button type="button" className={CHIP_CLASS + " min-w-0"} aria-label={`影片模型：${model?.label || "未設定"}`}>
+                <button type="button" className={CHIP_CLASS} aria-label={`影片模型：${model?.label || "未設定"}`}>
                   <span className="truncate">{model?.label || "未設定模型"}</span>
                 </button>
               </PopoverTrigger>
@@ -1063,8 +1043,9 @@ export default function VideoWorkspace({
             </Popover>
             <Popover>
               <PopoverTrigger asChild>
-                <button type="button" className={CHIP_CLASS + " shrink-0"} aria-label={`影片設定：${settingsLabel}`}>
-                  {settingsLabel}
+                <button type="button" className={CHIP_CLASS} aria-label={`影片設定：${settingsLabel}`}>
+                  <span className="truncate">{settingsLabel}</span>
+                  <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
                 </button>
               </PopoverTrigger>
               <PopoverContent side="top" className="grid w-64 gap-3 p-3">
@@ -1130,21 +1111,21 @@ export default function VideoWorkspace({
             </Popover>
             <div className="ml-auto flex shrink-0 gap-1">
               {revising ? (
-                <Button type="button" size="sm" className="h-[34px] rounded-[11px] px-3.5 text-[13px]" disabled={!canSend} onClick={sendRevision}>
-                  送出
+                <Button type="button" size="icon" className={COMPOSER_SEND} aria-label="送出" disabled={!canSend} onClick={sendRevision}>
+                  <ArrowUp className="size-4" aria-hidden="true" />
                 </Button>
               ) : (
                 <>
-                  <Button type="button" variant="outline" size="sm" className="h-[34px] rounded-[11px] px-2.5 text-[13px]" disabled={!canSend || !hasQuota} onClick={directGenerate}>
+                  <Button type="button" variant="outline" size="sm" className="h-11 rounded-lg bg-card px-2 text-xs lg:h-9" disabled={!canSend || !hasQuota} onClick={directGenerate}>
                     直接生成
                   </Button>
                   <div className="flex">
-                    <Button type="button" size="sm" className="h-[34px] gap-1 rounded-l-[11px] rounded-r-none px-2.5 text-[13px]" disabled={!canSend} onClick={() => startDraft("draft")}>
+                    <Button type="button" size="sm" className="h-11 gap-1 rounded-l-lg rounded-r-none px-2 text-xs lg:h-9" disabled={!canSend} onClick={() => startDraft("draft")}>
                       <Clapperboard className="size-3.5" aria-hidden="true" />生成分鏡
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button type="button" size="sm" className="h-[34px] w-7 rounded-l-none rounded-r-[11px] border-l border-primary-foreground/20 px-0" disabled={!canStart} aria-label="更多分鏡方式">
+                        <Button type="button" size="sm" className="size-11 rounded-l-none rounded-r-lg border-l border-primary-foreground/20 px-0 lg:size-9" disabled={!canStart} aria-label="更多分鏡方式">
                           <ChevronDown className="size-4" aria-hidden="true" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -1167,9 +1148,8 @@ export default function VideoWorkspace({
                 </>
               )}
             </div>
-          </div>
-        </div>
-        {submitError && <p role="alert" className="mx-auto mt-2 max-w-2xl text-xs text-destructive">{submitError}</p>}
+          </InputGroupAddon>
+        </InputGroup>
         <input
           ref={fileRef}
           type="file"
@@ -1216,11 +1196,11 @@ export default function VideoWorkspace({
             draftFromDocument(file);
           }}
         />
-      </section>
+    </div>
+  );
 
-      <section className="relative hidden min-h-0 overflow-hidden rounded-2xl border border-border bg-card bg-dot-grid bg-size-[20px_20px] lg:flex" aria-label="影片畫布">
-        {showBoard && !isMobile ? (
-          <StoryboardBoard {...boardProps} onClose={() => setBoardVisible(false)} />
+  const canvasContent = showBoard ? (
+          <StoryboardBoard {...boardProps} onReturnToVideo={videos.turns.length ? () => setBoardVisible(false) : undefined} />
         ) : activeSources.length > 0 || activeGrid ? (
           <div className="flex min-h-0 w-full flex-col animate-in fade-in duration-(--motion-enter) ease-emphasized">
             <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card/90 px-4 backdrop-blur-md">
@@ -1287,52 +1267,50 @@ export default function VideoWorkspace({
             <Loader2 className="size-8 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
             <p className="text-sm">{statusLabel(videos.turns.at(-1))}</p>
           </div>
-        ) : (
-          <div className="flex min-h-0 w-full flex-col">
-            <div className="flex h-13 shrink-0 items-center border-b border-border bg-card/90 px-4 backdrop-blur-md">
-              <h2 className="truncate text-[15px] font-semibold">分鏡板</h2>
-            </div>
-            <div className="m-auto flex max-w-xs flex-col items-center px-6 text-center">
-              <p className="text-sm font-medium text-foreground">分鏡會出現在這裡</p>
-              <p className="mt-1 text-balance text-[13px] leading-relaxed text-muted-foreground">按「生成分鏡」讓 AI 把概述拆成一幕一幕，確認後再生成；按「直接生成」則以單一鏡頭生成。</p>
-              {recentSessions.length > 0 && (
-                <div className="mt-6 flex w-full flex-col gap-2">
-                  <p className="text-left text-xs font-medium text-muted-foreground">最近創作</p>
-                  {recentSessions.map((item) => (
-                    <button key={item.id} type="button" className="flex items-center gap-2 rounded-lg border border-border bg-card/90 p-2 text-left text-xs press-feedback" onClick={() => void sessions.open(item.id)}>
-                      <History className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                      <span className="truncate">{item.title || "未命名創作"}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {recentVideos.length > 0 && (
-                <div className="mt-6 flex w-full flex-col gap-2">
-                  <p className="text-left text-xs font-medium text-muted-foreground">最近影片</p>
-                  {recentVideos.slice(0, 3).map((item) => (
-                    <button key={item.id} type="button" className="flex items-center gap-2 rounded-lg border border-border bg-card/90 p-2 text-left text-xs press-feedback" onClick={() => void openHistory(item)}>
-                      <Clapperboard className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                      <span className="truncate">{item.userScript || "未命名影片"}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
+        ) : board && (
+          <Button variant="outline" className="m-auto" onClick={() => setBoardVisible(true)}>查看分鏡</Button>
+        );
+  const canPreview = hasCanvasContent && (!isMobile || board || activeSources.length > 0);
+  const openPreview = () => {
+    if (board || drafting) setBoardVisible(true);
+    else if (isMobile) setPlayerVideo({ clientId: activeTurn.clientId });
+    canvas.show();
+  };
+
+  return (
+    <>
+      {isStart ? (
+        <VideoStartView layout={layout} recentVideos={recentVideos} historyLoading={historyLoading} historyError={historyError} onOpen={openHistory}
+          hasDraft={Boolean(brief.trim())} onSuggest={(text) => { setBrief(text); briefRef.current?.focus(); }}>
+          {composer}
+        </VideoStartView>
+      ) : (
+        <CreateWorkspaceShell layout={layout} label="影片工作串流" title={sessions.title || "新的影片創作"}
+          status={(sessions.activeId || sessions.saveStatus !== "saved") && (
+            <p className={cn("text-[11px]", sessions.saveStatus === "error" ? "text-destructive" : "text-muted-foreground")} aria-live="polite">
+              {SAVE_STATUS_LABELS[sessions.saveStatus]}
+            </p>
+          )}
+          canvas={layout.active ? canvasContent : null} canvasLabel="影片畫布" canvasOpen={canvas.open} canvasAnimate={canvas.animate} onCloseCanvas={canvas.hide}
+          previewLabel="查看分鏡或影片" onOpenCanvas={canPreview && openPreview}
+          actions={<CreateConversationMenu label="更多影片選項" busy={isBusy} newLabel="新的影片創作" onNew={onNew}
+            deleteLabel="刪除這段創作" onDelete={sessions.activeId && (() => setDeleteOpen(true))} />}>
+          {conversation}
+          {composer}
+        </CreateWorkspaceShell>
+      )}
 
       <AnimatePresence>
-        {showBoard && isMobile && <StoryboardSheet {...boardProps} onClose={() => setBoardVisible(false)} />}
+        {layout.active && showBoard && isMobile && <StoryboardSheet {...boardProps} onClose={() => setBoardVisible(false)} />}
       </AnimatePresence>
-      <VideoPlayer
+      {layout.active && <VideoPlayer
         key={playerVideo?.clientId || "history"}
         video={playerVideo}
         turn={playerTurn}
         onEditSegment={segmentEditor(playerTurn)}
         onClose={closePlayer}
-      />
-      {editTurn && editedSegment && board && (
+      />}
+      {layout.active && editTurn && editedSegment && board && (
         <SegmentEditDialog
           turn={editTurn}
           segment={editedSegment}
@@ -1344,16 +1322,16 @@ export default function VideoWorkspace({
           onClose={closeSegmentEdit}
         />
       )}
-      <ScriptTemplateDialog open={templateOpen} onOpenChange={setTemplateOpen} />
+      <ScriptTemplateDialog open={layout.active && templateOpen} onOpenChange={setTemplateOpen} />
       <NarrationExtensionDialog
-        review={extensionReview}
+        review={layout.active ? extensionReview : null}
         onConfirm={() => {
           extensionReview.proceed();
           setExtensionReview(null);
         }}
         onCancel={() => setExtensionReview(null)}
       />
-      <AlertDialog open={deleteOpen && Boolean(sessions.activeId)} onOpenChange={setDeleteOpen}>
+      <AlertDialog open={layout.active && deleteOpen && Boolean(sessions.activeId)} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>刪除這段創作？</AlertDialogTitle>
@@ -1367,6 +1345,6 @@ export default function VideoWorkspace({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 }

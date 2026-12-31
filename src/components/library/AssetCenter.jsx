@@ -154,9 +154,9 @@ export default function AssetCenter({
   return (
     <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-4">
       {/* 分頁＋搜尋：sticky 吸頂，長列表操作不迷路 */}
-      <div className="sticky top-0 z-20 -mx-1 space-y-2 bg-background/80 px-1 py-2 backdrop-blur-md">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
+      <div className="sticky top-0 z-20 space-y-2 bg-background/90 py-2 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-0 grow basis-56">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 icon-sm -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               ref={searchInputRef}
@@ -169,23 +169,25 @@ export default function AssetCenter({
               }
               aria-label="搜尋素材"
               autoComplete="off"
-              className="h-11 pl-10 pr-16"
+              className="h-11 rounded-lg pl-10 pr-3 text-base lg:text-sm lg:pointer-fine:pr-12"
             />
-            <kbd className="pointer-events-none absolute right-3.5 top-1/2 hidden h-6 -translate-y-1/2 items-center rounded-md border border-border bg-muted px-1.5 text-[11px] font-medium text-muted-foreground sm:inline-flex">
+            <kbd className="pointer-events-none absolute right-3 top-1/2 hidden h-6 -translate-y-1/2 items-center rounded-md border border-border bg-muted px-2 text-xs font-medium text-muted-foreground lg:pointer-fine:inline-flex">
               /
             </kbd>
           </div>
-          <Tabs value={section} onValueChange={setSection}>
-            <TabsList className="grid h-auto w-full grid-cols-4 gap-1 sm:inline-flex sm:w-fit" aria-label="素材中心分類">
+          <Tabs value={section} onValueChange={setSection} className="min-w-0 grow basis-80 lg:grow-0 lg:basis-auto">
+            <TabsList className="grid h-auto w-full grid-cols-4 gap-1 rounded-xl lg:flex" aria-label="素材中心分類">
               {SECTIONS.map(({ id, label }) => (
-                <TabsTrigger key={id} value={id} className="min-h-11 gap-1.5 lg:min-h-9 lg:px-4">
+                <TabsTrigger key={id} value={id} className="min-w-0 min-h-11 gap-1 rounded-lg px-1 data-[state=active]:font-semibold lg:min-h-9 lg:px-3">
                   <span>{label}</span>
-                  <span className="ml-0.5 text-[11px] tabular-nums text-muted-foreground">{counts[id]}</span>
+                  <span className="truncate text-xs tabular-nums text-muted-foreground">{counts[id]}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
-          {section !== "images" && <AssetViewModeToggle value={viewMode} onChange={setViewMode} />}
+          {(section === "templates" || section === "styles") && (
+            <AssetViewModeToggle value={viewMode} onChange={setViewMode} />
+          )}
         </div>
         {section === "images" && (
           <QuickApplyStrip

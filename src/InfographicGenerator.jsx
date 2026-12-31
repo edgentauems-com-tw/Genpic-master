@@ -7,12 +7,10 @@ import {
   Loader2,
 } from "@/components/icons/lucideStatus";
 import {
-  FileText,
   Library,
   MessageSquare,
   ImagePlus,
   PenLine,
-  Clapperboard,
 } from "@/components/icons/lucideContent";
 import useAuth from './hooks/useAuth';
 import useStyles from './hooks/useStyles';
@@ -37,6 +35,8 @@ import { Spinner } from '@/components/ui/spinner';
 import ScriptEditor from './components/create/ScriptEditor';
 import ImagePreview from './components/create/ImagePreview';
 import PptMasterStudio from './components/create/PptMasterStudio';
+import UnifiedCreate from './components/create/UnifiedCreate';
+import useDeckChat from './hooks/useDeckChat';
 import GenerateBar from './components/create/GenerateBar';
 import ExpandedCanvas from './components/create/ExpandedCanvas';
 import PreciseEditor from './components/edit/PreciseEditor';
@@ -56,6 +56,7 @@ const ChatWorkspace = lazy(loadChatWorkspace);
 const loadVideoWorkspace = () => import('./components/video/VideoWorkspace');
 const VideoWorkspace = lazy(loadVideoWorkspace);
 const workspaceLoading = <Spinner className="m-auto size-5 text-muted-foreground" />;
+const CREATE_MODE_KEY = 'genpic_create_mode';
 
 export default function InfographicGenerator({
     initialTab = 'general',
@@ -90,12 +91,14 @@ export default function InfographicGenerator({
     const [isStyleTagsTouched, setIsStyleTagsTouched] = useState(false);
     const [appliedStyleId, setAppliedStyleId] = useState(null);
     const [showMobilePreview, setShowMobilePreview] = useState(false);
+    const mobileResult = useRef(null);
     const [canvasOrigin, setCanvasOrigin] = useState(null);
     const [isPreciseEditOpen, setIsPreciseEditOpen] = useState(false);
     const isMobileLayout = useMediaQuery(MOBILE_LAYOUT_QUERY);
     const [paletteStyleTags, setPaletteStyleTags] = useState([]);
     const [imagePurpose, setImagePurpose] = useState('infographic');
     const [videoSource, setVideoSource] = useState(null);
+    const [preferredCreateMode, setPreferredCreateMode] = useState(() => localStorage.getItem(CREATE_MODE_KEY));
 
     const handlePaletteStyleChange = (tags) => {
         setPaletteStyleTags(tags);
@@ -107,6 +110,26 @@ export default function InfographicGenerator({
     const { user, profile, isAdmin, handleLogout, isLoading, isProfileLoading, profileError, refreshProfile } = useAuth();
     const videoEnabled = Boolean(profile?.videoEnabled);
     const videoSessions = useVideoSessions({ enabled: videoEnabled });
+    const createMode = preferredCreateMode === 'deck' || (preferredCreateMode === 'video' && videoEnabled)
+        ? preferredCreateMode : 'image';
+    const createOpen = activeTab === 'create';
+    const deckChat = useDeckChat({ enabled: createOpen, poll: createOpen && createMode === 'deck' });
+    const changeCreateMode = (mode) => {
+        setPreferredCreateMode(mode);
+        localStorage.setItem(CREATE_MODE_KEY, mode);
+    };
+    const openVideo = () => {
+        changeCreateMode('video');
+        setActiveTab('create');
+    };
+    const newVideo = (source = null) => {
+        setVideoSource(source);
+        videoSessions.startNew();
+    };
+    const openVideoSession = (id) => {
+        openVideo();
+        void videoSessions.open(id);
+    };
     // Preload so a deployment that replaces these chunks cannot break the tabs mid-session.
     useEffect(() => {
         loadChatWorkspace().catch((error) => {
@@ -169,10 +192,9 @@ export default function InfographicGenerator({
         markStyleUsed,
         updateStyle,
     } = useStyles({ user });
-    const { historyItems, historyError, refreshHistory, saveHistoryItem, saveVideoHistoryItem, deleteHistoryItem, deleteHistoryItems } = useHistory({ user, libraryOpen: activeTab === 'library' });
     const [mobileHeaderActions, setMobileHeaderActions] = useState(null);
     const imageChat = useImageChat({
-        enabled: activeTab === 'chat',
+        enabled: createOpen,
         initialSettings: {
             aspectRatio: '16:9',
             quality: null,
@@ -180,6 +202,13 @@ export default function InfographicGenerator({
             purpose: DEFAULT_IMAGE_PURPOSE,
         },
     });
+    const imageStart = createOpen && createMode === 'image' && !imageChat.chat && !imageChat.isLoadingChat;
+    const historyView = activeTab === 'library' ? 'library'
+        : imageStart || (createOpen && createMode === 'video') ? createMode : null;
+    const {
+        historyItems, historyLoading, historyError, refreshHistory,
+        saveHistoryItem, saveVideoHistoryItem, deleteHistoryItem, deleteHistoryItems,
+    } = useHistory({ user, view: historyView });
     const {
         templates,
         saveTemplate,
@@ -469,6 +498,19 @@ export default function InfographicGenerator({
         clearRefineError();
     };
 
+    const canConvertToVideo = Boolean(profile?.videoEnabled && activeVersion?.jobId);
+    const handleConvertToVideo = () => {
+        newVideo({
+            sourceImageJobId: activeVersion.jobId,
+            previewUrl: generatedImage,
+            name: activeVersion.instruction || "目前圖片",
+        });
+        openVideo();
+    };
+    const handleMobileConvertToVideo = () => {
+        mobileResult.current?.closeThen(handleConvertToVideo);
+    };
+
     const previewProps = {
         generatedImage,
         isGenerating,
@@ -491,17 +533,7 @@ export default function InfographicGenerator({
             y: rect.top + rect.height / 2,
             scale: Math.min(1, Math.max(0.2, Math.min(rect.width / window.innerWidth, rect.height / window.innerHeight))),
         }),
-        onConvertToVideo: profile?.videoEnabled && activeVersion?.jobId
-            ? () => {
-                videoSessions.startNew();
-                setVideoSource({
-                    sourceImageJobId: activeVersion.jobId,
-                    previewUrl: generatedImage,
-                    name: activeVersion.instruction || "目前圖片",
-                });
-                setActiveTab('video');
-            }
-            : undefined,
+        onConvertToVideo: canConvertToVideo ? handleConvertToVideo : undefined,
     };
 
     const chainPrompt = imageVersions.versions[0]?.instruction;
@@ -519,9 +551,7 @@ export default function InfographicGenerator({
     // --- Tab 定義 ---
     const tabs = [
         { id: 'general', label: '快速創作', icon: ImagePlus },
-        { id: 'chat', label: '對話創作', icon: MessageSquare },
-        ...(profile?.videoEnabled ? [{ id: 'video', label: '影片創作', icon: Clapperboard }] : []),
-        { id: 'document', label: '文件創作', icon: FileText },
+        { id: 'create', label: '創作', icon: MessageSquare },
         { id: 'library', label: '素材中心', icon: Library },
     ];
     // --- Render ---
@@ -691,53 +721,48 @@ export default function InfographicGenerator({
                     </div>
                 )}
 
-                {/* ─── Document Tab: PPT Master ─── */}
-                {activeTab === 'document' && (
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 lg:px-8">
-                        <PptMasterStudio />
-                    </div>
-                )}
-
-                {/* ─── Chat-to-Image Tab ─── */}
-                {activeTab === 'chat' && (
-                    <Suspense fallback={workspaceLoading}>
-                        <ChatWorkspace
-                            chat={imageChat}
-                            savedStyles={savedStyles}
-                            templates={templates}
-                            historyItems={historyItems}
-                            imageModelConfig={imageModelConfig}
-                            modelSetupError={modelSetupError}
-                            user={user}
-                            isMobileLayout={isMobileLayout}
-                            mobileHeaderActions={mobileHeaderActions}
-                        />
-                    </Suspense>
-                )}
-
-                {activeTab === 'video' && profile?.videoEnabled && (
-                    <div className="flex min-h-0 flex-1 p-3 lg:px-8 lg:py-4">
-                        {videoSessions.isOpening ? (
-                            <div className="m-auto flex items-center gap-2 text-sm text-muted-foreground" role="status">
-                                <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                                正在開啟創作紀錄…
-                            </div>
-                        ) : (
+                <UnifiedCreate
+                    active={createOpen}
+                    mode={createMode}
+                    onModeChange={changeCreateMode}
+                    videoEnabled={videoEnabled}
+                    imageChat={imageChat}
+                    deckChat={deckChat}
+                    videoSessions={videoSessions}
+                    onNewVideo={() => newVideo()}
+                    onOpenVideo={openVideoSession}
+                    isMobile={isMobileLayout}
+                    mobileHeaderActions={mobileHeaderActions}
+                    renderMode={(mode, layout) => {
+                        if (mode === 'deck') return <PptMasterStudio layout={layout} deckChat={deckChat} />;
+                        if (mode === 'image') return (
                             <Suspense fallback={workspaceLoading}>
-                                <VideoWorkspace
-                                    key={videoSessions.workspaceKey}
-                                    models={profile.videoModels || []}
-                                    settings={profile.videoSettings}
-                                    historyItems={historyItems}
-                                    initialSource={videoSource}
-                                    onSaveHistory={saveVideoHistoryItem}
-                                    onRefreshHistory={refreshHistory}
-                                    sessions={videoSessions}
-                                />
+                                <ChatWorkspace layout={layout} chat={imageChat} savedStyles={savedStyles} templates={templates}
+                                    historyItems={historyItems} historyLoading={historyLoading} historyError={historyError}
+                                    imageModelConfig={imageModelConfig} modelSetupError={modelSetupError} user={user} />
                             </Suspense>
-                        )}
-                    </div>
-                )}
+                        );
+                        return (
+                            <>
+                                {videoSessions.isOpening && (
+                                    <div className="m-auto flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                                        <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                                        正在開啟創作紀錄…
+                                    </div>
+                                )}
+                                <div className={videoSessions.isOpening ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
+                                    <Suspense fallback={workspaceLoading}>
+                                        <VideoWorkspace key={videoSessions.workspaceKey} layout={videoSessions.isOpening ? { ...layout, active: false } : layout}
+                                            models={profile.videoModels || []} settings={profile.videoSettings}
+                                            historyItems={historyItems} historyLoading={historyLoading} historyError={historyError}
+                                            initialSource={videoSource} onSaveHistory={saveVideoHistoryItem} onRefreshHistory={refreshHistory}
+                                            sessions={videoSessions} onNew={newVideo} />
+                                    </Suspense>
+                                </div>
+                            </>
+                        );
+                    }}
+                />
 
                 {/* ─── Unified Asset Center ─── */}
                 {activeTab === 'library' && (
@@ -779,21 +804,17 @@ export default function InfographicGenerator({
                             onLoadHistory={loadFromHistory}
                             onDeleteHistory={deleteHistoryItem}
                             onDeleteHistoryItems={deleteHistoryItems}
-                            onGoCreate={(target) => setActiveTab(target === 'video' && profile?.videoEnabled ? 'video' : 'general')}
+                            onGoCreate={(target) => target === 'video' && videoEnabled ? openVideo() : setActiveTab('general')}
                             videoSessions={profile?.videoEnabled ? videoSessions : null}
-                            onOpenVideoSession={(sessionId) => {
-                                setActiveTab('video');
-                                void videoSessions.open(sessionId);
-                            }}
+                            onOpenVideoSession={openVideoSession}
                             onConvertToVideo={(item) => {
                                 if (!profile?.videoEnabled || !item.jobId) return;
-                                videoSessions.startNew();
-                                setVideoSource({
+                                newVideo({
                                     sourceImageJobId: item.jobId,
                                     previewUrl: item.imageUrl,
                                     name: item.userScript || "素材圖片",
                                 });
-                                setActiveTab('video');
+                                openVideo();
                             }}
                         />
                     </div>
@@ -803,9 +824,9 @@ export default function InfographicGenerator({
             {/* ═══════════ 手機版：生成結果頁 ═══════════ */}
             <AnimatePresence>
             {isMobileLayout && showMobilePreview && generatedImage && (
-                <MobileResultView key="mobile-result" onClose={() => setShowMobilePreview(false)}>
+                <MobileResultView key="mobile-result" ref={mobileResult} onClose={() => setShowMobilePreview(false)}>
                     <div className="p-3">
-                        <ImagePreview {...previewProps} />
+                        <ImagePreview {...previewProps} onConvertToVideo={canConvertToVideo ? handleMobileConvertToVideo : undefined} />
                     </div>
                 </MobileResultView>
             )}
@@ -856,7 +877,7 @@ export default function InfographicGenerator({
             </AnimatePresence>
 
             {/* 手機版：圖片已生成時，顯示底部快速預覽入口按鈕 */}
-            {isMobileLayout && generatedImage && !showMobilePreview && !isGenerating && activeTab !== 'general' && activeTab !== 'chat' && (
+            {isMobileLayout && generatedImage && !showMobilePreview && !isGenerating && activeTab === 'library' && (
                 <button
                     type="button"
                     className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-4 z-40 flex items-center gap-2 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow-lg hover:bg-primary/90 press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

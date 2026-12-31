@@ -34,6 +34,12 @@ describe("VideoGallery", () => {
     vi.clearAllMocks();
   });
 
+  it("distinguishes an unmatched search from an empty video library", () => {
+    render(<VideoGallery historyItems={[item("p1")]} searchQuery="旅遊" />);
+    expect(screen.getByText("找不到符合的影片")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "開始影片創作" })).not.toBeInTheDocument();
+  });
+
   it("previews each visible card from its signed playback URL", async () => {
     getVideoPlayback.mockResolvedValue({ url: "https://blob/p1.mp4?sig", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
     const { container } = renderGallery([item("p1")]);

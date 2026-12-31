@@ -76,22 +76,26 @@ function AllowSwitch({ id, checked, disabled, label, reason, onToggle }) {
 
 function ConnectionRow({ kind, label, detail, status, children, onEdit, onDelete, disabled }) {
   return (
-    <li className="relative flex items-center gap-3 px-4 py-2.5">
-      <KindBadge kind={kind} />
-      <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
-          <span className="truncate">{label}</span>
-          {status}
-        </p>
-        <p className="truncate font-mono text-xs text-muted-foreground">{detail}</p>
+    <li className="flex flex-wrap items-center gap-2 px-4 py-3">
+      <div className="flex min-w-0 grow basis-44 items-center gap-2">
+        <KindBadge kind={kind} />
+        <div className="min-w-0 flex-1">
+          <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+            <span className="truncate" title={label}>{label}</span>
+            {status}
+          </p>
+          <p className="wrap-anywhere font-mono text-xs text-muted-foreground">{detail}</p>
+        </div>
       </div>
-      {children}
-      <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" disabled={disabled} aria-label={`編輯 ${label}`} onClick={onEdit}>
-        <Pencil aria-hidden="true" />
-      </Button>
-      <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground hover:text-destructive" disabled={disabled} aria-label={`刪除 ${label}`} onClick={onDelete}>
-        <Trash2 aria-hidden="true" />
-      </Button>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-lg:[&>button:not([role=switch])]:h-11">
+        {children}
+        <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 lg:size-8" disabled={disabled} aria-label={`編輯 ${label}`} onClick={onEdit}>
+          <Pencil aria-hidden="true" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground hover:text-destructive lg:size-8" disabled={disabled} aria-label={`刪除 ${label}`} onClick={onDelete}>
+          <Trash2 aria-hidden="true" />
+        </Button>
+      </div>
     </li>
   );
 }
@@ -150,40 +154,35 @@ export default function ModelConnections({ image, llm, video, onAdd, onEdit, onD
   return (
     <section aria-labelledby="model-connections-title" className={className}>
       <CardHead id="model-connections-title" title="模型連線">
-        <div className="flex items-center gap-2">
-          <div role="group" aria-label="篩選模型類型" className="flex rounded-lg bg-muted p-0.5">
-            {FILTERS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={filter === item.id}
-                onClick={() => setFilter(item.id)}
-                className={cn(
-                  "h-7 rounded-md px-2.5 text-xs press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  filter === item.id ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" size="sm" className="h-8 gap-1.5 px-3">
-                <Plus aria-hidden="true" />新增模型
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={!image.catalog} onSelect={() => onAdd("image")}>圖片模型</DropdownMenuItem>
-              <DropdownMenuItem disabled={!llm.settings} onSelect={() => onAdd("text")}>文字模型</DropdownMenuItem>
-              <DropdownMenuItem disabled={!video.catalog} onSelect={() => onAdd("video")}>影片模型</DropdownMenuItem>
-              <DropdownMenuItem disabled={!speechSettings || hasSpeechConnection} onSelect={() => onAdd("speech")}>
-                {hasSpeechConnection ? "語音模型（已設定）" : "語音模型"}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="sm" className="h-11 gap-2 px-3 lg:h-9">
+              <Plus aria-hidden="true" />新增模型
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem disabled={!image.catalog} onSelect={() => onAdd("image")}>圖片模型</DropdownMenuItem>
+            <DropdownMenuItem disabled={!llm.settings} onSelect={() => onAdd("text")}>文字模型</DropdownMenuItem>
+            <DropdownMenuItem disabled={!video.catalog} onSelect={() => onAdd("video")}>影片模型</DropdownMenuItem>
+            <DropdownMenuItem disabled={!speechSettings || hasSpeechConnection} onSelect={() => onAdd("speech")}>
+              {hasSpeechConnection ? "語音模型（已設定）" : "語音模型"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </CardHead>
+      <div role="group" aria-label="篩選模型類型" className="mx-4 mt-3 grid shrink-0 grid-cols-5 gap-1 rounded-xl bg-muted p-1">
+        {FILTERS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={filter === item.id}
+            onClick={() => setFilter(item.id)}
+            className="h-11 whitespace-nowrap rounded-lg text-xs text-muted-foreground press-feedback hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-sm lg:h-8"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
         {image.missingPolicyKeys.length > 0 && (
           <div role="status" className="mx-4 mt-3 space-y-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-xs [overflow-wrap:anywhere]">

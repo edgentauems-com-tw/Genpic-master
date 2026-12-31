@@ -35,7 +35,7 @@ function GalleryTile({ item, isSelected, isSelecting, onOpen, onToggle }) {
         aria-label={isSelecting ? `選取：${caption}` : `查看：${caption}`}
         aria-pressed={isSelecting ? isSelected : undefined}
         className={cn(
-          "group/tile relative block aspect-square w-full overflow-hidden rounded-[10px] bg-muted text-left press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "group/tile relative block aspect-square w-full overflow-hidden rounded-xl bg-muted text-left press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           isSelected && "ring-[3px] ring-primary ring-inset"
         )}
       >
@@ -46,7 +46,7 @@ function GalleryTile({ item, isSelected, isSelecting, onOpen, onToggle }) {
             loading="lazy"
             decoding="async"
             onError={() => setImgError(true)}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain"
           />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-muted-foreground/40">
@@ -138,13 +138,13 @@ export default function ImageGallery({
 
   if (historyItems.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 py-20 text-center text-muted-foreground">
-        <ImageIcon className="h-12 w-12 text-muted-foreground/40" aria-hidden="true" />
+      <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
+        <ImageIcon className="size-8" aria-hidden="true" />
         <div>
-          <p className="text-sm font-medium">還沒有生成過的圖片</p>
-          <p className="mt-1 text-xs text-muted-foreground/80">完成一次生成後，結果會自動保存在這裡。</p>
+          <p className="text-base font-medium text-foreground">還沒有生成過的圖片</p>
+          <p className="mt-1 text-balance text-sm">完成一次生成後，結果會自動保存在這裡。</p>
         </div>
-        <Button type="button" size="sm" onClick={onGoCreate}>
+        <Button type="button" className="min-h-11" onClick={onGoCreate}>
           開始創作
         </Button>
       </div>

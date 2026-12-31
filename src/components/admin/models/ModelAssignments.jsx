@@ -28,7 +28,7 @@ function RoleRow({ label, description, warning, saved, pending, children }) {
             <Check className="icon-xs" aria-hidden="true" />已儲存
           </span>
         </p>
-        <p className={cn("truncate text-xs", warning ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+        <p className={cn("text-xs", warning ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
           {warning ? `⚠ ${warning}` : description}
         </p>
       </div>
@@ -61,9 +61,9 @@ function VideoPolicyForm({ video, saved }) {
           <Input type="number" min="1" max="40" value={submitsPerMinute} onChange={(event) => setSubmitsPerMinute(event.target.value)} />
         </label>
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          {video.settings.allowedModels.length} 個模型開放；模型清單於右側切換。
+          已開放 {video.settings.allowedModels.length} 個模型，可在「模型連線」調整。
         </p>
         <Button
           type="button"
@@ -91,7 +91,7 @@ function SpeechVoiceAssignment({ video, saved }) {
     <RoleRow
       label="影片旁白"
       description="用於影片分鏡中文旁白配音與字幕時間軸對齊"
-      warning={!configured ? "請先在右側新增語音模型" : ""}
+      warning={!configured ? "請先在「模型連線」新增語音模型" : ""}
       saved={saved}
       pending={video.isSavingPolicy}
     >
@@ -129,7 +129,7 @@ export default function ModelAssignments({ image, llm, video, savedRow, classNam
                   key={role.field}
                   label={role.label}
                   description={role.description}
-                  warning={imageModels.length === 0 ? "請先在右側新增圖片模型" : !isRegistered ? "尚未指派，此功能無法使用" : ""}
+                  warning={imageModels.length === 0 ? "請先在「模型連線」新增圖片模型" : !isRegistered ? "尚未指派，此功能無法使用" : ""}
                   saved={savedRow === role.field}
                   pending={image.isSavingPolicy}
                 >
@@ -157,7 +157,7 @@ export default function ModelAssignments({ image, llm, video, savedRow, classNam
                   key={role.id}
                   label={role.label}
                   description={role.description}
-                  warning={llmModels.length === 0 ? "請先在右側新增文字模型" : !assignment.modelId ? "尚未指派，此功能無法使用" : ""}
+                  warning={llmModels.length === 0 ? "請先在「模型連線」新增文字模型" : !assignment.modelId ? "尚未指派，此功能無法使用" : ""}
                   saved={savedRow === role.id}
                   pending={pending}
                 >

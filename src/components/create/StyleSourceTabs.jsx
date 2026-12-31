@@ -91,11 +91,11 @@ export default function StyleSourceTabs({
       : null;
 
   return (
-    <section className="overflow-hidden lg:rounded-2xl lg:border lg:border-border lg:bg-card">
+    <section className="overflow-hidden">
       <button
         type="button"
         onClick={() => onOpenChange?.(!open)}
-        className="flex min-h-11 w-full touch-manipulation items-center justify-between gap-3 rounded-lg py-3 text-left press-feedback hover:bg-muted/60 active:bg-muted/40 lg:rounded-none lg:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex min-h-11 w-full touch-manipulation items-center justify-between gap-3 rounded-lg py-2 text-left press-feedback hover:bg-muted/60 active:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         aria-expanded={open}
         aria-controls={`${idPrefix}-content`}
       >
@@ -107,7 +107,7 @@ export default function StyleSourceTabs({
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {selectedPaletteCount > 0 && (
-            <span className="hidden rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary sm:inline-flex">
+            <span className="hidden rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary lg:inline-flex">
               {selectedPaletteCount} 個標籤
             </span>
           )}
@@ -124,14 +124,14 @@ export default function StyleSourceTabs({
         aria-hidden={!open}
         inert={!open}
         className={cn(
-          "grid overflow-hidden transition-[grid-template-rows,opacity] motion-reduce:transition-none lg:border-t lg:border-border",
+          "grid overflow-hidden transition-[grid-template-rows,opacity] motion-reduce:transition-none",
           open
             ? "grid-rows-[1fr] opacity-100 duration-(--motion-enter) ease-emphasized"
             : "pointer-events-none grid-rows-[0fr] opacity-0 duration-(--motion-exit) ease-exit"
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="space-y-3 pb-1 lg:p-4">
+          <div className="space-y-4 py-1">
             <div
               role="tablist"
               aria-label="風格來源類型"
@@ -149,9 +149,9 @@ export default function StyleSourceTabs({
                     aria-controls={`${idPrefix}-panel-${id}`}
                     onClick={() => handleTabChange(id)}
                     className={cn(
-                      "flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex min-h-11 touch-manipulation items-center justify-center rounded-lg p-2 text-sm press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9",
                       isActive
-                        ? "bg-background text-primary shadow-sm"
+                        ? "bg-background font-semibold text-primary shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >

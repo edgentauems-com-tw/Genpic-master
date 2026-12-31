@@ -3,15 +3,15 @@
 ## Sub-features
 
 - 多圖對話與偏好記憶（`api/_shared/imageChatAgent.js`、`imageChatMemory.js`）
-- 對話頁籤 UI
+- 「創作」下的圖片模式、共用創作紀錄與手動開啟的畫布
 
 ## How to get to it (user POV)
 
-在創作頁切到對話頁籤，輸入需求後送出。
+切到「創作」，在模式切換中選「圖片」，輸入需求後送出。手機先點「開啟選單」進入「創作」。
 
 ## Driving it with playwright-core
 
-本機只能驗證頁籤可切換、輸入框可輸入；送出會打 `/api/*`，無後端回 500。
+以 Playwright 攔截 `/api/image-chats` 與圖像工作端點。確認新生圖、修圖和開啟舊對話都預設單欄，進度與作品直接顯示在訊息裡。點作品或「查看圖片」才開啟桌面畫布／手機全螢幕預覽。檢查「更多對話選項」、各張圖的「更多圖片選項」與輸入框的「圖片設定」。若未模擬 API，送出需要本機後端。
 
 ## Gotchas
 

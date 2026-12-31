@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import * as M from "motion/react-m";
 import { AnimatePresence } from "motion/react";
 import { OVERLAY_EXIT } from "@/lib/motionTokens";
+import { cn } from "@/lib/utils";
 import {
   CheckSquare,
   Copy,
@@ -65,9 +66,6 @@ function TemplateCard({
                 }`}
             onClick={handleClick}
         >
-            {/* 頂部色帶 */}
-            <div className="h-1.5 bg-primary" />
-
             {/* 選擇模式 Checkbox */}
             {isSelectionMode && (
                 <div className="absolute top-4 right-2 z-10">
@@ -111,7 +109,7 @@ function TemplateCard({
                 {/* 風格標示 */}
                 {template.stylePrompt && (
                     <div className="flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/5 px-2 py-1 text-xs font-medium text-primary">
                             <Palette className="icon-xs" aria-hidden="true" />
                             含風格設定
                         </span>
@@ -134,7 +132,7 @@ function TemplateCard({
                                         onToggleTag?.(tag);
                                     }}
                                     className={`
-                    rounded-full px-1.5 py-0.5 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2
+                    rounded-md px-2 py-1 text-xs transition-colors aria-pressed:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2
                     ${isActive
                                             ? "bg-primary/10 text-primary border border-primary/20"
                                             : "bg-muted/50 text-muted-foreground border border-border hover:border-primary/30 hover:text-primary hover:bg-primary/5"
@@ -231,7 +229,7 @@ function TemplateTags({ template, selectedTags, onToggleTag, isSelectionMode }) 
                             event.stopPropagation();
                             onToggleTag?.(tag);
                         }}
-                        className={`rounded-full border px-2 py-0.5 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                        className={`rounded-md border px-2 py-1 text-xs transition-colors aria-pressed:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                             isActive
                                 ? "border-primary/20 bg-primary/10 text-primary"
                                 : "border-border bg-muted/50 text-muted-foreground hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
@@ -290,7 +288,7 @@ function TemplateListRow({
                     <div className="flex flex-wrap items-center gap-2">
                         <h3 className="truncate text-sm font-semibold text-foreground">{template.name}</h3>
                         {template.stylePrompt && (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/15 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary">
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/5 px-2 py-1 text-xs font-medium text-primary">
                                 <Palette className="icon-xs" aria-hidden="true" />
                                 含風格
                             </span>
@@ -361,9 +359,9 @@ function TemplateTable({
     onToggleSelect,
 }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[860px] text-sm">
-                <thead className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <table className="w-full text-sm max-lg:block">
+                <thead className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground max-lg:sr-only">
                     <tr>
                         {isSelectionMode && <th scope="col" className="w-12 px-4 py-3 font-medium">選取</th>}
                         <th scope="col" className="px-4 py-3 font-medium">範本</th>
@@ -373,7 +371,7 @@ function TemplateTable({
                         <th scope="col" className="px-4 py-3 text-right font-medium">操作</th>
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="responsive-rows divide-y divide-border lg:[&_td]:px-4">
                     {templates.map((template) => (
                         <tr
                             key={template.id}
@@ -382,7 +380,7 @@ function TemplateTable({
                             }`}
                         >
                             {isSelectionMode && (
-                                <td className="px-4 py-3">
+                                <td className="max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end">
                                     <input
                                         type="checkbox"
                                         checked={selectedIds.has(template.id)}
@@ -392,9 +390,9 @@ function TemplateTable({
                                     />
                                 </td>
                             )}
-                            <td className="px-4 py-3">
+                            <td className={cn(!isSelectionMode && "col-span-full")}>
                                 <div className="flex min-w-0 items-center gap-3">
-                                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                    <span className="shrink-0 text-muted-foreground">
                                         <FileText className="h-4 w-4" aria-hidden="true" />
                                     </span>
                                     <div className="min-w-0">
@@ -408,12 +406,12 @@ function TemplateTable({
                                     </div>
                                 </div>
                             </td>
-                            <td className="max-w-[300px] px-4 py-3">
+                            <td className="col-span-full lg:max-w-[300px]">
                                 <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                                     {template.description || template.userScript || "尚無內容摘要"}
                                 </p>
                             </td>
-                            <td className="max-w-[210px] px-4 py-3">
+                            <td className="lg:max-w-[210px]">
                                 <TemplateTags
                                     template={template}
                                     selectedTags={selectedTags}
@@ -421,12 +419,12 @@ function TemplateTable({
                                     isSelectionMode={isSelectionMode}
                                 />
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                            <td data-label="更新時間" className="text-xs tabular-nums text-muted-foreground max-lg:text-right lg:whitespace-nowrap">
                                 {formatTemplateDate(template)}
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="col-span-full max-lg:empty:hidden">
                                 {!isSelectionMode && (
-                                    <div className="flex justify-end gap-1.5">
+                                    <div className="flex justify-end gap-2 max-lg:[&>button]:min-h-11 max-lg:[&>button]:min-w-11">
                                         <button
                                             type="button"
                                             onClick={() => onApply(template)}
@@ -579,7 +577,7 @@ export default function TemplateLibrary({
     return (
         <div className="space-y-5">
             {/* 搜尋與篩選 */}
-            <div className="space-y-3">
+            <div className="space-y-3 empty:hidden">
                 {!hideSearch && (
                     <div className="relative">
                         <Search className="icon-sm text-muted-foreground absolute left-3.5 top-3 pointer-events-none" aria-hidden="true" />
@@ -621,7 +619,7 @@ export default function TemplateLibrary({
                                 </button>
                             )}
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-2">
                             {visibleTags.map(({ tag, count }) => {
                                 const isActive = selectedTags.includes(tag);
                                 return (
@@ -630,13 +628,12 @@ export default function TemplateLibrary({
                                         key={tag}
                                         onClick={() => toggleTag(tag)}
                                         aria-pressed={isActive}
-                                        className={`
-                      inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2
-                      ${isActive
-                                                ? "bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/20"
+                                        className={cn(
+                                            "inline-flex min-h-11 items-center gap-1 rounded-lg border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:min-h-8",
+                                            isActive
+                                                ? "bg-primary font-semibold text-primary-foreground border-primary"
                                                 : "bg-background text-foreground border-border hover:border-primary/40 hover:text-primary hover:bg-primary/5"
-                                            }
-                    `}
+                                        )}
                                     >
                                         <span>#{tag}</span>
                                         <span
@@ -703,67 +700,67 @@ export default function TemplateLibrary({
             )}
 
             {/* 結果計數 */}
-            <div className="flex items-center justify-between px-1">
-                {hasActiveFilters ? (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span>
-                            找到{" "}
-                            <strong className="text-foreground">{filtered.length}</strong>{" "}
-                            個範本
-                        </span>
-                        {selectedTags.length > 0 && (
-                            <div className="flex items-center gap-1">
-                                <span>·</span>
-                                {selectedTags.map((tag) => (
-                                    <span
-                                        key={tag}
-                                        className="inline-flex items-center gap-0.5 text-primary bg-primary/10 px-1.5 py-0.5 rounded-md"
-                                    >
-                                        #{tag}
-                                        <button
-                                            onClick={() => toggleTag(tag)}
-                                            className="ml-0.5 rounded-sm transition-colors hover:text-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                            aria-label={`移除標籤 ${tag}`}
+            {(templates.length > 0 || hasActiveFilters) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                    {hasActiveFilters ? (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <span>
+                                找到{" "}
+                                <strong className="text-foreground">{filtered.length}</strong>{" "}
+                                個範本
+                            </span>
+                            {selectedTags.length > 0 && (
+                                <div className="flex items-center gap-1">
+                                    <span>·</span>
+                                    {selectedTags.map((tag) => (
+                                        <span
+                                            key={tag}
+                                            className="inline-flex items-center gap-0.5 text-primary bg-primary/10 px-1.5 py-0.5 rounded-md"
                                         >
-                                            <X className="w-2.5 h-2.5" aria-hidden="true" />
-                                        </button>
-                                    </span>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                ) : (
-                    <div className="text-xs text-muted-foreground">
-                        共 {templates.length} 個範本
-                    </div>
-                )}
+                                            #{tag}
+                                            <button
+                                                onClick={() => toggleTag(tag)}
+                                                className="ml-0.5 rounded-sm transition-colors hover:text-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                aria-label={`移除標籤 ${tag}`}
+                                            >
+                                                <X className="w-2.5 h-2.5" aria-hidden="true" />
+                                            </button>
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="text-xs text-muted-foreground">
+                            共 {templates.length} 個範本
+                        </div>
+                    )}
 
-                {!isSelectionMode && templates.length > 0 && (
-                    <button
-                        type="button"
-                        onClick={toggleSelectionMode}
-                        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    >
-                        <CheckSquare className="icon-sm" aria-hidden="true" />
-                        批次管理
-                    </button>
-                )}
-            </div>
+                    {!isSelectionMode && templates.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={toggleSelectionMode}
+                            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        >
+                            <CheckSquare className="icon-sm" aria-hidden="true" />
+                            批次管理
+                        </button>
+                    )}
+                </div>
+            )}
 
             {/* 資產瀏覽模式 */}
             {filtered.length === 0 ? (
-                <div className="text-center py-16 text-muted-foreground flex flex-col items-center gap-3">
-                    <div className="w-16 h-16 bg-muted rounded-2xl flex items-center justify-center">
-                        <FileText className="w-7 h-7 text-muted-foreground/40" aria-hidden="true" />
-                    </div>
+                <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
+                    <FileText className="size-8" aria-hidden="true" />
                     <div>
-                        <p className="text-sm font-medium text-muted-foreground">
+                        <p className="text-base font-medium text-foreground">
                             {hasActiveFilters ? "找不到符合的範本" : "尚未儲存任何範本"}
                         </p>
-                        <p className="text-xs text-muted-foreground/80 mt-1">
+                        <p className="mt-1 text-balance text-sm">
                             {hasActiveFilters
                                 ? "嘗試調整搜尋條件或清除篩選"
-                                : "在「製作區」完成設定後，使用「存為範本」即可快速重複使用"}
+                                : "在「快速創作」展開「進階：風格」，選擇「存為範本」，下次就能重複使用。"}
                         </p>
                     </div>
                     {hasActiveFilters && (

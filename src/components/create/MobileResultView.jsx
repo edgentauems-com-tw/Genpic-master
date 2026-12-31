@@ -1,4 +1,4 @@
-import React, { useId, useRef } from "react";
+import React, { useId, useImperativeHandle, useRef } from "react";
 import * as M from "motion/react-m";
 import { ArrowLeft } from "@/components/icons/lucideControls";
 import { useHistoryLayer } from "@/hooks/useHistoryLayer";
@@ -8,10 +8,23 @@ import { OVERLAY_ENTER, OVERLAY_EXIT } from "@/lib/motionTokens";
  * Phone result screen: pushed in from the right like a native detail view and
  * left with the back gesture, Esc or the back button.
  */
-export default function MobileResultView({ onClose, children }) {
+export default function MobileResultView({ ref, onClose, children, title = "生成結果", backLabel = "編輯" }) {
   const titleId = useId();
   const backButtonRef = useRef(null);
-  const requestClose = useHistoryLayer(onClose, backButtonRef);
+  const nextAction = useRef(null);
+  const requestClose = useHistoryLayer(() => {
+    const next = nextAction.current;
+    nextAction.current = null;
+    onClose();
+    next?.();
+  }, backButtonRef);
+  useImperativeHandle(ref, () => ({
+    closeThen(action) {
+      if (nextAction.current) return;
+      nextAction.current = action;
+      requestClose();
+    },
+  }), [requestClose]);
 
   return (
     <M.div
@@ -33,9 +46,9 @@ export default function MobileResultView({ onClose, children }) {
           className="flex h-12 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary transition-colors duration-(--motion-hover) active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="icon-md" aria-hidden="true" />
-          編輯
+          {backLabel}
         </button>
-        <h2 id={titleId} className="flex-1 text-center text-sm font-semibold text-foreground">生成結果</h2>
+        <h2 id={titleId} className="flex-1 text-center text-sm font-semibold text-foreground">{title}</h2>
         <span className="w-16" aria-hidden="true" />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">

@@ -1,11 +1,11 @@
 import { cn } from "@/lib/utils";
 
-export default function AdminTable({ columns, minWidth, isEmpty, emptyMessage, footer, children }) {
+export default function AdminTable({ columns, isEmpty, emptyMessage, footer, children }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="overflow-x-auto">
-        <table className={cn("w-full text-sm", minWidth)}>
-          <thead className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+        <table className="w-full text-sm max-lg:block">
+          <thead className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground max-lg:sr-only">
             <tr>
               {columns.map((column) => {
                 const { label, align } = typeof column === "string" ? { label: column } : column;
@@ -13,7 +13,7 @@ export default function AdminTable({ columns, minWidth, isEmpty, emptyMessage, f
                   <th
                     key={label}
                     scope="col"
-                    className={cn("whitespace-nowrap px-4 py-3 font-medium", align === "right" && "text-right")}
+                    className={cn("whitespace-nowrap px-3 py-3 font-medium", align === "right" && "text-right")}
                   >
                     {label}
                   </th>
@@ -21,7 +21,9 @@ export default function AdminTable({ columns, minWidth, isEmpty, emptyMessage, f
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">{children}</tbody>
+          <tbody className="responsive-rows divide-y divide-border">
+            {children}
+          </tbody>
         </table>
       </div>
       {isEmpty && (

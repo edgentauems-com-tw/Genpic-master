@@ -1,6 +1,6 @@
 import { useImperativeHandle, useRef, useState } from "react";
 import { ArrowUp, Plus, Upload, X } from "@/components/icons/lucideControls";
-import { Image as ImageIcon, LayoutTemplate, Palette, ScanSearch, Square } from "@/components/icons/lucideContent";
+import { LayoutTemplate, Palette, ScanSearch, Square } from "@/components/icons/lucideContent";
 import { AlertCircle } from "@/components/icons/lucideStatus";
 import {
   Attachment,
@@ -17,8 +17,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
+import { InputGroupButton } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
+import CreateComposerField from "@/components/create/CreateComposerField";
+import { COMPOSER_ADD, COMPOSER_SEND, COMPOSER_SETTING } from "@/components/create/createComposerStyles";
 import useEnterToSubmit from "@/hooks/useEnterToSubmit";
 import { analyzeStyle } from "@/services/aiService";
 import { uploadFile } from "@/services/storageService";
@@ -61,11 +63,11 @@ function Chip({ media, label, onRemove, removeLabel, busy }) {
 }
 
 /**
- * Message input with attachment, style and template pickers and output
- * settings in its footer. `ref` exposes `attachImageUrl(url, name)` and `focus()`.
+ * `ref` exposes `attachImageUrl(url, name)` and `focus()`.
  */
 export default function ChatComposer({
   ref,
+  compact = false,
   draft,
   onDraftChange,
   onSend,
@@ -75,7 +77,7 @@ export default function ChatComposer({
   onAttachmentChange,
   style,
   onStyleChange,
-  hasSelectedVersion,
+  selectedVersion,
   onClearSelectedVersion,
   settings,
   onSettingsChange,
@@ -165,7 +167,7 @@ export default function ChatComposer({
   };
 
   const shownError = configurationError || localError;
-  const hasChips = attachment || style || hasSelectedVersion || busy;
+  const hasChips = attachment || style || selectedVersion || busy;
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -175,59 +177,58 @@ export default function ChatComposer({
           if (canSend) void onSend(draft);
         }}
       >
-        <InputGroup className="overflow-hidden rounded-3xl bg-card px-1 transition-shadow duration-(--motion-hover) ease-emphasized has-[textarea:focus-visible]:shadow-lg has-[textarea:focus-visible]:shadow-foreground/5">
-          {hasChips && (
-            <InputGroupAddon align="block-start" className="pb-0 pt-2">
-              <AttachmentGroup className="gap-1.5 py-0">
-                {busy === "attachment" && <Chip busy label="上傳附圖中…" />}
-                {attachment && (
-                  <Chip
-                    media={<img src={attachment.previewUrl} alt="" />}
-                    label={attachment.name}
-                    onRemove={() => onAttachmentChange(null)}
-                    removeLabel="移除附圖"
-                  />
-                )}
-                {busy === "style" && <Chip busy label="分析圖片風格中…" />}
-                {style && (
-                  <Chip
-                    media={<Palette className="text-primary" aria-hidden="true" />}
-                    label={style.name}
-                    onRemove={() => onStyleChange(null)}
-                    removeLabel="移除風格"
-                  />
-                )}
-                {hasSelectedVersion && (
-                  <Chip
-                    media={<ImageIcon className="text-primary" aria-hidden="true" />}
-                    label="以所選圖片為基礎"
-                    onRemove={onClearSelectedVersion}
-                    removeLabel="不以目前版本為基礎"
-                  />
-                )}
-              </AttachmentGroup>
-            </InputGroupAddon>
+        <CreateComposerField
+          compact={compact}
+          ref={textareaRef}
+          aria-label="訊息"
+          placeholder={placeholder}
+          value={draft}
+          onChange={(event) => onDraftChange(event.target.value)}
+          onPaste={handlePaste}
+          maxLength={4000}
+          disabled={disabled}
+          {...submitKeys}
+          attachments={hasChips && (
+            <AttachmentGroup className="gap-1.5 py-0">
+              {busy === "attachment" && <Chip busy label="上傳附圖中…" />}
+              {attachment && (
+                <Chip
+                  media={<img src={attachment.previewUrl} alt="" />}
+                  label={attachment.name}
+                  onRemove={() => onAttachmentChange(null)}
+                  removeLabel="移除附圖"
+                />
+              )}
+              {busy === "style" && <Chip busy label="分析圖片風格中…" />}
+              {style && (
+                <Chip
+                  media={<Palette className="text-primary" aria-hidden="true" />}
+                  label={style.name}
+                  onRemove={() => onStyleChange(null)}
+                  removeLabel="移除風格"
+                />
+              )}
+              {selectedVersion && (
+                <Chip
+                  media={<img src={selectedVersion.imageUrl} alt="" />}
+                  label="以所選圖片為基礎"
+                  onRemove={onClearSelectedVersion}
+                  removeLabel="不以目前版本為基礎"
+                />
+              )}
+            </AttachmentGroup>
           )}
-          <InputGroupTextarea
-            ref={textareaRef}
-            aria-label="訊息"
-            placeholder={placeholder}
-            value={draft}
-            onChange={(event) => onDraftChange(event.target.value)}
-            onPaste={handlePaste}
-            maxLength={4000}
-            disabled={disabled}
-            className="field-sizing-content max-h-48 min-h-16 text-[15px] md:text-[15px]"
-            {...submitKeys}
-          />
-          <InputGroupAddon align="block-end" className="justify-between gap-1 pb-2.5">
+          add={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <InputGroupButton size="icon-sm" aria-label="加入附圖、風格或範本" disabled={disabled || Boolean(busy)}>
+                <InputGroupButton size={compact ? "icon-sm" : "sm"}
+                  className={compact ? COMPOSER_ADD : cn(COMPOSER_SETTING, "shrink-0 @max-md:has-[>svg]:px-2")}
+                  aria-label="加入附圖、風格或範本" disabled={disabled || Boolean(busy)}>
                   <Plus className="size-4" aria-hidden="true" />
+                  {!compact && <span className="hidden @md:inline">附圖與風格</span>}
                 </InputGroupButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuContent align="start" className="w-56 rounded-2xl p-1.5 max-lg:[&_[role=menuitem]]:min-h-11">
                 <DropdownMenuItem onSelect={() => attachmentInputRef.current?.click()}>
                   <Upload className="size-4" aria-hidden="true" />
                   上傳附圖
@@ -246,33 +247,34 @@ export default function ChatComposer({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <ChatSettingsBar
-              className="min-w-0 flex-1 justify-end overflow-x-auto [scrollbar-width:none]"
-              settings={settings}
-              quality={quality}
-              supportedQualities={supportedQualities}
-              onChange={onSettingsChange}
-              disabled={disabled}
-            />
-            <InputGroupButton
-              size="icon-sm"
-              variant="default"
-              type={canStop ? "button" : "submit"}
-              aria-label={canStop ? "停止回覆" : "送出訊息"}
-              onClick={canStop ? onStop : undefined}
-              disabled={isReplying ? !canStop : !canSend}
-              className="size-9 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/85 disabled:opacity-25"
-            >
-              {canStop ? (
-                <Square className="size-3.5 fill-current" aria-hidden="true" />
-              ) : isReplying ? (
-                <Spinner />
-              ) : (
-                <ArrowUp className="size-4" aria-hidden="true" />
-              )}
-            </InputGroupButton>
-          </InputGroupAddon>
-        </InputGroup>
+          }
+        >
+          <ChatSettingsBar
+            compact={compact}
+            settings={settings}
+            quality={quality}
+            supportedQualities={supportedQualities}
+            onChange={onSettingsChange}
+            disabled={disabled}
+          />
+          <InputGroupButton
+            size="icon-sm"
+            variant="default"
+            type={canStop ? "button" : "submit"}
+            aria-label={canStop ? "停止回覆" : "送出訊息"}
+            onClick={canStop ? onStop : undefined}
+            disabled={isReplying ? !canStop : !canSend}
+            className={COMPOSER_SEND}
+          >
+            {canStop ? (
+              <Square className="size-3.5 fill-current" aria-hidden="true" />
+            ) : isReplying ? (
+              <Spinner />
+            ) : (
+              <ArrowUp className="size-4" aria-hidden="true" />
+            )}
+          </InputGroupButton>
+        </CreateComposerField>
       </form>
 
       {shownError && (

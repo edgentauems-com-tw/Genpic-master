@@ -1,5 +1,4 @@
-import { Brain } from "@/components/icons/lucideContent";
-import { ChevronDown } from "@/components/icons/lucideControls";
+import { ChevronRight } from "@/components/icons/lucideControls";
 import Markdown from "@/components/common/Markdown";
 
 /** The model's reasoning summary: a shimmer while it thinks, then a collapsible block. */
@@ -15,12 +14,11 @@ export default function Reasoning({ text, isThinking, label: title = isThinking 
   }
 
   return (
-    <details className="group/reasoning text-xs text-muted-foreground">
-      <summary className="flex min-w-0 cursor-pointer list-none items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        <Brain className="size-3.5 shrink-0" aria-hidden="true" />
+    <details className="group/reasoning border-b border-border/70 pb-1 text-sm text-muted-foreground lg:pb-2">
+      <summary className="flex min-h-11 w-fit max-w-full cursor-pointer list-none items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-7 [&::-webkit-details-marker]:hidden">
         {label}
-        <ChevronDown
-          className="size-3.5 shrink-0 transition-transform duration-150 group-open/reasoning:rotate-180 motion-reduce:transition-none"
+        <ChevronRight
+          className="size-3.5 shrink-0 transition-transform duration-150 group-open/reasoning:rotate-90 motion-reduce:transition-none"
           aria-hidden="true"
         />
       </summary>

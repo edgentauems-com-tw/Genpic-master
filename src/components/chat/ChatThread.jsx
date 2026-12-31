@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/message-scroller";
 import { cn } from "@/lib/utils";
 import Reasoning from "./Reasoning";
+import ReplyActions from "./ReplyActions";
 import WebSearches from "./WebSearches";
 import useElapsedSeconds from "@/hooks/useElapsedSeconds";
 import { getGenerationStatus } from "@/utils/generationProgress";
@@ -23,8 +24,8 @@ function UserMessage({ message }) {
   return (
     <Message align="end">
       <MessageContent>
-        <Bubble align="end" variant="secondary" className="max-w-[95%]">
-          <BubbleContent className="rounded-lg px-4 py-3 text-foreground">
+        <Bubble align="end" variant="muted" className="max-w-[92%]">
+          <BubbleContent className="px-4">
             <p className="whitespace-pre-wrap">{message.content}</p>
           </BubbleContent>
         </Bubble>
@@ -49,10 +50,6 @@ function UserMessage({ message }) {
   );
 }
 
-function actionLabel(image) {
-  return image.action === "generate" ? "產生新圖" : "修改圖片";
-}
-
 function PendingTag({ startedAt }) {
   const { shortLabel, progress, elapsedLabel } = getGenerationStatus({
     elapsedSeconds: useElapsedSeconds(startedAt),
@@ -71,12 +68,11 @@ function PendingTag({ startedAt }) {
   );
 }
 
-function ImageTile({ image, startedAt, selectedJobId, onSelectVersion, getVersion }) {
-  const version = image.status === "succeeded" ? getVersion(image.jobId) : null;
+function ImageTile({ image, startedAt, selectedJobId, onSelectVersion, version, children }) {
   const isPending = image.status === "queued" || image.status === "processing";
 
   return (
-    <div className="flex w-44 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       {isPending && <PendingTag startedAt={startedAt} />}
       {image.status === "failed" && (
         <p className="flex items-start gap-1.5 rounded-xl border border-destructive/40 p-2 text-xs text-destructive" role="alert">
@@ -90,25 +86,26 @@ function ImageTile({ image, startedAt, selectedJobId, onSelectVersion, getVersio
           onClick={() => onSelectVersion(version.id)}
           aria-label="檢視圖片"
           aria-pressed={selectedJobId === version.id}
-          className="group/thumb relative overflow-hidden rounded-xl bg-muted press-feedback focus-visible:outline-none"
+          className="group/thumb relative w-fit max-w-full overflow-hidden rounded-xl bg-muted press-feedback focus-visible:outline-none"
         >
-          <img src={version.imageUrl} alt="" className="block h-auto w-full object-contain" />
+          <img src={version.imageUrl} alt={version.instruction || "生成圖片"}
+            className="block h-auto max-h-[min(56dvh,30rem)] w-auto max-w-full object-contain" />
           {/* Drawn inside the tile: an outside ring is clipped by the thread's scroll container */}
           <span
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-0 rounded-xl opacity-0 ring-2 ring-inset ring-ring transition-opacity duration-(--motion-hover) group-focus-visible/thumb:opacity-100",
-              selectedJobId === version.id && "opacity-100 ring-foreground"
+              "pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-foreground/10 group-focus-visible/thumb:ring-2 group-focus-visible/thumb:ring-ring",
+              selectedJobId === version.id && "ring-foreground/30"
             )}
           />
         </button>
       )}
-      <span className="text-xs text-muted-foreground">{actionLabel(image)}</span>
+      {children}
     </div>
   );
 }
 
-function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion }) {
+function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion, actions }) {
   const isResponding = message.status === "responding";
   const searches = message.input?.searches ?? [];
   const memoryNotes = message.input?.memoryNotes ?? [];
@@ -116,17 +113,38 @@ function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion 
   const hasFailedImage = message.images.some((image) => image.status === "failed");
   const isSearching = searches.some((search) => search.status === "searching");
   const isThinking = isResponding && !message.content && !isSearching;
+  const multiple = message.images.length > 1;
+  const versions = message.images.map((image) => image.status === "succeeded" ? getVersion(image.jobId) : null);
 
   return (
     <Message>
       <MessageContent>
         <Reasoning text={message.input?.reasoning ?? ""} isThinking={isThinking} />
-
         <WebSearches searches={searches} />
 
+        {message.images.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <div className={cn("grid gap-3", multiple ? "grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]" : "max-w-[30rem]")}>
+              {message.images.map((image, index) => (
+                <ImageTile
+                  key={image.jobId}
+                  image={image}
+                  startedAt={Date.parse(message.createdAt) || null}
+                  selectedJobId={selectedJobId}
+                  onSelectVersion={onSelectVersion}
+                  version={versions[index]}
+                >
+                  {multiple && <ReplyActions version={versions[index]} {...actions} />}
+                </ImageTile>
+              ))}
+            </div>
+            {hasPendingImage && (
+              <span className="text-xs text-muted-foreground">停止回覆不會取消已開始生成的圖片。</span>
+            )}
+          </div>
+        )}
 
         {message.content && <Markdown isAnimating={isResponding}>{message.content}</Markdown>}
-
         {memoryNotes.length > 0 && (
           <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
             <Brain className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -138,26 +156,7 @@ function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion 
             </div>
           </div>
         )}
-
-        {message.images.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap gap-2.5">
-              {message.images.map((image) => (
-                <ImageTile
-                  key={image.jobId}
-                  image={image}
-                  startedAt={Date.parse(message.createdAt) || null}
-                  selectedJobId={selectedJobId}
-                  onSelectVersion={onSelectVersion}
-                  getVersion={getVersion}
-                />
-              ))}
-            </div>
-            {hasPendingImage && (
-              <span className="text-xs text-muted-foreground">停止回覆不會取消已開始生成的圖片。</span>
-            )}
-          </div>
-        )}
+        <ReplyActions text={!isResponding && message.content} version={!multiple && versions[0]} {...actions} />
 
         {message.status === "interrupted" && !message.error && (
           <span className="text-xs text-muted-foreground">已停止回覆</span>
@@ -173,7 +172,6 @@ function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion 
   );
 }
 
-/** Scrollable chat log; image results appear as thumbnails that select a version. */
 export default function ChatThread({
   messages,
   hasOlderMessages,
@@ -182,6 +180,9 @@ export default function ChatThread({
   selectedJobId,
   onSelectVersion,
   getVersion,
+  onDownload,
+  onContinue,
+  onPreciseEdit,
   className,
 }) {
   if (isLoading) {
@@ -197,7 +198,7 @@ export default function ChatThread({
     <MessageScrollerProvider defaultScrollPosition="last-anchor">
       <MessageScroller className={cn("min-h-0 flex-1", className)}>
         <MessageScrollerViewport aria-label="對話內容">
-          <MessageScrollerContent className="gap-6 p-4">
+          <MessageScrollerContent className="gap-5 px-2 py-4 lg:px-4">
             {messages.length === 0 ? (
               <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
                 <MessageSquare className="size-10 text-muted-foreground" aria-hidden="true" />
@@ -233,6 +234,7 @@ export default function ChatThread({
                         selectedJobId={selectedJobId}
                         onSelectVersion={onSelectVersion}
                         getVersion={getVersion}
+                        actions={{ onDownload, onContinue, onPreciseEdit }}
                       />
                     )}
                   </MessageScrollerItem>

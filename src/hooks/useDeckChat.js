@@ -7,7 +7,7 @@ import { uploadFile } from "../services/storageService";
 
 export const isDeckWorkActive = (item) => item?.status === "queued" || item?.status === "processing";
 
-export default function useDeckChat() {
+export default function useDeckChat({ enabled, poll }) {
   const [chat, setChat] = useState(null);
   const [loading, setLoading] = useState(true);
   const [action, setAction] = useState(null);
@@ -36,6 +36,7 @@ export default function useDeckChat() {
   }, []);
 
   useEffect(() => {
+    if (!enabled && !pending) return;
     const controller = new AbortController();
     let timer;
     const tick = async () => {
@@ -49,7 +50,7 @@ export default function useDeckChat() {
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
-          timer = setTimeout(tick, pending ? 1800 : 6000);
+          if (poll || pending) timer = setTimeout(tick, pending ? 1800 : 6000);
         }
       }
     };
@@ -58,7 +59,7 @@ export default function useDeckChat() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [fetchCurrent, pending]);
+  }, [enabled, fetchCurrent, pending, poll]);
 
   const run = async (label, input, perform) => {
     if (busy.current) return false;

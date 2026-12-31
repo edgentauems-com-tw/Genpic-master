@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { AnimatePresence } from "motion/react";
-import { MoreHorizontal, SquarePen, Trash2, X } from "@/components/icons/lucideControls";
+import { X } from "@/components/icons/lucideControls";
 import { AlertCircle } from "@/components/icons/lucideStatus";
-import { Brain, Image as ImageIcon } from "@/components/icons/lucideContent";
+import { Brain } from "@/components/icons/lucideContent";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,23 +14,19 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import ImagePreview from "@/components/create/ImagePreview";
 import MobileResultView from "@/components/create/MobileResultView";
+import CreateWorkspaceShell, { CREATE_ICON_BUTTON, CreateConversationMenu } from "@/components/create/CreateWorkspaceShell";
 import PreciseEditor from "@/components/edit/PreciseEditor";
 import VersionStrip from "@/components/create/VersionStrip";
 import { getImageQualityError } from "@/lib/imageModel";
 import { cn } from "@/lib/utils";
 import useElapsedSeconds from "@/hooks/useElapsedSeconds";
+import useCreateCanvas from "@/hooks/useCreateCanvas";
 import { apiGetBlob } from "@/services/apiClient";
 import { getGenerationStatus } from "@/utils/generationProgress";
 import ChatComposer from "./ChatComposer";
-import ChatHistory from "./ChatHistory";
 import ChatMemoryDialog from "./ChatMemoryDialog";
 import ChatStartView from "./ChatStartView";
 import ChatThread from "./ChatThread";
@@ -43,22 +38,19 @@ const SAVE_STATUS_LABELS = {
   error: "儲存失敗",
 };
 
-/**
- * Chat-to-image workspace. With no conversation it shows a centered composer
- * above the user's recent images; otherwise the conversation sits in a narrow
- * column beside a canvas with the selected version (full-screen on phones).
- */
 export default function ChatWorkspace({
   chat,
   savedStyles,
   templates,
   historyItems,
+  historyLoading,
+  historyError,
   imageModelConfig,
   modelSetupError,
   user,
-  isMobileLayout,
-  mobileHeaderActions,
+  layout,
 }) {
+  const { isMobile } = layout;
   const composerRef = useRef(null);
   const [showMobilePreview, setShowMobilePreview] = useState(false);
   const [isMemoryOpen, setIsMemoryOpen] = useState(false);
@@ -77,17 +69,28 @@ export default function ChatWorkspace({
     Boolean(selectedVersion) &&
     Boolean(pendingImage?.images.some((image) => image.action === "refine" && image.status !== "succeeded" && image.status !== "failed"));
   const generatedImage = selectedVersion?.imageUrl || null;
+  const isBusy = Boolean(chat.sending);
+  const hasImage = Boolean(generatedImage || pendingImage);
+  const isStart = !chat.chat && chat.messages.length === 0 && !chat.isLoadingChat;
+  const canvas = useCreateCanvas({
+    layout, hasContent: hasImage && !chat.isLoadingChat, sessionKey: chat.chat?.id,
+    autoOpen: false, busy: isBusy,
+  });
+  const openPreview = () => {
+    if (isMobile) setShowMobilePreview(true);
+    else canvas.show();
+  };
 
   const handleSelectVersion = (jobId) => {
     chat.selectVersion(jobId);
-    if (isMobileLayout) setShowMobilePreview(true);
+    openPreview();
   };
 
-  const handleDownload = async () => {
-    if (!selectedVersion) return;
+  const handleDownload = async (version) => {
+    if (!version) return;
     setDownloadError("");
     try {
-      const blob = await apiGetBlob(selectedVersion.imageUrl);
+      const blob = await apiGetBlob(version.imageUrl);
       const href = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = href;
@@ -115,7 +118,7 @@ export default function ChatWorkspace({
       aspectRatio={settings.aspectRatio}
       generationStatus={getGenerationStatus({ elapsedSeconds })}
       promptSummary={pendingImage?.content || ""}
-      onDownload={handleDownload}
+      onDownload={() => handleDownload(selectedVersion)}
       user={user}
       versionRows={chat.versionRows}
       activeVersionId={chat.selectedJobId}
@@ -126,79 +129,24 @@ export default function ChatWorkspace({
     />
   );
 
-  const isBusy = Boolean(chat.sending);
-  const hasImage = Boolean(generatedImage || pendingImage);
-  const isStart = !chat.chat && chat.messages.length === 0 && !chat.isLoadingChat;
-  const history = (triggerClassName) => (
-    <ChatHistory
-      triggerClassName={triggerClassName}
-      chats={chat.chats}
-      activeChatId={chat.chat?.id || null}
-      hasMore={chat.hasMoreChats}
-      isLoading={chat.isLoadingChats}
-      onOpen={chat.openChat}
-      onLoadMore={chat.loadMoreChats}
-    />
-  );
-
   const handleContinue = (item) => {
     void composerRef.current?.attachImageUrl(item.imageUrl, `history-${item.id}`);
   };
 
-  const mobileActions = (
-    <>
-      {hasImage && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-10 rounded-full"
-          aria-label="查看圖片"
-          onClick={() => setShowMobilePreview(true)}
-        >
-          <ImageIcon className="icon-md" aria-hidden="true" />
-        </Button>
-      )}
-      {history()}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-10 rounded-full"
-        aria-label="新對話"
-        onClick={() => void chat.startNewChat()}
-        disabled={!chat.chat || isBusy}
-      >
-        <SquarePen className="icon-md" aria-hidden="true" />
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-10 rounded-full" aria-label="更多對話選項">
-            <MoreHorizontal className="icon-md" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuItem onSelect={() => setIsMemoryOpen(true)}>
-            <Brain className="size-4" aria-hidden="true" />
-            偏好記憶
-          </DropdownMenuItem>
-          {chat.chat && (
-            <DropdownMenuItem variant="destructive" disabled={isBusy} onSelect={() => setIsDeleteOpen(true)}>
-              <Trash2 className="size-4" aria-hidden="true" />
-              刪除對話
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+  const moreActions = (
+    <CreateConversationMenu label="更多對話選項" busy={isBusy || chat.isLoadingChat}
+      onNew={chat.chat && (() => void chat.startNewChat())}
+      onDelete={chat.chat && (() => setIsDeleteOpen(true))}>
+      <DropdownMenuItem onSelect={() => setIsMemoryOpen(true)}>
+        <Brain className="size-4" aria-hidden="true" />偏好記憶
+      </DropdownMenuItem>
+    </CreateConversationMenu>
   );
 
-  const iconButtonClass = "size-9 rounded-full text-muted-foreground hover:text-foreground";
-  const desktopActions = (
-    <>
-      <Button variant="ghost" size="icon" className={iconButtonClass} aria-label="偏好記憶" onClick={() => setIsMemoryOpen(true)}>
-        <Brain className="size-4" aria-hidden="true" />
-      </Button>
-      {history(iconButtonClass)}
-    </>
+  const memoryAction = (
+    <Button variant="ghost" size="icon" className={CREATE_ICON_BUTTON} aria-label="偏好記憶" onClick={() => setIsMemoryOpen(true)}>
+      <Brain className="size-4" aria-hidden="true" />
+    </Button>
   );
 
   const errorBanner = errorMessage && (
@@ -222,8 +170,9 @@ export default function ChatWorkspace({
   const composer = (
     <ChatComposer
       ref={composerRef}
-      className={isStart ? undefined : "shrink-0 px-3 pb-3 pt-1 lg:px-1 lg:pb-1"}
-      placeholder={isStart ? "描述想要的畫面，例如「把 Q3 營運報告做成一張資訊圖表」" : "告訴 AI 要怎麼修改…"}
+      compact={!isStart}
+      className={isStart ? undefined : "shrink-0 pt-1"}
+      placeholder={isStart ? "寫下主題、風格或要放進畫面裡的文字。" : selectedVersion ? "想怎麼修改？" : "想畫什麼？"}
       draft={chat.draft}
       onDraftChange={chat.setDraft}
       onSend={chat.send}
@@ -233,7 +182,7 @@ export default function ChatWorkspace({
       onAttachmentChange={chat.setAttachment}
       style={chat.style}
       onStyleChange={chat.setStyle}
-      hasSelectedVersion={Boolean(selectedVersion)}
+      selectedVersion={selectedVersion}
       onClearSelectedVersion={() => chat.selectVersion(null)}
       settings={settings}
       onSettingsChange={chat.updateSettings}
@@ -247,22 +196,9 @@ export default function ChatWorkspace({
   );
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col lg:px-2 lg:pb-2">
-      {isMobileLayout ? (
-        <>
-          {mobileHeaderActions && createPortal(mobileActions, mobileHeaderActions)}
-          {chat.saveStatus === "error" && (
-            <p role="alert" className="shrink-0 px-4 pt-2 text-xs text-destructive">
-              {SAVE_STATUS_LABELS.error}
-            </p>
-          )}
-        </>
-      ) : (
-        isStart && <div className="absolute right-4 top-2 z-10 flex items-center gap-0.5">{desktopActions}</div>
-      )}
-
-      <ChatMemoryDialog open={isMemoryOpen} onOpenChange={setIsMemoryOpen} />
-      <AlertDialog open={isDeleteOpen && Boolean(chat.chat)} onOpenChange={setIsDeleteOpen}>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <ChatMemoryDialog open={layout.active && isMemoryOpen} onOpenChange={setIsMemoryOpen} />
+      <AlertDialog open={layout.active && isDeleteOpen && Boolean(chat.chat)} onOpenChange={setIsDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>刪除這段對話？</AlertDialogTitle>
@@ -278,81 +214,53 @@ export default function ChatWorkspace({
       </AlertDialog>
 
       {isStart ? (
-        <ChatStartView historyItems={historyItems} onContinue={handleContinue}>
+        <ChatStartView layout={layout} historyItems={historyItems} historyLoading={historyLoading} historyError={historyError}
+          onContinue={handleContinue} tools={memoryAction} mobileActions={moreActions}
+          hasDraft={Boolean(chat.draft.trim())} onSuggest={(text) => { chat.setDraft(text); composerRef.current?.focus(); }}>
           {errorBanner && <div className="mb-3">{errorBanner}</div>}
           {composer}
         </ChatStartView>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-2">
-          <section aria-label="對話創作" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            {!isMobileLayout && (
-              <header className="flex shrink-0 items-center gap-0.5 py-1 pl-3 pr-1">
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-sm font-semibold">{chat.chat?.title || "新對話"}</h2>
-                  {chat.chat && (
-                    <p
-                      className={cn("text-[11px]", chat.saveStatus === "error" ? "text-destructive" : "text-muted-foreground")}
-                      aria-live="polite"
-                    >
-                      {SAVE_STATUS_LABELS[chat.saveStatus]}
-                    </p>
-                  )}
-                </div>
-                {desktopActions}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={iconButtonClass}
-                  aria-label="新對話"
-                  onClick={() => void chat.startNewChat()}
-                  disabled={!chat.chat || isBusy}
-                >
-                  <SquarePen className="size-4" aria-hidden="true" />
-                </Button>
-                {chat.chat && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={iconButtonClass}
-                    aria-label="刪除對話"
-                    disabled={isBusy}
-                    onClick={() => setIsDeleteOpen(true)}
-                  >
-                    <Trash2 className="size-4" aria-hidden="true" />
-                  </Button>
-                )}
-              </header>
-            )}
-
-            {errorBanner && <div className="mx-3 mt-2 lg:mx-1">{errorBanner}</div>}
-
-            <ChatThread
-              className="flex-1"
-              messages={chat.messages}
-              hasOlderMessages={chat.hasOlderMessages}
-              onLoadOlder={chat.loadOlderMessages}
-              isLoading={chat.isLoadingChat}
-              selectedJobId={chat.selectedJobId}
-              onSelectVersion={handleSelectVersion}
-              getVersion={chat.getVersion}
-            />
-
-            {composer}
-          </section>
-
-          {!isMobileLayout && (
-            <section
-              aria-label="圖片預覽"
-              className="relative flex min-h-0 flex-col border-l border-border bg-dot-grid bg-size-[20px_20px] lg:-mb-2 lg:-ml-2 lg:-mr-2"
-            >
-              {preview}
-            </section>
+        <CreateWorkspaceShell layout={layout} label="圖片對話" title={chat.chat?.title || "新對話"}
+          status={chat.chat && (
+            <p className={cn("text-[11px]", chat.saveStatus === "error" ? "text-destructive" : "text-muted-foreground")} aria-live="polite">
+              {SAVE_STATUS_LABELS[chat.saveStatus]}
+            </p>
           )}
-        </div>
+          canvas={preview} canvasLabel="圖片預覽" canvasOpen={canvas.open} canvasAnimate={canvas.animate} onCloseCanvas={canvas.hide}
+          actions={moreActions} previewLabel="查看圖片" onOpenCanvas={hasImage && !chat.isLoadingChat && openPreview}>
+          {isMobile && chat.saveStatus === "error" && (
+            <p role="alert" className="px-1 pt-2 text-xs text-destructive">{SAVE_STATUS_LABELS.error}</p>
+          )}
+
+          {errorBanner && <div className="mx-3 mt-2 lg:mx-1">{errorBanner}</div>}
+
+          <ChatThread
+            className="flex-1"
+            messages={chat.messages}
+            hasOlderMessages={chat.hasOlderMessages}
+            onLoadOlder={chat.loadOlderMessages}
+            isLoading={chat.isLoadingChat}
+            selectedJobId={chat.selectedJobId}
+            onSelectVersion={handleSelectVersion}
+            getVersion={chat.getVersion}
+            onDownload={handleDownload}
+            onContinue={(id) => {
+              chat.selectVersion(id);
+              composerRef.current?.focus();
+            }}
+            onPreciseEdit={!isBusy && !pendingImage ? (id) => {
+              chat.selectVersion(id);
+              setIsPreciseEditOpen(true);
+            } : undefined}
+          />
+
+          {composer}
+        </CreateWorkspaceShell>
       )}
 
       <AnimatePresence>
-        {isMobileLayout && showMobilePreview && (generatedImage || pendingImage) && (
+        {layout.active && isMobile && showMobilePreview && hasImage && (
           <MobileResultView key="chat-mobile-result" onClose={() => setShowMobilePreview(false)}>
             <div className="p-3">{preview}</div>
           </MobileResultView>
@@ -360,7 +268,7 @@ export default function ChatWorkspace({
       </AnimatePresence>
 
       <AnimatePresence>
-        {isPreciseEditOpen && selectedVersion && (
+        {layout.active && isPreciseEditOpen && selectedVersion && (
           <PreciseEditor
             key="chat-precise-editor"
             imageUrl={selectedVersion.imageUrl}

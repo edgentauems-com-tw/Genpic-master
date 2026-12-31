@@ -3,7 +3,8 @@ import WebSearches from "@/components/chat/WebSearches";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message";
-import { FileText, Presentation } from "@/components/icons/lucideContent";
+import { FileText } from "@/components/icons/lucideContent";
+import { ArrowRight } from "@/components/icons/lucideControls";
 import { isDeckWorkActive } from "@/hooks/useDeckChat";
 
 const starters = [
@@ -12,27 +13,20 @@ const starters = [
   { label: "教學簡報", prompt: "幫我規劃一份給初學者的教學簡報，包含範例和練習。" },
 ];
 
-export function DeckChatWelcome({ onSuggest, disabled }) {
+export function DeckChatSuggestions({ onSuggest, disabled }) {
   return (
-    <div className="flex flex-col items-start justify-center gap-3 px-1 py-5 text-left lg:py-8">
-      <div className="grid size-12 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
-        <Presentation className="size-6" aria-hidden="true" />
-      </div>
-      <div className="space-y-2">
-        <h2 className="text-xl font-semibold leading-tight tracking-tight">想做什麼簡報？</h2>
-        <p className="max-w-[28ch] text-sm leading-relaxed text-muted-foreground">
-          描述主題與聽眾，或附上參考文件。頁數、用途與風格由 AI 依內容決定，確認大綱後再生成 PowerPoint。
-        </p>
-      </div>
-      <div role="group" aria-label="簡報起始建議"
-        className="mt-2 flex max-w-full scroll-fade-x scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
+    <div className="space-y-2">
+      <h2 className="text-xs font-semibold text-muted-foreground">建議起點</h2>
+      <div role="group" aria-label="簡報起始建議" className="grid gap-2">
         {starters.map(({ label, prompt }) => (
-          <Button key={label} type="button" variant="outline" size="sm" disabled={disabled}
-            className="h-10 shrink-0 rounded-full bg-card px-3" onClick={() => onSuggest(prompt)}>
+          <Button key={label} type="button" data-prompt-suggestion variant="outline" size="sm" disabled={disabled}
+            className="h-11 justify-between rounded-xl bg-card px-3 text-[13px]" onClick={() => onSuggest(prompt)}>
             {label}
+            <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
           </Button>
         ))}
       </div>
+      <p className="text-xs text-muted-foreground">確認大綱後再生成 PowerPoint。</p>
     </div>
   );
 }
@@ -43,8 +37,8 @@ export function DeckChatTurn({ turn, onRetry, disabled }) {
     <div className="space-y-4">
       <Message align="end">
         <MessageContent>
-          <Bubble align="end" variant="tinted" className="max-w-[92%]">
-            <BubbleContent className="rounded-2xl rounded-br-md px-4 py-3">
+          <Bubble align="end" variant="muted" className="max-w-[92%]">
+            <BubbleContent className="px-4">
               <p className="whitespace-pre-wrap">{turn.text || (turn.file_name ? "使用參考文件" : "更新簡報規劃")}</p>
               {turn.file_name && (
                 <p className="mt-2 flex items-center gap-2 break-all border-t border-primary/15 pt-2 text-xs text-muted-foreground">

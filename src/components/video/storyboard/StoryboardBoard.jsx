@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Plus, X } from "@/components/icons/lucideControls";
+import { Play, Plus } from "@/components/icons/lucideControls";
 import { Clapperboard } from "@/components/icons/lucideContent";
 import { Loader2 } from "@/components/icons/lucideStatus";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export default function StoryboardBoard({
   canGenerate,
   generateBlocker,
   onGenerate,
-  onClose,
+  onReturnToVideo,
 }) {
   const [showCompiled, setShowCompiled] = useState(false);
   const { board, pending, inspection, progress } = storyboard;
@@ -81,9 +81,11 @@ export default function StoryboardBoard({
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shots.length} 幕 · {seconds} 秒</span>
         <div className="ml-auto flex items-center gap-1.5">
           <StatusPill tone={status.tone}>{status.label}</StatusPill>
-          <Button type="button" variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="關閉分鏡板">
-            <X aria-hidden="true" />
-          </Button>
+          {onReturnToVideo && (
+            <Button type="button" variant="ghost" size="sm" onClick={onReturnToVideo}>
+              <Play className="size-4" aria-hidden="true" />查看影片
+            </Button>
+          )}
         </div>
       </header>
 

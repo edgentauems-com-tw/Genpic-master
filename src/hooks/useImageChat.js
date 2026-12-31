@@ -42,6 +42,7 @@ export default function useImageChat({ enabled, initialSettings }) {
   const [chats, setChats] = useState([]);
   const [chatsCursor, setChatsCursor] = useState(null);
   const [isLoadingChats, setIsLoadingChats] = useState(false);
+  const [chatsError, setChatsError] = useState("");
   const [chat, setChat] = useState(null);
   const [messages, setMessages] = useState([]);
   const [nextBefore, setNextBefore] = useState(null);
@@ -221,12 +222,13 @@ export default function useImageChat({ enabled, initialSettings }) {
 
   const loadChats = useCallback(async ({ more = false } = {}) => {
     setIsLoadingChats(true);
+    setChatsError("");
     try {
       const page = await chatApi.listChats({ cursor: more ? chatsCursor : undefined });
       setChats((current) => (more ? [...current, ...page.items] : page.items));
       setChatsCursor(page.nextCursor);
     } catch (err) {
-      setError(err.message || "無法載入對話紀錄");
+      setChatsError(err.message || "無法載入對話紀錄");
     } finally {
       setIsLoadingChats(false);
     }
@@ -549,6 +551,7 @@ export default function useImageChat({ enabled, initialSettings }) {
     chats,
     hasMoreChats: Boolean(chatsCursor),
     isLoadingChats,
+    chatsError,
     loadMoreChats: () => loadChats({ more: true }),
     chat,
     messages,

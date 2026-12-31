@@ -52,9 +52,9 @@ function LoginLoadingState() {
     return (
         <main className="login-light-theme relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[#83cbea] px-5 py-12 text-foreground sm:px-8">
             <LoginShaderBackground />
-            <section className="login-glass-panel relative z-10 w-full max-w-[27rem] rounded-2xl p-7 sm:p-9">
+            <section className="login-glass-panel relative z-10 w-full max-w-[27rem] rounded-2xl p-6 sm:p-8">
                 <div
-                    className="space-y-7"
+                    className="space-y-6"
                     role="status"
                     aria-label="正在確認登入狀態"
                 >
@@ -112,10 +112,10 @@ export default function LoginPage() {
         <main className="login-light-theme relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[#83cbea] px-5 py-12 text-foreground sm:px-8">
             <LoginShaderBackground />
 
-            <section className="login-glass-panel relative z-10 w-full max-w-[27rem] rounded-2xl p-7 animate-in fade-in-0 zoom-in-95 duration-500 motion-reduce:animate-none sm:p-9" aria-labelledby="login-title">
-                <div className="mb-8">
-                    <div className="mb-5 flex items-center gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+            <section className="login-glass-panel relative z-10 w-full max-w-[27rem] rounded-2xl p-6 animate-in fade-in-0 zoom-in-95 duration-500 motion-reduce:animate-none sm:p-8" aria-labelledby="login-title">
+                <div className="mb-6">
+                    <div className="mb-6 flex items-center gap-3">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                             <PixoraMark className="h-7 w-7" title="Pixora" />
                         </div>
                         <div>
@@ -164,9 +164,9 @@ export default function LoginPage() {
                     />
                 </div>
 
-                <div className="mt-8 flex items-start gap-2.5 border-t border-border pt-5 text-xs leading-5 text-muted-foreground">
-                    <Lock className="icon-sm mt-0.5" />
-                    <p>登入流程由 Microsoft Entra ID 或 Google 安全驗證。</p>
+                <div className="mt-6 flex items-start gap-2 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
+                    <Lock className="icon-sm mt-0.5 shrink-0" aria-hidden="true" />
+                    <p className="text-balance">由 Microsoft Entra ID 或 Google 驗證身分。</p>
                 </div>
             </section>
         </main>

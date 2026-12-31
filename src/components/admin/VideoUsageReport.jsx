@@ -15,14 +15,18 @@ const defaultFilters = () => {
   const now = Date.now();
   return { userId: "", modelKey: "", from: day.format(now - 29 * 86_400_000), to: day.format(now) };
 };
-const fieldClass = "grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground";
-const columns = ["使用者", "模型識別碼", "模式", "解析度", "單段秒數", "音訊", "角色參考圖", "成功段數", "生成秒數", "每秒單價", "估算成本"];
+const fieldClass = "grid min-w-0 gap-1 text-xs font-medium text-muted-foreground [&_input]:h-11 [&_input]:min-w-0 [&_input]:text-base [&_input]:text-foreground lg:[&_input]:h-9 lg:[&_input]:text-sm";
+const columns = [
+  "使用者", "模型識別碼", "模式", "解析度", { label: "單段秒數", align: "right" }, "音訊", "角色參考圖",
+  { label: "成功段數", align: "right" }, { label: "生成秒數", align: "right" },
+  { label: "每秒單價", align: "right" }, { label: "估算成本", align: "right" },
+];
 
 function Metric({ label, value, note }) {
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 break-words text-xl font-semibold tabular-nums">{value}</dd>
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground lg:text-sm">{label}</dt>
+      <dd className="mt-1 wrap-anywhere text-[clamp(1.125rem,2vw,1.625rem)] font-semibold tabular-nums">{value}</dd>
       <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>
     </div>
   );
@@ -49,17 +53,20 @@ export default function VideoUsageReport({ users, models, loadingUsers }) {
     ...models.map((model) => [model.modelKey, model.label]),
   ]);
   return (
-    <section aria-labelledby="video-usage-title" className="space-y-5">
+    <section aria-labelledby="video-usage-title" className="space-y-4">
       <div>
-        <h2 id="video-usage-title" className="text-xl font-semibold">影片用量與成本</h2>
+        <h2 id="video-usage-title" className="text-[1.25rem] font-semibold lg:text-lg">影片用量與成本</h2>
         <p className="mt-1 text-sm text-muted-foreground">依工作完成日統計（台灣時間）。金額按模型目錄目前的美元單價估算，並非帳單。</p>
       </div>
-      <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+      <form className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] items-end gap-3 lg:grid-cols-[1.2fr_1fr_1fr_1fr_auto]" onSubmit={(event) => {
         event.preventDefault();
         setFilters({ ...draft, modelKey: draft.modelKey.trim() });
       }}>
-        <UserFilterSelect label="使用者" users={users} value={draft.userId} disabled={loadingUsers}
-          allLabel="全部使用者" onChange={(value) => update("userId", value)} />
+        <div className={fieldClass}>
+          <span aria-hidden="true">使用者</span>
+          <UserFilterSelect label="使用者" users={users} value={draft.userId} disabled={loadingUsers}
+            allLabel="全部使用者" onChange={(value) => update("userId", value)} showLabel={false} />
+        </div>
         <label className={fieldClass}>模型識別碼
           <Input list="usage-models" placeholder="全部模型" maxLength={128} value={draft.modelKey}
             onChange={(event) => update("modelKey", event.target.value)} />
@@ -73,12 +80,12 @@ export default function VideoUsageReport({ users, models, loadingUsers }) {
         <label className={fieldClass}>結束日期
           <Input type="date" min={draft.from || undefined} value={draft.to} onChange={(event) => update("to", event.target.value)} />
         </label>
-        <Button type="submit">套用篩選</Button>
+        <Button type="submit" className="h-11 max-lg:col-span-full lg:h-9">套用篩選</Button>
       </form>
       {result?.filters !== filters ? <p role="status">正在載入影片用量…</p> :
         result.error ? <p role="alert" className="text-sm text-destructive">{result.error}</p> : (
         <>
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4 lg:grid-cols-4 lg:gap-6">
             <Metric label="成功生成" value={`${number.format(report.generatedSeconds)} 秒`} note="僅計實際生成，不含沿用分段" />
             <Metric label={report.unpricedSeconds ? "已定價部分估算" : "生成成本估算"}
               value={report.knownCostUsd == null ? "未定價" : usd.format(report.knownCostUsd)}
@@ -93,19 +100,22 @@ export default function VideoUsageReport({ users, models, loadingUsers }) {
           </dl>
           <div className="space-y-2">
             <h3 className="font-semibold">生成明細</h3>
-            <AdminTable columns={columns} minWidth="min-w-[960px]" isEmpty={!report.rows.length} emptyMessage="篩選範圍內沒有成功生成的分段。">
+            <AdminTable columns={columns} isEmpty={!report.rows.length} emptyMessage="篩選範圍內沒有成功生成的分段。">
               {report.rows.map((row) => (
                 <tr key={JSON.stringify([row.userId, row.modelKey, row.mode, row.resolution, row.durationSeconds, row.generateAudio, row.usedElements])}
-                  className="[&>td]:whitespace-nowrap [&>td]:px-4 [&>td]:py-3 [&>td]:tabular-nums">
-                  <td><span>{row.displayName}</span>{row.videoUnlimited && <Badge variant="secondary" className="ml-2">不限額</Badge>}
+                  className="tabular-nums lg:[&>td:not(:first-child)]:whitespace-nowrap">
+                  <td className="col-span-full"><span>{row.displayName}</span>{row.videoUnlimited && <Badge variant="secondary" className="ml-2">不限額</Badge>}
                     <span className="block text-xs text-muted-foreground">{row.email}</span></td>
-                  <td>{row.modelKey}</td><td>{row.mode === "i2v" ? "圖生影片" : "文生影片"}</td>
-                  <td>{row.resolution || "—"}</td>
-                  <td>{row.durationSeconds}</td><td>{row.generateAudio ? "開啟" : "關閉"}</td>
-                  <td>{row.usedElements == null ? "未記錄" : row.usedElements ? "使用" : "未使用"}</td>
-                  <td>{number.format(row.jobCount)}</td><td>{number.format(row.generatedSeconds)}</td>
-                  <td>{row.pricePerSecondUsd == null ? "未定價" : usd.format(row.pricePerSecondUsd)}</td>
-                  <td>{row.estimatedCostUsd == null ? "未定價" : usd.format(row.estimatedCostUsd)}</td>
+                  <td data-label="模型識別碼">{row.modelKey}</td>
+                  <td data-label="模式">{row.mode === "i2v" ? "圖生影片" : "文生影片"}</td>
+                  <td data-label="解析度">{row.resolution || "—"}</td>
+                  <td data-label="單段秒數" className="lg:text-right">{row.durationSeconds}</td>
+                  <td data-label="音訊">{row.generateAudio ? "開啟" : "關閉"}</td>
+                  <td data-label="角色參考圖">{row.usedElements == null ? "未記錄" : row.usedElements ? "使用" : "未使用"}</td>
+                  <td data-label="成功段數" className="lg:text-right">{number.format(row.jobCount)}</td>
+                  <td data-label="生成秒數" className="lg:text-right">{number.format(row.generatedSeconds)}</td>
+                  <td data-label="每秒單價" className="lg:text-right">{row.pricePerSecondUsd == null ? "未定價" : usd.format(row.pricePerSecondUsd)}</td>
+                  <td data-label="估算成本" className="lg:text-right">{row.estimatedCostUsd == null ? "未定價" : usd.format(row.estimatedCostUsd)}</td>
                 </tr>
               ))}
             </AdminTable>

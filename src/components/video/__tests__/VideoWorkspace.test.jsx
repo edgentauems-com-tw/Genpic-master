@@ -39,7 +39,12 @@ vi.mock("@/hooks/useVideoStoryboard", () => ({
   }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const layout = { mode: "video", active: true, isMobile: false, reportWorkspace: vi.fn() };
 
 const KLING = {
   modelKey: "fal-kling-v3-pro",
@@ -89,10 +94,11 @@ const createSessions = (initialState = null) => ({
   remove: vi.fn(),
 });
 
-describe("VideoWorkspace default model", () => {
+describe("VideoWorkspace", () => {
   it("selects MiniMax by default even when Kling is listed first", () => {
     render(
       <VideoWorkspace
+        layout={layout}
         models={[KLING, MINIMAX]}
         settings={{ remainingQuota: 5 }}
         sessions={createSessions()}
@@ -103,9 +109,29 @@ describe("VideoWorkspace default model", () => {
     expect(screen.getByRole("button", { name: "影片設定：5 秒 · 16:9 · 768P" })).toBeInTheDocument();
   });
 
+  it("waits for history before offering video examples and only shows past videos", () => {
+    vi.stubGlobal("IntersectionObserver", class {
+      observe() {}
+      disconnect() {}
+    });
+    const props = { layout, models: [MINIMAX], settings: { remainingQuota: 5 }, sessions: createSessions() };
+    const image = { id: "picture", imageUrl: "picture.png", userScript: "靜態圖片" };
+    const video = { id: "video", videoProjectId: "v1", userScript: "旅遊短片" };
+    const { rerender } = render(<VideoWorkspace {...props} historyLoading />);
+    expect(screen.queryByRole("heading", { name: "提示詞範例" })).toBeNull();
+
+    rerender(<VideoWorkspace {...props} historyItems={[image]} />);
+    expect(screen.getByRole("heading", { name: "提示詞範例" })).toBeVisible();
+    rerender(<VideoWorkspace {...props} historyItems={[video, image]} />);
+    expect(screen.getByRole("button", { name: "旅遊短片" })).toBeVisible();
+    expect(screen.queryByText("靜態圖片")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "提示詞範例" })).toBeNull();
+  });
+
   it("preserves the saved model when restoring a session", () => {
     render(
       <VideoWorkspace
+        layout={layout}
         models={[KLING, MINIMAX]}
         settings={{ remainingQuota: 5 }}
         sessions={createSessions({
@@ -124,6 +150,7 @@ describe("VideoWorkspace default model", () => {
   it("falls back to the first available model when MiniMax is not enabled", () => {
     render(
       <VideoWorkspace
+        layout={layout}
         models={[KLING]}
         settings={{ remainingQuota: 5 }}
         sessions={createSessions()}

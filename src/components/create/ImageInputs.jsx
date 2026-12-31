@@ -18,23 +18,6 @@ const readMergeNoticeSeen = () => {
   }
 };
 
-function SlotHeader({ index, title, description }) {
-  return (
-    <div className="space-y-0.5">
-      <h3 className="flex items-center gap-2 text-xs font-semibold text-foreground">
-        <span
-          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground"
-          aria-hidden="true"
-        >
-          {index}
-        </span>
-        {title}
-      </h3>
-      <p className="text-xs text-muted-foreground">{description}</p>
-    </div>
-  );
-}
-
 /**
  * 快速創作的圖片輸入：內容圖（附圖）與風格參考圖並列，共用同一個上傳格。
  * 內容圖決定生成或轉換的用途；風格參考圖只用來分析畫風，不當內容參考。
@@ -70,23 +53,23 @@ export default function ImageInputs({
   return (
     <Card className="rounded-none border-0 bg-transparent shadow-none lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:shadow-sm">
       <CardContent className="space-y-4 px-0 py-4 lg:p-4">
-        <div className="space-y-0.5">
+        <div className="space-y-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Image className="icon-sm text-primary" aria-hidden="true" />
             圖片
             <span className="text-xs font-normal text-muted-foreground">選填</span>
           </h2>
           <p className="hidden text-xs text-muted-foreground lg:block">
-            內容圖可參考、修改、換背景或取出元素；風格圖只學畫風。兩者可同時使用，都能拖放或貼上。
+            可同時使用兩張圖，也可以拖放或貼上圖片。
           </p>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           <div className="space-y-2">
-            <SlotHeader index={1} title="內容圖" description="要參考、修改、換背景的圖" />
+            {attachment && <h3 className="text-sm font-medium">內容圖</h3>}
             <ImageSlot
               title="上傳內容圖"
-              hint="點擊、拖放或貼上"
+              hint="參考構圖、修改圖片或換背景"
               fileLabel="選擇內容圖檔案"
               removeLabel="移除內容圖"
               isUploading={isUploadingAttachment}
@@ -106,10 +89,10 @@ export default function ImageInputs({
           </div>
 
           <div className="space-y-2">
-            <SlotHeader index={2} title="風格圖" description="只學畫風，不會當成內容；可分析並收藏" />
+            {styleReferencePreview && <h3 className="text-sm font-medium">風格圖</h3>}
             <ImageSlot
               title="上傳風格圖"
-              hint="點擊、拖放或貼上"
+              hint="只參考畫風，可分析並收藏"
               fileLabel="選擇風格圖檔案"
               removeLabel="移除風格圖與分析結果"
               isUploading={isUploadingStyleReference}
@@ -150,9 +133,9 @@ export default function ImageInputs({
                     aria-checked={isSelected}
                     onClick={() => onPurposeChange(option.id)}
                     className={cn(
-                      "min-h-9 rounded-full border px-3 text-xs transition-colors duration-(--motion-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.97]",
+                      "min-h-11 rounded-lg border px-3 text-sm transition-colors duration-(--motion-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.97] lg:min-h-9",
                       isSelected
-                        ? "border-primary bg-primary/10 font-semibold text-primary"
+                        ? "border-primary bg-primary/10 font-semibold text-primary inset-ring-1 inset-ring-primary"
                         : "border-border text-muted-foreground hover:bg-muted"
                     )}
                   >

@@ -43,13 +43,11 @@ describe("ImageInputs", () => {
   beforeEach(() => localStorage.clear());
   afterEach(cleanup);
 
-  it("shows both slots and only enables the current result when one exists", () => {
+  it("shows both slots without reuse actions before a result exists", () => {
     renderInputs();
     expect(screen.getByRole("button", { name: /上傳內容圖/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /上傳風格圖/ })).toBeEnabled();
-    for (const button of screen.getAllByRole("button", { name: "用目前結果" })) {
-      expect(button).toBeDisabled();
-    }
+    expect(screen.queryByRole("button", { name: "用目前結果" })).not.toBeInTheDocument();
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
     expect(screen.queryByText("分析區")).not.toBeInTheDocument();
   });

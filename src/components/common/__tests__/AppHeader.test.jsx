@@ -2,13 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AppHeader from "../AppHeader";
-import { FileText, Library, ImagePlus, SlidersHorizontal } from "@/components/icons/lucideContent";
+import { Library, ImagePlus, MessageSquare } from "@/components/icons/lucideContent";
 
 const tabs = [
   { id: "general", label: "快速創作", icon: ImagePlus },
-  { id: "document", label: "文件創作", icon: FileText },
+  { id: "create", label: "創作", icon: MessageSquare },
   { id: "library", label: "素材中心", icon: Library },
-  { id: "settings", label: "設定", icon: SlidersHorizontal },
 ];
 
 const user = { displayName: "Tony Lin", email: "tony@example.com" };
@@ -23,7 +22,7 @@ function renderHeader(props = {}) {
   render(
     <AppHeader
       tabs={tabs}
-      activeTab="document"
+      activeTab="create"
       user={user}
       isAdmin={false}
       isLoading={false}
@@ -41,7 +40,7 @@ describe("AppHeader", () => {
     const { onTabChange } = renderHeader();
     const nav = screen.getByRole("navigation", { name: "主要功能" });
 
-    expect(nav).toContainElement(screen.getByRole("button", { name: "文件創作", pressed: true }));
+    expect(nav).toContainElement(screen.getByRole("button", { name: "創作", pressed: true }));
     await userEvent.click(screen.getByRole("button", { name: "素材中心" }));
     expect(onTabChange).toHaveBeenCalledWith("library");
   });
@@ -62,7 +61,7 @@ describe("AppHeader", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "開啟選單" }));
     const drawer = screen.getByRole("dialog", { name: "主要功能" });
-    expect(drawer).toContainElement(screen.getByRole("button", { name: "文件創作", current: "page" }));
+    expect(drawer).toContainElement(screen.getByRole("button", { name: "創作", current: "page" }));
 
     await userEvent.click(within(drawer).getByRole("button", { name: "素材中心" }));
     await waitFor(() => expect(onTabChange).toHaveBeenCalledWith("library"));

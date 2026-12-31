@@ -96,7 +96,7 @@ export default function AiModelSettings() {
   return (
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
       <div className="flex min-h-9 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">左側指派各功能使用的模型，右側管理模型連線。選擇後立即儲存。</p>
+        <p className="text-sm text-muted-foreground">管理模型連線，並為各功能指派模型。變更指派後會立即儲存。</p>
         {notice && (
           <p
             key={notice.text}

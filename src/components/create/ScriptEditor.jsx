@@ -229,7 +229,7 @@ export default function ScriptEditor({
 
   return (
     <div className="lg:space-y-4">
-      <Card className="rounded-none border-0 bg-transparent shadow-none lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:shadow-md lg:ring-1 lg:ring-border/40">
+      <Card className="rounded-none border-0 bg-transparent shadow-none lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:shadow-sm">
         <CardContent className="space-y-3 px-0 pb-4 pt-1 lg:p-4">
           <div className="flex items-center justify-between gap-3 lg:items-start">
             <div className="min-w-0 space-y-1">
@@ -250,7 +250,7 @@ export default function ScriptEditor({
               size="sm"
               onClick={handleSmartOptimize}
               disabled={isOptimizing || !userScript?.trim()}
-              className="relative h-9 shrink-0 gap-1.5 rounded-lg border-primary/30 bg-background px-3 text-xs font-semibold text-primary shadow-sm after:absolute after:-inset-y-1 after:inset-x-0 hover:bg-primary/10 touch-manipulation"
+              className="h-11 shrink-0 gap-2 rounded-lg bg-background px-3 text-xs font-medium shadow-none touch-manipulation lg:h-9"
               title="使用 AI 自動豐富畫面細節與提示詞"
             >
               {isOptimizing ? (
@@ -308,7 +308,7 @@ export default function ScriptEditor({
             }}
             aria-describedby={contentHelpId}
             placeholder={placeholder}
-            className="min-h-[112px] resize-y rounded-xl border-input bg-background text-sm leading-relaxed shadow-inner focus-visible:border-primary/50 focus-visible:ring-primary/30 md:min-h-[140px]"
+            className="min-h-[112px] resize-y rounded-xl border-input bg-background text-base leading-relaxed shadow-none focus-visible:border-primary/50 focus-visible:ring-primary/30 lg:min-h-36 lg:text-sm"
           />
           {appliedFlash > 0 && (
             <M.span
@@ -325,17 +325,15 @@ export default function ScriptEditor({
 
           <PromptHints hints={promptHints} />
 
-          <div className="flex items-center justify-between gap-3 px-1 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-3">
-              <span className={cn(!isTransform && "hidden lg:inline")}>
-                {isTransform ? "結果會沿用內容圖比例。" : "建議先完成內容，再用圖片或風格補強。"}
-              </span>
+              {isTransform && <span>結果會沿用內容圖比例。</span>}
               {onGenerate && (
-                <span className="hidden items-center gap-1 sm:flex">
-                  <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">Ctrl</kbd>
-                  <span className="text-[10px]">+</span>
-                  <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">Enter</kbd>
-                  <span className="text-[10px] text-muted-foreground/70">生圖</span>
+                <span className="hidden items-center gap-1 lg:pointer-fine:flex">
+                  <kbd className="rounded border border-border bg-muted px-1 py-0.5">Ctrl</kbd>
+                  +
+                  <kbd className="rounded border border-border bg-muted px-1 py-0.5">Enter</kbd>
+                  生成圖片
                 </span>
               )}
             </span>
@@ -343,16 +341,16 @@ export default function ScriptEditor({
           </div>
 
           {!isTransform && (
-          <div className="space-y-1.5 lg:rounded-xl lg:border lg:border-border/60 lg:bg-muted/30 lg:px-3 lg:py-2.5">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span id={purposeLabelId} className="text-xs font-semibold text-foreground">
+              <span id={purposeLabelId} className="text-sm font-medium text-foreground">
                 畫面用途
               </span>
-              <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground lg:inline">
+              <span className="hidden min-w-0 text-xs text-muted-foreground lg:inline">
                 {activePurpose.description}
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={purposeLabelId}>
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby={purposeLabelId}>
               {IMAGE_PURPOSE_OPTIONS.map((option) => {
                 const isSelected = activePurpose.id === option.id;
 
@@ -366,9 +364,9 @@ export default function ScriptEditor({
                     }}
                     aria-pressed={isSelected}
                     className={cn(
-                      "min-h-9 rounded-lg border px-3 text-xs font-medium press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                      "min-h-11 rounded-lg border px-3 text-sm press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:min-h-9",
                       isSelected
-                        ? "border-primary bg-primary/10 text-primary"
+                        ? "border-primary bg-primary/10 font-semibold text-primary inset-ring-1 inset-ring-primary"
                         : "border-border/60 text-muted-foreground hover:border-primary/40 hover:bg-muted/60"
                     )}
                   >
@@ -441,7 +439,7 @@ export default function ScriptEditor({
           )}
         >
           <div className="min-h-0 overflow-hidden">
-            <CardContent className="space-y-5 px-0 pb-4 pt-1 lg:space-y-4 lg:border-t lg:border-border lg:bg-background/80 lg:p-4">
+            <CardContent className="space-y-4 px-0 pb-4 pt-1 lg:border-t lg:border-border lg:p-4">
               {styleIgnored && hasAppliedStyle && (
                 <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
                   「{attachmentPurpose.label}」只依你的描述修改，不會套用風格。
@@ -449,7 +447,7 @@ export default function ScriptEditor({
               )}
 
               {onUseStyleTransfer && (
-                <section className="flex flex-wrap items-center justify-between gap-2 lg:rounded-xl lg:border lg:border-border/80 lg:bg-muted/35 lg:p-3" aria-labelledby="style-transfer-title">
+                <section className="flex flex-wrap items-center justify-between gap-2" aria-labelledby="style-transfer-title">
                   <div className="min-w-0 space-y-0.5">
                     <h3 id="style-transfer-title" className="text-xs font-semibold text-foreground">套用風格到內容圖</h3>
                     <p className="hidden text-xs text-muted-foreground lg:block">保留內容圖內容與構圖，只改變畫風。</p>

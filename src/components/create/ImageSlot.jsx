@@ -107,18 +107,13 @@ export default function ImageSlot({
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
             className={cn(
-              "group flex min-h-[72px] w-full items-center gap-3 rounded-xl border-2 border-dashed bg-background px-3 py-3 text-left transition-colors duration-(--motion-hover) press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "group flex min-h-[72px] w-full items-center gap-3 rounded-xl border border-dashed bg-background p-3 text-left transition-colors duration-(--motion-hover) press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               isDragging
                 ? "border-primary bg-primary/10"
                 : "border-border hover:border-primary/50 hover:bg-primary/5"
             )}
           >
-            <span
-              className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors duration-(--motion-hover)",
-                isUploading ? "bg-muted" : "bg-primary/10 text-primary group-hover:bg-primary/15"
-              )}
-            >
+            <span className="shrink-0 text-muted-foreground group-hover:text-primary">
               {isUploading ? (
                 <Loader2 className="icon-md animate-spin motion-reduce:animate-none" aria-hidden="true" />
               ) : (
@@ -127,19 +122,21 @@ export default function ImageSlot({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium text-foreground">{title}</span>
-              <span className="block text-xs text-muted-foreground">{hint}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>
             </span>
           </button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9 text-xs"
-            onClick={onUseCurrent}
-            disabled={isUploading || !canUseCurrent}
-          >
-            用目前結果
-          </Button>
+          {canUseCurrent && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-11 text-xs lg:h-9"
+              onClick={onUseCurrent}
+              disabled={isUploading}
+            >
+              用目前結果
+            </Button>
+          )}
         </>
       )}
     </div>

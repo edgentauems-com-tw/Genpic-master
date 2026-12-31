@@ -6,6 +6,7 @@ import { createDeckChat, createDeckJob, deleteDeckChat, getCurrentDeckChat, send
 import { uploadFile } from "@/services/storageService";
 import usePptMasterDeck from "@/hooks/usePptMasterDeck";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import useDeckChat from "@/hooks/useDeckChat";
 
 vi.mock("@/services/aiService", () => ({
   cancelDeckProposal: vi.fn(), createDeckChat: vi.fn(), createDeckJob: vi.fn(), deleteDeckChat: vi.fn(),
@@ -36,6 +37,14 @@ const proposal = {
   },
 };
 
+const reportWorkspace = vi.fn();
+
+function Studio() {
+  const deckChat = useDeckChat({ enabled: true, poll: true });
+  const isMobile = useMediaQuery();
+  return <PptMasterStudio deckChat={deckChat} layout={{ mode: "deck", active: true, isMobile, reportWorkspace }} />;
+}
+
 describe("deck conversation workspace", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -51,12 +60,20 @@ describe("deck conversation workspace", () => {
   });
   afterEach(cleanup);
 
-  it("inserts a suggestion as an editable draft without sending it", async () => {
-    render(<PptMasterStudio />);
-    await userEvent.click(await screen.findByRole("button", { name: "專案進度" }));
+  it.each(["pointer", "Enter", "Space"])("fills the draft via %s without sending and pulses only for a pointer", async (action) => {
+    const user = userEvent.setup();
+    render(<Studio />);
+    const suggestion = await screen.findByRole("button", { name: "專案進度" });
+    if (action === "pointer") {
+      await user.click(suggestion);
+    } else {
+      suggestion.focus();
+      await user.keyboard(`[${action}]`);
+    }
     const input = screen.getByRole("textbox", { name: "簡報訊息" });
     expect(input.value).toContain("里程碑");
     expect(document.activeElement).toBe(input);
+    expect(screen.getByRole("region", { name: "開始創作" }).hasAttribute("data-suggestion-pulse")).toBe(action === "pointer");
     expect(sendDeckChatMessage).not.toHaveBeenCalled();
     expect(createDeckJob).not.toHaveBeenCalled();
   });
@@ -64,7 +81,7 @@ describe("deck conversation workspace", () => {
   it("presents a restored outline and submits only that proposal when confirmed", async () => {
     getCurrentDeckChat.mockResolvedValue({ chat: { ...base, proposal } });
     createDeckJob.mockResolvedValue({ jobId: "job" });
-    render(<PptMasterStudio />);
+    render(<Studio />);
     const card = await screen.findByRole("region", { name: "簡報大綱" });
     expect(within(within(screen.getByRole("region", { name: "簡報對話" })).getByRole("list", { name: "逐頁大綱" })).getByText("已核對報價")).toBeTruthy();
     expect(screen.queryByRole("complementary")).toBeNull();
@@ -77,26 +94,23 @@ describe("deck conversation workspace", () => {
     });
   });
 
-  it.each(["queued", "processing"])("does not offer preview for the first %s job", async (status) => {
+  it.each(["queued", "processing"])("opens the canvas with progress for the first %s job", async (status) => {
     getCurrentDeckChat.mockResolvedValue({ chat: { ...base, jobs: [{ id: "working", status }] } });
-    render(<PptMasterStudio />);
+    render(<Studio />);
     await screen.findByRole("button", { name: "停止追蹤" });
     expect(screen.queryByRole("button", { name: "簡報預覽" })).toBeNull();
-    expect(screen.queryByRole("complementary")).toBeNull();
+    const canvas = screen.getByRole("complementary", { name: "投影片預覽" });
+    expect(within(canvas).getByRole("status")).toHaveTextContent("準備中");
     expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "working", tracking: true, preview: false });
   });
 
-  it("opens the finished deck on demand while preserving the draft and selected page", async () => {
+  it("opens a restored deck automatically and can close and reopen it without losing the draft or selected page", async () => {
     getCurrentDeckChat.mockResolvedValue({ chat: completed });
     const user = userEvent.setup();
-    render(<PptMasterStudio />);
-    const open = await screen.findByRole("button", { name: "開啟簡報" });
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "current", preview: false });
+    render(<Studio />);
+    const sidebar = within(await screen.findByRole("complementary", { name: "投影片預覽" }));
     const input = screen.getByRole("textbox", { name: "簡報訊息" });
     await user.type(input, "修改第二頁");
-    await user.click(open);
-    const sidebar = within(screen.getByRole("complementary", { name: "簡報側邊欄" }));
     expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "current", preview: true });
     await user.click(sidebar.getByRole("button", { name: "第 2 頁：設備採購" }));
     await user.click(sidebar.getByText("簡報版本", { selector: "summary" }));
@@ -105,9 +119,11 @@ describe("deck conversation workspace", () => {
     expect(within(sidebar.getByRole("list", { name: "投影片頁面" })).queryByRole("button")).toBeNull();
     expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "previous" });
     await user.click(sidebar.getByRole("button", { name: "回到目前版本" }));
-    await user.click(sidebar.getByRole("button", { name: "關閉簡報" }));
+    await user.click(sidebar.getByRole("button", { name: "收合畫布" }));
     expect(screen.queryByRole("complementary")).toBeNull();
-    expect(document.activeElement).toBe(open);
+    expect(usePptMasterDeck).toHaveBeenCalledWith({ jobId: "current", preview: false });
+    const open = screen.getByRole("button", { name: "簡報預覽" });
+    await waitFor(() => expect(document.activeElement).toBe(open));
     expect(input.value).toBe("修改第二頁");
     await user.click(open);
     expect(screen.getByRole("button", { name: "第 2 頁：設備採購", pressed: true })).toBeTruthy();
@@ -117,7 +133,7 @@ describe("deck conversation workspace", () => {
     useMediaQuery.mockReturnValue(true);
     getCurrentDeckChat.mockResolvedValue({ chat: completed });
     const user = userEvent.setup();
-    render(<PptMasterStudio />);
+    render(<Studio />);
     const open = await screen.findByRole("button", { name: "開啟簡報" });
     expect(screen.queryByRole("dialog")).toBeNull();
     await user.click(open);
@@ -134,8 +150,8 @@ describe("deck conversation workspace", () => {
   it("retains the draft and document on a failed send and retries the same request", async () => {
     sendDeckChatMessage.mockRejectedValueOnce(new Error("連線中斷")).mockResolvedValueOnce({ id: "turn" });
     uploadFile.mockResolvedValue({ uploadId: "owned-document" });
-    const { container } = render(<PptMasterStudio />);
-    await screen.findByText("想做什麼簡報？");
+    const { container } = render(<Studio />);
+    await screen.findByText("今天想創作什麼？");
     const input = screen.getByRole("textbox", { name: "簡報訊息" });
     await userEvent.type(input, "做一份成本報告");
     const file = new File(["test"], "brief.txt", { type: "text/plain" });
@@ -161,7 +177,7 @@ describe("deck conversation workspace", () => {
     getCurrentDeckChat.mockResolvedValue({ chat: { ...base, proposal: { ...proposal, snapshot: {
       ...proposal.snapshot, settings: { slideCount: 6, imageDensity: "none", recipeId: "general" }, reason: "成本主題六頁即可",
     } } } });
-    render(<PptMasterStudio />);
+    render(<Studio />);
     const card = await screen.findByRole("region", { name: "簡報大綱" });
     expect(within(card).getByText("成本主題六頁即可")).toBeTruthy();
     expect(within(card).queryByRole("spinbutton", { name: "頁數" })).toBeNull();
@@ -178,15 +194,17 @@ describe("deck conversation workspace", () => {
     getCurrentDeckChat.mockResolvedValueOnce({ chat: { ...completed, turns: [{ id: "turn", status: "succeeded", text: "做成本報告", reply: "好" }] } })
       .mockResolvedValue({ chat: null });
     deleteDeckChat.mockResolvedValue(null);
-    render(<PptMasterStudio />);
-    await userEvent.click(await screen.findByRole("button", { name: "清除對話" }));
+    render(<Studio />);
+    await userEvent.click(await screen.findByRole("button", { name: "更多簡報選項" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "清除對話" }));
     const dialog = screen.getByRole("alertdialog", { name: "清除這串簡報對話？" });
     await userEvent.click(within(dialog).getByRole("button", { name: "返回" }));
     expect(deleteDeckChat).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: "清除對話" }));
+    await userEvent.click(screen.getByRole("button", { name: "更多簡報選項" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "清除對話" }));
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "清除對話" }));
     expect(deleteDeckChat).toHaveBeenCalledExactlyOnceWith({ chatId: completed.id, signal: expect.any(AbortSignal) });
-    expect(await screen.findByText("想做什麼簡報？")).toBeTruthy();
+    expect(await screen.findByText("今天想創作什麼？")).toBeTruthy();
   });
 });

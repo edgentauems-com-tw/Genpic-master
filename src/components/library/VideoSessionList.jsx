@@ -24,16 +24,17 @@ const dateFormatter = new Intl.DateTimeFormat("zh-TW", {
 /** Saved video creations (useVideoSessions); each row reopens one in the video workspace. */
 export default function VideoSessionList({ sessions, onOpen }) {
   const [deleting, setDeleting] = useState(null);
-  if (sessions.items.length === 0 && !sessions.error) return null;
+  const errors = [sessions.listError, sessions.error].filter(Boolean);
+  if (!sessions.items.length && !errors.length) return null;
 
   return (
     <section className="mb-6" aria-labelledby="video-sessions-heading">
       <h2 id="video-sessions-heading" className="mb-2 text-sm font-semibold">創作紀錄</h2>
-      {sessions.error && (
-        <p role="alert" className="mb-2 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
-          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />{sessions.error}
+      {errors.map((error) => (
+        <p key={error} role="alert" className="mb-2 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />{error}
         </p>
-      )}
+      ))}
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
         {sessions.items.map((item) => (
           <li key={item.id} className="flex items-center gap-1 pr-2">

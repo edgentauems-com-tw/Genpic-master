@@ -72,7 +72,7 @@ const SECTIONS = [
   { id: "styles", label: "風格庫", icon: Palette },
 ];
 
-const COMPACT_SELECT_CLASS = "h-9 w-auto min-w-24 gap-2 rounded-lg px-2.5 text-xs";
+const COMPACT_SELECT_CLASS = "h-11 w-auto min-w-24 gap-2 rounded-lg px-3 text-sm lg:h-9 lg:text-xs";
 
 const ROLE_OPTIONS = [
   { value: "admin", label: "管理員" },
@@ -129,7 +129,7 @@ const normalizePaginatedData = (data, fallbackPageSize = DEFAULT_USER_PAGE_SIZE)
 };
 
 const PageSizeSelect = ({ value, onChange, disabled, ariaLabel }) => (
-  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+  <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted-foreground">
     <span>每頁顯示</span>
     <SelectField
       value={value}
@@ -234,7 +234,7 @@ const AdminTablePagination = ({ pagination, itemLabel, isRefreshing, onPageChang
 };
 
 const VideoAccessSwitch = ({ checked, label, ariaLabel, disabled, onToggle }) => (
-  <label className={cn("inline-flex items-center gap-2 whitespace-nowrap text-xs", disabled && "opacity-40")}>
+  <label className={cn("inline-flex min-h-11 items-center gap-2 whitespace-nowrap text-sm lg:min-h-0 lg:text-xs", disabled && "text-muted-foreground")}>
     <button
       type="button"
       role="switch"
@@ -255,7 +255,7 @@ const VideoAccessSwitch = ({ checked, label, ariaLabel, disabled, onToggle }) =>
 
 const AdminHeader = ({ user, onBack, onLogout, children }) => (
   <header className="relative shrink-0 bg-background pt-[env(safe-area-inset-top)] text-foreground">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 sm:px-4 lg:h-14 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 lg:h-14 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-6">
       <div className="flex h-12 min-w-0 items-center gap-2 lg:h-auto">
         <PixoraWordmark />
         <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
@@ -264,17 +264,17 @@ const AdminHeader = ({ user, onBack, onLogout, children }) => (
           <span className="truncate text-foreground">管理中心</span>
         </span>
       </div>
-      <div className="col-span-2 row-start-2 min-w-0 overflow-x-auto pb-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:pb-0">
+      <div className="col-span-2 row-start-2 min-w-0 pb-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:pb-0">
         {children}
       </div>
-      <div className="flex shrink-0 items-center gap-2 justify-self-end lg:col-start-3 lg:row-start-1">
+      <div className="flex min-w-0 items-center gap-2 justify-self-end lg:col-start-3 lg:row-start-1">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onBack}
           aria-label="返回創作平台"
-          className="gap-1.5 rounded-lg text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          className="h-11 shrink-0 gap-2 rounded-lg text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground lg:h-9"
         >
           <ArrowLeft className="icon-sm" aria-hidden="true" />
           <span className="hidden sm:inline">返回創作</span>
@@ -715,31 +715,29 @@ export default function AdminPanel() {
           activeTab={activeSection}
           onTabChange={handleSectionChange}
           ariaLabel="管理功能"
-          className="w-max min-w-full lg:min-w-0"
+          className="w-full max-lg:[&>button]:h-11 max-lg:[&>button]:px-0 max-lg:[&>button]:text-xs lg:w-max lg:[&>button]:px-2 [&>button[aria-pressed=true]]:font-semibold"
           renderIcon={(section) => {
             const Icon = section.icon;
-            return <Icon className="icon-sm" aria-hidden="true" />;
+            return <Icon className="icon-sm hidden lg:block" aria-hidden="true" />;
           }}
         />
       </AdminHeader>
 
       <main className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+        <h1 className="sr-only">{activeSectionInfo?.label}</h1>
         <div
           key={activeSection}
           className={cn(
-            "mx-auto max-w-[1760px] space-y-5 px-4 pb-10 pt-6 animate-in fade-in duration-(--motion-enter) ease-emphasized motion-reduce:animate-none lg:px-8 2xl:px-12",
+            "mx-auto max-w-[1760px] space-y-4 px-4 pb-8 pt-2 animate-in fade-in duration-(--motion-enter) ease-emphasized motion-reduce:animate-none lg:px-6 lg:pt-4",
             activeSection === "models" && "lg:flex lg:h-full lg:flex-col lg:pb-6"
           )}
         >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="sr-only">{activeSectionInfo?.label}</h1>
-              {(isRefreshing || loadingSection) && (
-                <Loader2 className="icon-sm animate-spin text-muted-foreground motion-reduce:animate-none" aria-label="載入中" />
-              )}
-            </div>
+          <div className="flex min-w-0 items-center gap-2 empty:hidden">
+            {(isRefreshing || loadingSection) && (
+              <Loader2 className="icon-sm animate-spin text-muted-foreground motion-reduce:animate-none" aria-label="載入中" />
+            )}
             {showsUserFilter && selectedUser && (
-              <div className="flex min-w-0 items-center gap-1 self-start rounded-full border border-primary/30 bg-primary/5 py-1 pl-3 pr-1 text-xs sm:self-auto">
+              <div className="flex min-w-0 items-center gap-1 rounded-lg bg-muted py-1 pl-3 pr-1 text-xs">
                 <span className="min-w-0 truncate">
                   篩選：<span className="font-medium">{selectedUser.displayName}</span>
                   <span className="text-muted-foreground">（{selectedUser.email}）</span>
@@ -778,9 +776,9 @@ export default function AdminPanel() {
           )}
 
           {(activeSection === "users" || showsUserFilter) && (
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex flex-wrap items-center gap-2">
               {activeSection === "users" && (
-                <div className="relative min-w-0 sm:w-72">
+                <div className="relative min-w-0 grow basis-48 lg:max-w-80">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 icon-sm -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
@@ -792,7 +790,7 @@ export default function AdminPanel() {
                     placeholder="搜尋姓名或 Email"
                     aria-label="搜尋使用者"
                     autoComplete="off"
-                    className="h-9 pl-9"
+                    className="h-11 pl-9 text-base lg:h-9 lg:text-sm"
                   />
                 </div>
               )}
@@ -801,7 +799,7 @@ export default function AdminPanel() {
                   value={historySource}
                   onValueChange={handleHistorySourceChange}
                   disabled={isRefreshing}
-                  className={cn(COMPACT_SELECT_CLASS, "min-w-36")}
+                  className={cn(COMPACT_SELECT_CLASS, "min-w-36 max-lg:grow")}
                   aria-label="依功能篩選生成紀錄"
                   emptyLabel="全部功能"
                   options={HISTORY_SOURCE_LABELS.map((item) => ({ value: item.id, label: item.label }))}
@@ -823,7 +821,7 @@ export default function AdminPanel() {
                     allLabel="全部使用者"
                   />
                 ))}
-              <div className="sm:ml-auto">
+              <div className="ml-auto">
                 {activeSection === "users" && (
                   <PageSizeSelect
                     value={userPageSize}
@@ -860,8 +858,7 @@ export default function AdminPanel() {
             <>
               {activeSection === "users" && (
                 <AdminTable
-                  minWidth="min-w-[980px]"
-                  columns={["使用者", "登入方式", "角色", "狀態", "影片創作", "生成紀錄", "儲存風格", "加入時間", { label: "操作", align: "right" }]}
+                  columns={["使用者", "登入方式", "角色", "狀態", "影片創作", { label: "生成紀錄", align: "right" }, { label: "儲存風格", align: "right" }, "加入時間", { label: "操作", align: "right" }]}
                   isEmpty={users.length === 0}
                   emptyMessage={userSearch.trim() ? "找不到符合搜尋條件的使用者。" : "目前沒有使用者資料。"}
                   footer={
@@ -878,25 +875,25 @@ export default function AdminPanel() {
                     return (
                       <tr
                         key={item.id}
-                        className={cn("transition-colors hover:bg-muted/30", !item.isActive && "bg-muted/20 text-muted-foreground")}
+                        className={cn("max-lg:grid-cols-[minmax(0,1fr)_auto] transition-colors hover:bg-muted/30", !item.isActive && "bg-muted/20 text-muted-foreground")}
                       >
-                        <td className="px-4 py-3">
+                        <td>
                           <p className="font-medium text-foreground">{item.displayName}</p>
                           <p className="text-xs text-muted-foreground">{item.email}</p>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                        <td data-label="登入方式" className="whitespace-nowrap lg:text-xs lg:text-muted-foreground">
                           {providerLabel(item.authProvider)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="max-lg:justify-self-end">
                           <SelectField
                             value={item.role}
                             onValueChange={(role) => handleRoleChange(item.id, role)}
-                            className={cn(COMPACT_SELECT_CLASS, "h-8")}
+                            className={COMPACT_SELECT_CLASS}
                             aria-label={`${item.displayName} 的角色`}
                             options={ROLE_OPTIONS}
                           />
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end">
                           <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
                             <span
                               aria-hidden="true"
@@ -905,8 +902,8 @@ export default function AdminPanel() {
                             {item.isActive ? "啟用" : "已停用"}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col gap-1.5">
+                        <td data-label="影片創作" className="col-span-full">
+                          <div className="flex flex-wrap gap-x-6 lg:flex-col lg:gap-2">
                             <VideoAccessSwitch
                               checked={Boolean(item.videoEnabled)}
                               label="開放"
@@ -923,10 +920,10 @@ export default function AdminPanel() {
                             />
                           </div>
                         </td>
-                        <td className="px-4 py-3 tabular-nums">{item.generationCount}</td>
-                        <td className="px-4 py-3 tabular-nums">{item.styleCount}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{formatDate(item.createdAt)}</td>
-                        <td className="px-4 py-3 text-right">
+                        <td data-label="生成紀錄" className="tabular-nums lg:text-right">{item.generationCount}</td>
+                        <td data-label="儲存風格" className="text-right tabular-nums">{item.styleCount}</td>
+                        <td data-label="加入時間" className="text-xs tabular-nums text-muted-foreground">{formatDate(item.createdAt)}</td>
+                        <td className="text-right">
                           <Button
                             type="button"
                             variant="ghost"
@@ -936,7 +933,7 @@ export default function AdminPanel() {
                             title={isSelf ? "不能停用目前登入的管理員帳號" : undefined}
                             aria-label={`${item.isActive ? "停用" : "啟用"} ${item.displayName}`}
                             className={cn(
-                              "gap-1.5",
+                              "gap-2 max-lg:h-11",
                               item.isActive
                                 ? "text-destructive hover:bg-destructive/5 hover:text-destructive"
                                 : "text-success hover:bg-success/5 hover:text-success"
@@ -958,8 +955,7 @@ export default function AdminPanel() {
 
               {activeSection === "history" && (
                 <AdminTable
-                  minWidth="min-w-[960px]"
-                  columns={["內容", "使用者", "功能", "模型", "Prompt", "時間"]}
+                  columns={["內容", "使用者", "功能", "模型", "提示詞", "時間"]}
                   isEmpty={historyItems.length === 0}
                   emptyMessage="目前沒有生成紀錄。"
                   footer={
@@ -973,7 +969,7 @@ export default function AdminPanel() {
                 >
                   {historyItems.map((item) => (
                     <tr key={item.id} className="align-top transition-colors hover:bg-muted/30">
-                      <td className="px-4 py-3">
+                      <td>
                         {item.hasImage ? (
                           <button
                             type="button"
@@ -1007,22 +1003,22 @@ export default function AdminPanel() {
                           <span className="flex h-14 w-20 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">無預覽</span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <p className="font-medium">{item.userDisplayName}</p>
                         <p className="text-xs text-muted-foreground">{item.userEmail}</p>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="功能">
                         <Badge variant="secondary">{getHistorySourceLabel(item.source)}</Badge>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="模型">
                         <Badge variant="outline">{modelLabel(item.model)}</Badge>
                       </td>
-                      <td className="max-w-[360px] px-4 py-3">
+                      <td data-label="提示詞" className="col-span-full lg:max-w-[360px]">
                         <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground" title={item.fullPrompt || item.userScript || ""}>
                           {item.fullPrompt || item.userScript || "—"}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{formatDate(item.createdAt)}</td>
+                      <td className="col-span-full text-xs tabular-nums text-muted-foreground">{formatDate(item.createdAt)}</td>
                     </tr>
                   ))}
                 </AdminTable>
@@ -1035,8 +1031,7 @@ export default function AdminPanel() {
 
               {activeSection === "styles" && (
                 <AdminTable
-                  minWidth="min-w-[780px]"
-                  columns={["風格", "擁有者", "分類 / 狀態", "使用次數", { label: "操作", align: "right" }]}
+                  columns={["風格", "擁有者", "分類 / 狀態", { label: "使用次數", align: "right" }, { label: "操作", align: "right" }]}
                   isEmpty={styles.length === 0}
                   emptyMessage="目前沒有風格資料。"
                   footer={
@@ -1050,7 +1045,7 @@ export default function AdminPanel() {
                 >
                   {styles.map((style) => (
                     <tr key={style.id} className="align-top transition-colors hover:bg-muted/30">
-                      <td className="px-4 py-3">
+                      <td className="col-span-full">
                         <div className="flex items-start gap-3">
                           {style.hasPreview ? (
                             <AdminRemoteImage
@@ -1072,21 +1067,21 @@ export default function AdminPanel() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="擁有者">
                         <p className="font-medium">{style.authorName}</p>
                         <p className="text-xs text-muted-foreground">{style.authorEmail}</p>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="分類 / 狀態">
                         <div className="flex flex-wrap gap-1.5">
                           <Badge variant="secondary">{style.category}</Badge>
                           <Badge variant="outline">{style.visibility === "shared" ? "共享" : "私人"}</Badge>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      <td data-label="使用次數" className="tabular-nums lg:text-right">
                         {style.usageCount}
                         <span className="ml-1 text-xs text-muted-foreground">次</span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="text-right">
                         <Button
                           type="button"
                           variant="ghost"

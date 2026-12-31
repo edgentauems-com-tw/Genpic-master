@@ -30,6 +30,7 @@ export default function UserFilterSelect({
   onChange,
   disabled = false,
   allLabel = "全部",
+  showLabel = true,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const selected = users.find((item) => item.id === value) || null;
@@ -46,9 +47,9 @@ export default function UserFilterSelect({
           type="button"
           disabled={disabled}
           aria-label={`${label}：${selected ? selected.displayName : allLabel}`}
-          className="flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-xs text-foreground transition-colors duration-(--motion-hover) ease-emphasized hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-[220px]"
+          className="flex h-11 min-w-0 grow basis-52 items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors duration-(--motion-hover) ease-emphasized hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:max-w-56 lg:text-xs"
         >
-          <span className="shrink-0 text-muted-foreground">{label}</span>
+          {showLabel && <span className="shrink-0 text-muted-foreground">{label}</span>}
           <span className="min-w-0 flex-1 truncate text-left">
             {selected ? selected.displayName : allLabel}
           </span>

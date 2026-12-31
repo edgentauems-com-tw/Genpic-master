@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import ChatThread from "../ChatThread";
@@ -29,6 +30,27 @@ const renderThread = (message) =>
   );
 
 afterEach(cleanup);
+
+describe("ChatThread reply actions", () => {
+  it("copies the reply once and targets the chosen image instead of the active version", async () => {
+    const user = userEvent.setup();
+    const onDownload = vi.fn();
+    const onPreciseEdit = vi.fn();
+    const images = ["first", "second"].map((jobId) => ({ jobId, status: "succeeded" }));
+    render(
+      <ChatThread messages={[assistant({ status: "completed", images, content: "兩張海報" })]}
+        selectedJobId="first" getVersion={(id) => ({ id, imageUrl: `/${id}.png` })}
+        onDownload={onDownload} onPreciseEdit={onPreciseEdit} />
+    );
+    await user.click(screen.getByRole("button", { name: "複製回覆" }));
+    expect(await navigator.clipboard.readText()).toBe("兩張海報");
+    await user.click(screen.getAllByRole("button", { name: "下載圖片" })[1]);
+    expect(onDownload).toHaveBeenCalledWith({ id: "second", imageUrl: "/second.png" });
+    await user.click(screen.getAllByRole("button", { name: "更多圖片選項" })[1]);
+    await user.click(screen.getByRole("menuitem", { name: "精確編輯" }));
+    expect(onPreciseEdit).toHaveBeenCalledWith("second");
+  });
+});
 
 describe("ChatThread reasoning", () => {
   it("shows a plain thinking placeholder until a summary arrives, then expands it on click", () => {

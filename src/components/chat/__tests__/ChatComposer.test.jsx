@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -24,7 +25,7 @@ const renderComposer = (props = {}) => {
       sending={null}
       attachment={null}
       style={null}
-      hasSelectedVersion={false}
+      selectedVersion={null}
       settings={{ aspectRatio: "16:9", quality: null, imageLanguage: "zh-TW", purpose: "infographic" }}
       quality="medium"
       supportedQualities={["low", "medium", "high"]}
@@ -41,6 +42,18 @@ const renderComposer = (props = {}) => {
 
 describe("ChatComposer", () => {
   afterEach(cleanup);
+
+  it("keeps all output settings accessible from one button during a conversation", async () => {
+    const user = userEvent.setup();
+    const { onSettingsChange, onSend } = renderComposer({ compact: true, draft: "調整比例" });
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "圖片設定" }));
+    expect(screen.getAllByRole("combobox")).toHaveLength(4);
+    await user.click(screen.getByRole("combobox", { name: "比例" }));
+    await user.click(screen.getByRole("option", { name: "1:1" }));
+    expect(onSettingsChange).toHaveBeenCalledWith({ aspectRatio: "1:1" });
+    expect(onSend).not.toHaveBeenCalled();
+  });
 
   it("sends the draft with Enter but not while composing with an IME", () => {
     const { onSend } = renderComposer({ draft: "畫一隻貓" });
@@ -88,7 +101,7 @@ describe("ChatComposer", () => {
   it("shows the style and base version as removable chips", () => {
     const { onStyleChange, onClearSelectedVersion } = renderComposer({
       style: { name: "水彩", prompt: "watercolor", tags: [] },
-      hasSelectedVersion: true,
+      selectedVersion: { id: "v1", imageUrl: "/image.png" },
     });
 
     expect(screen.getByText("以所選圖片為基礎")).toBeTruthy();

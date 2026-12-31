@@ -54,6 +54,10 @@ vi.mock("../components/create/GenerateBar", async (importOriginal) => {
 });
 vi.mock("../components/create/ImagePreview", () => ({ default: (props) => { mocks.preview = props; return null; } }));
 vi.mock("../components/create/PptMasterStudio", () => ({ default: () => null }));
+vi.mock("../hooks/useDeckChat", async (importOriginal) => ({
+  ...(await importOriginal()),
+  default: () => ({ chat: null, loading: false }),
+}));
 vi.mock("../components/library/AssetCenter", () => ({ default: () => null }));
 vi.mock("../hooks/useImageChat", () => ({
   default: (args) => { mocks.chatArgs = args; return { id: "chat-state" }; },
@@ -125,7 +129,7 @@ describe("creation orchestration", () => {
 
   it("shows the chat workspace without the generate bar and loads chats only on that tab", async () => {
     localStorage.setItem("genpic_image_language", "none");
-    render(<MemoryRouter><InfographicGenerator initialTab="chat" /></MemoryRouter>);
+    render(<MemoryRouter><InfographicGenerator initialTab="create" /></MemoryRouter>);
 
     expect(await screen.findByText("Chat workspace")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "開始生成圖片" })).toBeNull();
@@ -133,6 +137,7 @@ describe("creation orchestration", () => {
       enabled: true,
       initialSettings: { aspectRatio: "16:9", quality: null, imageLanguage: "none", purpose: "infographic" },
     });
+
     expect(mocks.chatWorkspace).toMatchObject({
       chat: { id: "chat-state" },
       imageModelConfig: flare,
@@ -140,9 +145,16 @@ describe("creation orchestration", () => {
     });
   });
 
+  it("uses the image workspace if stored video mode is not available to this user", async () => {
+    localStorage.setItem("genpic_create_mode", "video");
+    render(<MemoryRouter><InfographicGenerator initialTab="create" /></MemoryRouter>);
+    expect(await screen.findByText("Chat workspace")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "影片", exact: true })).not.toBeInTheDocument();
+  });
+
   it("falls back to the default language when the stored one is no longer offered", () => {
     localStorage.setItem("genpic_image_language", "fr");
-    render(<MemoryRouter><InfographicGenerator initialTab="chat" /></MemoryRouter>);
+    render(<MemoryRouter><InfographicGenerator initialTab="create" /></MemoryRouter>);
 
     expect(mocks.chatArgs.initialSettings.imageLanguage).toBe("zh-TW");
   });

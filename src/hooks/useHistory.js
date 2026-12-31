@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { requireImageJobId } from "../lib/imageJob";
 
 import {
@@ -34,36 +34,41 @@ const compressImage = (dataUrl) =>
     img.src = dataUrl;
   });
 
-export default function useHistory({ user, libraryOpen = false }) {
+export default function useHistory({ user, view }) {
   const [historyItems, setHistoryItems] = useState([]);
-  const [historyError, setHistoryError] = useState("");
+  const [load, setLoad] = useState({ user, view, loading: true, error: "" });
+  const request = useRef(0);
 
-  const refreshHistory = useCallback(async () => {
+  if (load.user !== user || load.view !== view) {
+    setLoad({ user, view, loading: true, error: "" });
+    if (load.user !== user) setHistoryItems([]);
+  }
+
+  const refreshHistory = useCallback(({ background = false } = {}) => {
     if (!user) return;
-    const items = await listHistory();
-    setHistoryItems(items || []);
-    setHistoryError("");
+    const id = ++request.current;
+    return listHistory().then(
+      (items) => {
+        if (id !== request.current) return;
+        setHistoryItems(items);
+        setLoad((current) => ({ ...current, loading: false, error: "" }));
+      },
+      (error) => {
+        if (id === request.current) {
+          setLoad((current) => ({ ...current, loading: false, error: error.message || "無法更新素材清單" }));
+        }
+        if (!background) throw error;
+      }
+    );
   }, [user]);
 
   useEffect(() => {
-    if (!user) return undefined;
-    let cancelled = false;
-
-    const load = async () => {
-      const items = await listHistory();
-      if (!cancelled) {
-        setHistoryItems(items || []);
-        setHistoryError("");
-      }
-    };
-
-    load().catch((error) => {
-      if (!cancelled) setHistoryError(error.message || "無法更新素材清單");
-    });
+    if (!user || !view) return;
+    void refreshHistory({ background: true });
     return () => {
-      cancelled = true;
+      request.current += 1;
     };
-  }, [user, libraryOpen]);
+  }, [user, view, refreshHistory]);
 
   const saveHistoryItem = useCallback(
     async ({ jobId, imageUrl, userScript, stylePrompt, fullPrompt, styleId, source }) => {
@@ -81,20 +86,18 @@ export default function useHistory({ user, libraryOpen = false }) {
         source,
       });
 
-      const items = await listHistory();
-      setHistoryItems(items || []);
+      await refreshHistory();
     },
-    [user]
+    [user, refreshHistory]
   );
 
   const saveVideoHistoryItem = useCallback(
     async ({ videoProjectId, userScript, fullPrompt }) => {
       if (!user) return;
       await addVideoHistoryItem({ videoProjectId, userScript, fullPrompt });
-      const items = await listHistory();
-      setHistoryItems(items || []);
+      await refreshHistory();
     },
-    [user]
+    [user, refreshHistory]
   );
 
   const deleteHistory = useCallback(
@@ -149,7 +152,8 @@ export default function useHistory({ user, libraryOpen = false }) {
 
   return {
     historyItems,
-    historyError,
+    historyLoading: load.loading,
+    historyError: load.error,
     refreshHistory,
     saveHistoryItem,
     saveVideoHistoryItem,

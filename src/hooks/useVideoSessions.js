@@ -28,6 +28,7 @@ export default function useVideoSessions({ enabled }) {
   const [items, setItems] = useState([]);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [listError, setListError] = useState("");
   const [isOpening, setIsOpening] = useState(false);
   const [activeId, setActiveId] = useState(null);
   const [title, setTitle] = useState("");
@@ -143,13 +144,14 @@ export default function useVideoSessions({ enabled }) {
 
   const loadSessions = useCallback(async ({ more = false } = {}) => {
     setIsLoading(true);
+    setListError("");
     try {
       const page = await sessionApi.listVideoSessions({ cursor: more ? cursorRef.current : undefined });
       setItems((current) => (more ? [...current, ...page.items] : page.items));
       cursorRef.current = page.nextCursor;
       setHasMore(Boolean(page.nextCursor));
     } catch (err) {
-      setError(err.message || "無法載入創作紀錄");
+      setListError(err.message || "無法載入創作紀錄");
     } finally {
       setIsLoading(false);
     }
@@ -173,6 +175,7 @@ export default function useVideoSessions({ enabled }) {
     items,
     hasMore,
     isLoading,
+    listError,
     isOpening,
     activeId,
     title,

@@ -363,7 +363,7 @@ describe("AiModelSettings", () => {
 
   it("creates an Azure AI Speech connection from the Add Model menu", async () => {
     const user = await renderPage();
-    expect(screen.getByText("⚠ 請先在右側新增語音模型")).toBeInTheDocument();
+    expect(screen.getByText("⚠ 請先在「模型連線」新增語音模型")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "新增模型" }));
     await user.click(await screen.findByRole("menuitem", { name: "語音模型" }));

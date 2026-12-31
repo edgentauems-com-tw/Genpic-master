@@ -43,7 +43,7 @@ const saveBlob = (blob, filename) => {
   setTimeout(() => URL.revokeObjectURL(href), 0);
 };
 
-function VideoCard({ item, onOpen }) {
+export function VideoCard({ item, onOpen, compact = false }) {
   const ref = useRef(null);
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
@@ -72,7 +72,8 @@ function VideoCard({ item, onOpen }) {
       ref={ref}
       type="button"
       onClick={() => onOpen(item)}
-      className="group overflow-hidden rounded-2xl border border-border bg-card text-left press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn("group overflow-hidden rounded-2xl border border-border bg-card text-left press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        compact && "w-full rounded-xl hover:border-primary/50")}
     >
       <span className="relative flex aspect-video items-center justify-center overflow-hidden bg-dot-grid bg-size-[18px_18px] text-muted-foreground">
         {failed ? (
@@ -106,15 +107,21 @@ function VideoCard({ item, onOpen }) {
           </span>
         )}
       </span>
-      <span className="block p-3">
-        <span className="line-clamp-2 text-sm font-medium">{item.userScript || "未命名影片"}</span>
-        <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="truncate">{item.model}</span>
-          {item.hasSubtitles && (
-            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">SRT 字幕</span>
-          )}
+      {compact ? (
+        <span className="block truncate px-2.5 py-2.5 text-[13px] font-medium" title={item.userScript}>
+          {item.userScript || "未命名影片"}
         </span>
-      </span>
+      ) : (
+        <span className="block p-3">
+          <span className="line-clamp-2 text-sm font-medium">{item.userScript || "未命名影片"}</span>
+          <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="truncate">{item.model}</span>
+            {item.hasSubtitles && (
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">SRT 字幕</span>
+            )}
+          </span>
+        </span>
+      )}
     </button>
   );
 }
@@ -233,12 +240,16 @@ export default function VideoGallery({ historyItems, searchQuery, onDelete, onGo
 
   if (historyItems.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 py-20 text-center text-muted-foreground">
-        <Clapperboard className="size-12 opacity-40" aria-hidden="true" />
-        <p className="text-sm font-medium">還沒有生成過的影片</p>
-        <Button type="button" size="sm" onClick={onGoCreate}>開始影片創作</Button>
+      <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
+        <Clapperboard className="size-8" aria-hidden="true" />
+        <p className="text-base font-medium text-foreground">還沒有生成過的影片</p>
+        <Button type="button" className="min-h-11" onClick={onGoCreate}>開始影片創作</Button>
       </div>
     );
+  }
+
+  if (filtered.length === 0) {
+    return <p className="py-12 text-center text-sm text-muted-foreground">找不到符合的影片</p>;
   }
 
   return (

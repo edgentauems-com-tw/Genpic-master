@@ -29,6 +29,7 @@ export {
   Minus,
   MoreHorizontal,
   MoveHorizontal,
+  PanelRight,
   Paintbrush,
   Pause,
   Pencil,

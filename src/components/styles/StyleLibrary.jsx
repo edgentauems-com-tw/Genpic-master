@@ -28,11 +28,10 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import StyleCard from "./StyleCard";
 import ImageLightbox from "../common/ImageLightbox";
@@ -124,7 +123,7 @@ function StyleStatusBadges({ style }) {
   const isShared = style.visibility === "shared";
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
       <Badge variant="outline" className={`gap-1 text-[10px] ${isShared ? "text-primary" : "text-muted-foreground"}`}>
         {isShared ? <Users className="icon-xs" aria-hidden="true" /> : <Lock className="icon-xs" aria-hidden="true" />}
         {isShared ? "已共享" : "私人"}
@@ -158,7 +157,7 @@ function StyleTags({ style, selectedTags, onToggleTag, isSelectionMode }) {
               event.stopPropagation();
               onToggleTag?.(tag);
             }}
-            className="rounded-full"
+            className="rounded-md aria-pressed:font-semibold"
           >
             #{tag}
           </Button>
@@ -190,7 +189,7 @@ function StyleActionButtons({
   const canEdit = Boolean(onEdit);
 
   return (
-    <div className={`flex items-center gap-1.5 ${compact ? "justify-end" : "flex-wrap"}`}>
+    <div className={cn("flex flex-wrap items-center gap-2 max-lg:[&>button]:min-h-11 max-lg:[&>button]:min-w-11", compact && "justify-end lg:flex-nowrap")}>
       <Button
         type="button"
         size="sm"
@@ -254,10 +253,10 @@ function StyleActionButtons({
       {canManage && onDelete && (
         <Button
           type="button"
-          variant="destructive"
+          variant="ghost"
           size="sm"
           onClick={() => onDelete(style.id)}
-          className="min-h-10 gap-1.5"
+          className="min-h-10 gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
           aria-label={`刪除風格 ${style.name}`}
         >
           <Trash2 className="icon-sm" aria-hidden="true" />
@@ -370,9 +369,9 @@ function StyleTable({
   onPreview,
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full min-w-[1020px] text-sm">
-        <thead className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+    <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      <table className="w-full text-sm max-lg:block">
+        <thead className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground max-lg:sr-only">
           <tr>
             {isSelectionMode && <th scope="col" className="w-12 px-4 py-3 font-medium">選取</th>}
             <th scope="col" className="px-4 py-3 font-medium">風格</th>
@@ -383,7 +382,7 @@ function StyleTable({
             <th scope="col" className="px-4 py-3 text-right font-medium">操作</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody className="responsive-rows divide-y divide-border lg:[&_td]:px-4">
           {styles.map((style) => {
             const actions = getActions(style);
             return (
@@ -394,7 +393,7 @@ function StyleTable({
                 }`}
               >
                 {isSelectionMode && (
-                  <td className="px-4 py-3">
+                  <td className="max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end">
                     <input
                       type="checkbox"
                       checked={selectedIds.has(style.id)}
@@ -404,7 +403,7 @@ function StyleTable({
                     />
                   </td>
                 )}
-                <td className="px-4 py-3">
+                <td className={cn(!isSelectionMode && "col-span-full")}>
                   <div className="flex min-w-0 items-center gap-3">
                     <StylePreview
                       style={style}
@@ -419,10 +418,10 @@ function StyleTable({
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3">
+                <td>
                   <StyleStatusBadges style={style} />
                 </td>
-                <td className="max-w-[220px] px-4 py-3">
+                <td className="lg:max-w-[220px]">
                   <StyleTags
                     style={style}
                     selectedTags={selectedTags}
@@ -430,7 +429,7 @@ function StyleTable({
                     isSelectionMode={isSelectionMode}
                   />
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                <td data-label="使用情況" className="text-xs tabular-nums text-muted-foreground lg:whitespace-nowrap">
                   <span className="inline-flex items-center gap-1">
                     <Eye className="icon-xs" aria-hidden="true" />
                     {style.usageCount || 0}
@@ -438,10 +437,10 @@ function StyleTable({
                     {style.copyCount || 0}
                   </span>
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                <td data-label="更新時間" className="text-xs tabular-nums text-muted-foreground lg:whitespace-nowrap">
                   {formatStyleDate(style)}
                 </td>
-                <td className="px-4 py-3">
+                <td className="col-span-full max-lg:empty:hidden">
                   {!isSelectionMode && (
                     <StyleActionButtons {...actions} compact />
                   )}
@@ -581,159 +580,136 @@ export default function StyleLibrary({
   };
 
   return (
-    <div className="space-y-5">
-      {/* ── Control Panel ── */}
-      <Card>
-        <CardHeader className="px-4 py-3 sm:px-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="text-base font-semibold text-foreground">風格庫</h2>
-              <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
-                管理個人與共享風格，使用標籤快速篩選。
-              </p>
-            </div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <h2 className="text-base font-semibold text-foreground">風格庫</h2>
+        <Tabs
+          value={scope}
+          onValueChange={(value) => {
+            onScopeChange(value);
+            setSelectedIds(new Set());
+            setIsSelectionMode(false);
+          }}
+        >
+          <TabsList aria-label="風格庫範圍" className="h-auto rounded-xl">
+            {SCOPE_OPTIONS.map((option) => (
+              <TabsTrigger key={option.value} value={option.value} title={option.description} className="min-h-11 rounded-lg data-[state=active]:font-semibold lg:min-h-9">
+                {option.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        {!hideSearch && (
+          <div className="relative grow basis-60">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 icon-sm text-muted-foreground" aria-hidden="true" />
+            <Input
+              type="text"
+              placeholder="搜尋風格名稱、描述、作者或標籤…"
+              aria-label="搜尋風格"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              className="pl-10 pr-10"
+            />
+            {isSearching && (
+              <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 icon-sm animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+            )}
+            {searchQuery && !isSearching && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => onSearchChange("")}
+                aria-label="清除搜尋"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground"
+              >
+                <X className="icon-sm" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        )}
 
-            {/* Scope segmented control — shadcn Tabs as segmented control */}
-            <Tabs
-              value={scope}
-              onValueChange={(value) => {
-                onScopeChange(value);
-                setSelectedIds(new Set());
-                setIsSelectionMode(false);
-              }}
-            >
-              <TabsList aria-label="風格庫範圍">
-                {SCOPE_OPTIONS.map((option) => (
-                  <TabsTrigger key={option.value} value={option.value} title={option.description}>
+        {savedStyles.length > 0 && (
+          <div className="ml-auto flex items-center gap-2">
+            <Label htmlFor="style-sort" className="shrink-0 text-sm text-muted-foreground">
+              排序
+            </Label>
+            <Select value={sort} onValueChange={onSortChange}>
+              <SelectTrigger id="style-sort" className="w-[130px]" aria-label="風格排序">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
                     {option.label}
-                  </TabsTrigger>
+                  </SelectItem>
                 ))}
-              </TabsList>
-            </Tabs>
+              </SelectContent>
+            </Select>
           </div>
-        </CardHeader>
+        )}
+      </div>
 
-        <Separator />
-
-        <CardContent className="space-y-4 px-4 py-4 sm:px-5">
-          {/* Search + Sort row */}
-          <div className={hideSearch ? "flex justify-end" : "grid gap-3 sm:grid-cols-[1fr_auto]"}>
-            {!hideSearch && (
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 icon-sm text-muted-foreground" aria-hidden="true" />
-                <Input
-                  type="text"
-                  placeholder="搜尋風格名稱、描述、作者或標籤…"
-                  aria-label="搜尋風格"
-                  value={searchQuery}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  className="pl-10 pr-10"
-                />
-                {isSearching && (
-                  <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 icon-sm animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
-                )}
-                {searchQuery && !isSearching && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onSearchChange("")}
-                    aria-label="清除搜尋"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="icon-sm" aria-hidden="true" />
-                  </Button>
-                )}
-              </div>
-            )}
-
-            <div className="flex items-center gap-2">
-              <Label htmlFor="style-sort" className="shrink-0 text-sm text-muted-foreground">
-                排序
-              </Label>
-              <Select value={sort} onValueChange={onSortChange}>
-                <SelectTrigger id="style-sort" className="w-[130px]" aria-label="風格排序">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SORT_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Tag filter */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <Filter className="icon-sm text-muted-foreground" aria-hidden="true" />
-              <span className="text-xs font-medium text-muted-foreground">標籤分類</span>
-              {hasActiveFilters && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={clearFilters}
-                  className="ml-auto text-primary hover:text-primary/80"
-                >
-                  清除篩選
-                </Button>
-              )}
-            </div>
-            {allTags.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                <Button
-                  type="button"
-                  variant={selectedTags.length === 0 ? "default" : "outline"}
-                  size="xs"
-                  onClick={() => setSelectedTags([])}
-                  aria-pressed={selectedTags.length === 0}
-                  className="rounded-full"
-                >
-                  全部標籤
-                </Button>
-                {visibleTags.map(({ tag, count }) => {
-                  const active = selectedTags.includes(tag);
-                  return (
-                    <Button
-                      type="button"
-                      key={tag}
-                      variant={active ? "default" : "outline"}
-                      size="xs"
-                      onClick={() => toggleTag(tag)}
-                      aria-pressed={active}
-                      className="rounded-full gap-1"
-                    >
-                      <span>#{tag}</span>
-                      <span className={active ? "text-primary-foreground/70" : "text-muted-foreground"}>
-                        {count}
-                      </span>
-                    </Button>
-                  );
-                })}
-                {hasMoreTags && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => setShowAllTags((v) => !v)}
-                    className="rounded-full"
-                  >
-                    {showAllTags ? "收合" : `+${allTags.length - 12} 更多`}
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <p className="rounded-md border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-                尚無標籤；儲存風格時加入標籤後，這裡會自動形成分類。
-              </p>
+      {allTags.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Filter className="icon-sm text-muted-foreground" aria-hidden="true" />
+            <span className="text-xs font-medium text-muted-foreground">標籤分類</span>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={clearFilters}
+                className="ml-auto text-primary hover:text-primary/80"
+              >
+                清除篩選
+              </Button>
             )}
           </div>
-        </CardContent>
-      </Card>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant={selectedTags.length === 0 ? "default" : "outline"}
+              size="xs"
+              onClick={() => setSelectedTags([])}
+              aria-pressed={selectedTags.length === 0}
+              className="h-11 rounded-lg aria-pressed:font-semibold lg:h-8"
+            >
+              全部標籤
+            </Button>
+            {visibleTags.map(({ tag, count }) => {
+              const active = selectedTags.includes(tag);
+              return (
+                <Button
+                  type="button"
+                  key={tag}
+                  variant={active ? "default" : "outline"}
+                  size="xs"
+                  onClick={() => toggleTag(tag)}
+                  aria-pressed={active}
+                  className="h-11 gap-1 rounded-lg aria-pressed:font-semibold lg:h-8"
+                >
+                  <span>#{tag}</span>
+                  <span className={active ? "text-primary-foreground/70" : "text-muted-foreground"}>
+                    {count}
+                  </span>
+                </Button>
+              );
+            })}
+            {hasMoreTags && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => setShowAllTags((v) => !v)}
+                className="h-11 rounded-lg lg:h-8"
+              >
+                {showAllTags ? "收合" : `+${allTags.length - 12} 更多`}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Error Alert ── */}
       {error && (
@@ -779,27 +755,29 @@ export default function StyleLibrary({
       )}
 
       {/* ── Result count + batch toggle ── */}
-      <div className="flex items-center justify-between px-1">
-        <p className="text-xs text-muted-foreground">
-          {hasActiveFilters ? (
-            <>找到 <strong className="text-foreground">{filtered.length}</strong> 個風格</>
-          ) : (
-            <>共 {savedStyles.length} 個風格</>
+      {savedStyles.length > 0 && (
+        <div className="flex items-center justify-between">
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {hasActiveFilters ? (
+              <>找到 <strong className="text-foreground">{filtered.length}</strong> 個風格</>
+            ) : (
+              <>共 {savedStyles.length} 個風格</>
+            )}
+          </p>
+          {isMineScope && !isSelectionMode && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={toggleSelectionMode}
+              className="gap-1.5 text-muted-foreground hover:text-primary"
+            >
+              <CheckSquare className="icon-sm" aria-hidden="true" />
+              批次管理
+            </Button>
           )}
-        </p>
-        {isMineScope && !isSelectionMode && savedStyles.length > 0 && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={toggleSelectionMode}
-            className="gap-1.5 text-muted-foreground hover:text-primary"
-          >
-            <CheckSquare className="icon-sm" aria-hidden="true" />
-            批次管理
-          </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* ── Card Grid ── */}
       {isLoading ? (
@@ -808,18 +786,18 @@ export default function StyleLibrary({
           載入風格中…
         </div>
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border py-20 text-center text-muted-foreground">
-          <Palette className="h-12 w-12 text-muted-foreground/40" aria-hidden="true" />
+        <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
+          <Palette className="size-8" aria-hidden="true" />
           <div>
-            <p className="text-sm font-medium text-muted-foreground">{emptyTitle}</p>
-            <p className="mt-1 text-xs text-muted-foreground/80">{emptyDescription}</p>
+            <p className="text-base font-medium text-foreground">{emptyTitle}</p>
+            <p className="mt-1 text-balance text-sm">{emptyDescription}</p>
           </div>
           {hasActiveFilters ? (
             <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
               清除所有篩選
             </Button>
           ) : isMineScope && onGoCreate ? (
-            <Button type="button" size="sm" onClick={onGoCreate}>
+            <Button type="button" className="min-h-11" onClick={onGoCreate}>
               前往建立風格
             </Button>
           ) : null}

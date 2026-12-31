@@ -43,24 +43,25 @@ export default function StylePalette({
   }, [onSelectedChange]);
 
   const paletteContent = (
-    <CardContent className="space-y-4 border-t border-border bg-background/80 p-4">
-      <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+    <CardContent className={cn("space-y-4", collapsible ? "border-t border-border p-4" : "p-1")}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-6">
         {STYLE_DIMENSIONS.map(({ id, label, tags, swatches }) => (
           <div key={id} className="space-y-2">
             <p className="text-sm font-semibold text-foreground">{label}</p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {tags.map((tag) => {
                 const isActive = (selected[id] || []).includes(tag);
                 return (
                   <button
                     key={tag}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => toggleTag(id, tag)}
                     className={cn(
-                      "inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-full border px-3 py-2 text-sm leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                      "inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-lg border px-3 py-2 text-sm leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 lg:min-h-9",
                       isActive
-                        ? "border-primary/60 bg-primary/10 text-primary hover:border-primary/70 hover:bg-primary/15"
-                        : "border-border bg-background text-foreground/70 hover:border-border/70 hover:bg-muted/50 hover:text-foreground"
+                        ? "border-primary bg-primary/10 font-semibold text-primary inset-ring-1 inset-ring-primary hover:bg-primary/15"
+                        : "border-border bg-background text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                     )}
                   >
                     {swatches?.[tag] && (

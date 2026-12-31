@@ -124,7 +124,7 @@ export default function GenerateBar({
             disabled={!canGenerate}
             size="lg"
             className={cn(
-                "text-sm font-bold shadow-md hover:shadow-lg",
+                "text-sm font-semibold shadow-sm",
                 "bg-primary hover:bg-primary/90 text-primary-foreground",
                 "disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none",
                 className
