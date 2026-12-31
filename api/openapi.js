@@ -805,6 +805,7 @@ for (const [action, summary, properties, required, success] of [
   ["messages", "Queue a deck chat turn", {
     requestId: { type: "string", format: "uuid" }, text: { type: "string", maxLength: 2000 },
     selection: { type: "string", format: "uuid" }, sourceUploadId: { type: "string", format: "uuid" },
+    templateUploadId: { type: "string", format: "uuid", nullable: true, description: "Owned 16:9 PPTX/POTX document for styling only. Send alone to restyle the current deck or update a pending outline, null to remove from an outline." },
     regenerate: { type: "boolean" }, settings: { type: "object" },
     retryTurnId: { type: "string", format: "uuid", description: "Retry a failed turn against the same version without changing its input" },
   }, ["requestId"], 202],
@@ -841,13 +842,11 @@ addOperation("/api/deck-jobs/{id}/download", "get", {
 });
 
 addOperation("/api/deck-jobs/{id}/slides/{slideNumber}", "get", {
-  summary: "Get one authored slide of a deck job as an SVG preview",
+  summary: "Get a slide preview (JPEG for an exported template deck, SVG otherwise)",
   tags: ["AI"],
   parameters: pathParameters("id", "slideNumber"),
-  successContentType: "image/svg+xml",
-  successSchema: {
-    type: "string",
-  },
+  successContentType: "image/*",
+  successSchema: { type: "string", format: "binary" },
 });
 
 addOperation("/api/ppt-templates", "get", {

@@ -56,6 +56,7 @@ export const getDocumentExtension = (fileName) => {
 };
 
 export const inferDocumentMimeType = (file) => {
+  if (getDocumentExtension(file.name) === "potx") return "application/vnd.openxmlformats-officedocument.presentationml.template";
   if (file.type && file.type !== "application/octet-stream") return file.type;
   return (
     DOCUMENT_EXTENSION_MIME_TYPES[getDocumentExtension(file.name)] ||

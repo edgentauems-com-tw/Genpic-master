@@ -7,3 +7,4 @@ pydantic>=2.9.0
 # register_template.py parses design_spec.md frontmatter but PyYAML is missing
 # from the upstream requirements.
 pyyaml>=6.0.2
+python-pptx>=1.0.2,<2

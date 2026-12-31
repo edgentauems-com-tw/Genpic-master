@@ -11,7 +11,11 @@ import sys
 import zipfile
 from io import BytesIO
 
-from app import skill
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.opc.constants import CONTENT_TYPE as CT
+
+from app import deck_template, skill
 
 COVER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="en-US" data-pptx-page-role="cover">
   <rect x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
@@ -93,6 +97,56 @@ def main() -> int:
         with zipfile.ZipFile(BytesIO(payload)) as archive:
             names = set(archive.namelist())
             slide_xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+        root = skill.deck_root(deck_id)
+        template = Presentation()
+        standard = BytesIO()
+        template.save(standard)
+        try:
+            deck_template.prepare(root, standard.getvalue(), saved=False)
+        except deck_template.TemplateError as error:
+            assert "16:9" in str(error)
+        else:
+            raise AssertionError("accepted a 4:3 template")
+        template.slide_width = 12192000
+        template.slide_layouts[1].name = "Company content"
+        template.slide_layouts[1].placeholders[0].top = 3000000
+        template.slide_layouts[1].placeholders[1].height = 10000
+        fill = template.slide_master.background.fill
+        fill.solid()
+        fill.fore_color.rgb = RGBColor(242, 244, 255)
+        cover = template.slides.add_slide(template.slide_layouts[0])
+        cover.shapes.title.text = "Excluded sample"
+        cover.background.fill.solid()
+        cover.background.fill.fore_color.rgb = RGBColor(20, 30, 40)
+        template.slides.add_slide(template.slide_layouts[1])
+        sample = BytesIO()
+        template.save(sample)
+        potx = BytesIO()
+        with zipfile.ZipFile(sample) as source, zipfile.ZipFile(potx, "w") as target:
+            for name in source.namelist():
+                data = source.read(name)
+                if name == "[Content_Types].xml":
+                    data = data.replace(CT.PML_PRESENTATION_MAIN.encode(), CT.PML_TEMPLATE_MAIN.encode())
+                target.writestr(name, data)
+        profile = deck_template.prepare(root, potx.getvalue(), saved=False)
+        assert profile["backgrounds"]["cover"] == "#141E28"
+        assert profile["backgrounds"]["content"] == "#F2F4FF"
+        bundle = deck_template.export_bundle(root, payload, ["cover", "content", "content"], {
+            "cover": {"1E293B": "FFFFFF"}, "content": {"1E293B": "902080"},
+        })
+        with zipfile.ZipFile(BytesIO(bundle)) as archive:
+            assert archive.read("preview-3.jpg").startswith(b"\xff\xd8")
+            assert not Presentation(BytesIO(archive.read("template.pptx"))).slides
+            styled = Presentation(BytesIO(archive.read("presentation.pptx")))
+            assert len(styled.slides) == 3
+            assert styled.slides[1].slide_layout.name == "Company content"
+            assert "FFFFFF" in styled.slides[0]._element.xml
+            assert "902080" in styled.slides[1]._element.xml
+            assert styled.slides[1].shapes[0].top < 3000000
+            assert "Pixora Smoke Deck" in styled.slides[0]._element.xml
+            assert "Excluded sample" not in styled.slides[0]._element.xml
+            assert "Q1" in styled.slides[2]._element.xml
+        print("[OK] imported template, native content and slide previews")
     finally:
         skill.delete_deck(deck_id)
 

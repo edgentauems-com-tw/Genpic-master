@@ -37,6 +37,7 @@ export default function DeckSidebar({ versions, versionId, current, page, onSele
             <li key={item.id} className="flex flex-wrap items-center gap-1 text-xs">
               <div className="min-w-20 flex-1">
                 <p className="truncate">{item.deck_title} · {index === 0 ? "最新" : "舊版"}{item.id === versionId && " · 目前"}</p>
+                {item.template_name && item.kind !== "restyle" && <p className="truncate text-muted-foreground">範本：{item.template_name}</p>}
                 <p className="truncate text-muted-foreground">{item.summary || (item.kind === "edit" ? "頁面編修" : "依大綱生成")}</p>
               </div>
               {item.id !== version?.id && <Button variant="ghost" size="xs"

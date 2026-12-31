@@ -29,28 +29,36 @@ function DeckOutlinePages({ slides, editing }) {
   );
 }
 
-export default function DeckChatProposal({ proposal, disabled, onConfirm, onCancel, onAdjust }) {
-  const { kind, outline, settings, reason, changes = [], before = [] } = proposal.snapshot;
+export default function DeckChatProposal({ proposal, disabled, onConfirm, onCancel, onAdjust, onRemoveTemplate }) {
+  const { kind, outline, settings, reason, templateName, changes = [], before = [] } = proposal.snapshot;
   const [adjusting, setAdjusting] = useState(false);
   const formId = useId();
   const editing = kind === "edit";
+  const restyling = kind === "restyle";
   const from = new Map(before.map((slide, index) => [slide.slideId, { ...slide, index }]));
   const to = new Map(outline.slides.map((slide, index) => [slide.slideId, { ...slide, index }]));
   const count = changes.filter(({ type }) => type === "repaint").length;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-sm" aria-label={editing ? "變更摘要" : "簡報大綱"}>
+    <section className="overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-sm" aria-label={restyling ? "套用簡報範本" : editing ? "變更摘要" : "簡報大綱"}>
       <div className="flex min-w-0 items-start gap-3 border-b border-primary/10 bg-primary/5 p-3.5">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
           {editing ? <Layers className="size-4" aria-hidden="true" /> : <Presentation className="size-4" aria-hidden="true" />}
         </span>
         <div className="min-w-0 space-y-1">
-          <p className="text-xs font-medium text-primary">{editing ? "待確認的變更" : "待確認的大綱"}</p>
+          <p className="text-xs font-medium text-primary">{restyling ? "套用簡報範本" : editing ? "待確認的變更" : "待確認的大綱"}</p>
           <h2 className="break-words text-sm font-semibold leading-snug">{outline.title}</h2>
         </div>
       </div>
       <div className="space-y-3 p-3.5">
-        {editing ? (
+        {templateName && <div className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs">
+          <span className="min-w-0 flex-1 break-all">範本：{templateName}</span>
+          {kind === "generate" && <Button type="button" variant="ghost" size="xs" disabled={disabled}
+            onClick={onRemoveTemplate}>移除範本</Button>}
+        </div>}
+        {restyling ? (
+          <p className="text-sm text-muted-foreground">套用至全部 {outline.slides.length} 頁，保留原版與頁序。</p>
+        ) : editing ? (
           <p className="text-xs font-medium leading-relaxed text-muted-foreground">
             {`${before.length} → ${outline.slides.length} 頁${count ? ` · 重畫 ${count} 張配圖` : ""}`}
           </p>
@@ -69,12 +77,12 @@ export default function DeckChatProposal({ proposal, disabled, onConfirm, onCanc
             {reason && <p className="text-xs leading-relaxed text-muted-foreground">{reason}</p>}
             {adjusting && (
               <div id={formId} className="rounded-lg border border-border bg-muted/30 px-3">
-                <DeckChatSettings settings={settings} disabled={disabled} onSubmit={onAdjust} />
+                <DeckChatSettings settings={settings} disabled={disabled} onSubmit={onAdjust} templateName={templateName} />
               </div>
             )}
           </div>
         )}
-        {!editing && (
+        {kind === "generate" && (
           <div className="space-y-1 text-sm leading-relaxed text-muted-foreground">
             {outline.summary && <p>{outline.summary}</p>}
             {proposal.snapshot.fileName && <p className="break-all">參考文件：{proposal.snapshot.fileName}</p>}
@@ -97,9 +105,9 @@ export default function DeckChatProposal({ proposal, disabled, onConfirm, onCanc
             })}
           </ul>
         )}
-        <DeckOutlinePages slides={outline.slides} editing={editing} />
+        {!restyling && <DeckOutlinePages slides={outline.slides} editing={editing} />}
         <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
-          <Button type="button" className="rounded-lg" onClick={onConfirm} disabled={disabled}>{editing ? "確認套用" : "一鍵生成"}</Button>
+          <Button type="button" className="rounded-lg" onClick={onConfirm} disabled={disabled}>{restyling ? "套用並另存新版" : editing ? "確認套用" : "一鍵生成"}</Button>
           <Button type="button" variant="ghost" onClick={onCancel} disabled={disabled}>取消提案</Button>
         </div>
       </div>

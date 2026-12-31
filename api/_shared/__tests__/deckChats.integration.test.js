@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import { env } from "node:process";
+import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const db = require("../db");
@@ -22,7 +23,7 @@ llm.generateJson = vi.fn();
 llm.streamResponse = vi.fn();
 models.resolveRoleModel = vi.fn();
 for (const key of ["getCatalog", "getFonts", "createDeck", "exportDeck", "deleteDeck"]) sidecar[key] = vi.fn();
-for (const key of ["uploadGeneratedBlob", "deleteGeneratedBlob"]) storage[key] = vi.fn();
+for (const key of ["uploadGeneratedBlob", "downloadGeneratedBlob", "deleteGeneratedBlob"]) storage[key] = vi.fn();
 uploadStorage.downloadUploadBuffer = vi.fn();
 documentParser.parseDocumentBuffer = vi.fn();
 author.generateDesignSystem = vi.fn();
@@ -90,6 +91,37 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
   const confirm = (state, requestId = randomUUID(), identity = owner) => jobs.createDeckJob({
     ...identity, chatId, requestId, proposalId: state.proposal.id,
     baseVersionId: state.proposal.baseVersionId, revision: state.revision,
+  });
+  const uploadTemplate = async (userId = owner.userId) => {
+    const id = randomUUID();
+    await db.query(
+      `INSERT INTO uploads (id, tenant_id, user_id, purpose, original_file_name, content_type,
+        size_bytes, blob_name, status, expires_at)
+       VALUES ($1, $2, $3, 'document', '公司範本.pptx', $4, 8, $5, 'ready', now() + interval '1 hour')`,
+      [id, owner.tenantId, userId, sidecar.PPTX_CONTENT_TYPE, `ready/${id}`]
+    );
+    return id;
+  };
+
+  it("keeps styles separate from content through clarification, replacement and removal", async () => {
+    const foreign = await uploadTemplate(stranger.userId);
+    await expect(chats.enqueueTurn({
+      ...owner, chatId, revision: 0, requestId: randomUUID(), request: { text: "製作報告", templateUploadId: foreign },
+    })).rejects.toMatchObject({ status: 404 });
+    const templateUploadId = await uploadTemplate();
+    await turn({ kind: "question", reply: "請指定用途" }, { text: "成本", templateUploadId });
+    const draft = await turn({ ...plan, settings: { ...plan.settings, styleId: "unrelated" } });
+    expect(draft.proposal.snapshot.templateName).toBe("公司範本.pptx");
+    expect(draft.proposal.snapshot.settings.styleId).toBeUndefined();
+    expect(JSON.stringify(draft)).not.toContain(templateUploadId);
+    expect(JSON.stringify(llm.generateJson.mock.calls)).not.toContain("公司範本");
+    expect(documentParser.parseDocumentBuffer).not.toHaveBeenCalled();
+    const cleared = await turn(null, { templateUploadId: null });
+    expect(cleared.proposal.snapshot.templateName).toBeUndefined();
+    expect(cleared.proposal.snapshot.outline).toEqual(draft.proposal.snapshot.outline);
+    const replaced = await turn(null, { templateUploadId });
+    expect(replaced.proposal.snapshot.templateName).toBe("公司範本.pptx");
+    expect(replaced.proposal.snapshot.outline).toEqual(draft.proposal.snapshot.outline);
   });
 
   it("plans from web research and keeps the searches on the turn", async () => {
@@ -282,20 +314,19 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
     });
   });
 
-  it.skipIf(!sidecarUrl)("exports native PowerPoint pages in the confirmed order through the real sidecar", async () => {
+  const useRealSidecar = () => {
     env.PPT_MASTER_SERVICE_URL = sidecarUrl;
     env.PPT_MASTER_SERVICE_KEY = env.PIXORA_DECK_TEST_SIDECAR_KEY;
     for (const key of ["getCatalog", "getFonts", "createDeck", "exportDeck", "deleteDeck"]) {
       sidecar[key].mockImplementation(realSidecar[key]);
     }
-    const names = ["Kickoff", "Staffing", "Equipment", "Decision"];
     author.authorDeck.mockImplementation(async ({ deckId, outline, retained }) => {
       const authored = [];
       for (const [index, slide] of outline.slides.entries()) {
         const svg = retained[slide.slideId] || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="en-US" data-pptx-page-role="${slide.page_role}">
           <rect width="1280" height="720" fill="#FFFFFF"/>
           <g id="heading" data-pptx-bounds="96 88 1088 100">
-            <text x="96" y="143" font-family="DejaVu Sans, sans-serif" font-size="42" fill="#1E293B">${slide.title}</text>
+            <text x="96" y="143" font-family="DejaVu Sans, sans-serif" font-size="42" fill="#000000">${slide.title}</text>
           </g>
         </svg>`;
         await sidecar.writeSlide({ deckId, name: slideFileName(index), content: svg });
@@ -304,6 +335,11 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
       expect(await sidecar.checkDeck({ deckId })).toMatchObject({ passed: true });
       return { authored };
     });
+  };
+
+  const names = ["Kickoff", "Staffing", "Equipment", "Decision"];
+  it.skipIf(!sidecarUrl)("exports native PowerPoint pages in the confirmed order through the real sidecar", async () => {
+    useRealSidecar();
     const exportPlan = { ...plan, outline: { ...outline, slides: names.map((title) => ({ title })) } };
     const first = await confirm(await turn(exportPlan));
     await jobs.processNextDeckJob();
@@ -325,4 +361,54 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
     expect(await packageOf(first.id)).toEqual(names);
     expect(await packageOf(changed.id)).toEqual(["Kickoff", "Equipment", "Staffing", "Decision"]);
   }, 45_000);
+
+  it.skipIf(!sidecarUrl)("applies a real master on creation and restyle, then edits after the upload expires", async () => {
+    useRealSidecar();
+    const stored = new Map();
+    storage.uploadGeneratedBlob.mockImplementation(async ({ blobName, buffer }) => stored.set(blobName, buffer));
+    storage.downloadGeneratedBlob.mockImplementation(async ({ blobName }) => stored.get(blobName));
+    const original = readFileSync(require.resolve("../../assets/2026_ppt_template_16.9.pptx"));
+    const dark = await JSZip.loadAsync(original);
+    const path = "ppt/slides/slide1.xml";
+    dark.file(path, (await dark.file(path).async("string")).replace("<p:cSld>",
+      '<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="141E28"/></a:solidFill></p:bgPr></p:bg>'));
+    uploadStorage.downloadUploadBuffer.mockResolvedValueOnce(original)
+      .mockResolvedValueOnce(await dark.generateAsync({ type: "nodebuffer" }));
+    const create = await turn({ ...plan, outline: { ...outline, slides: names.map((title) => ({ title })) } },
+      { text: "做成本報告", templateUploadId: await uploadTemplate() });
+    const first = await confirm(create);
+    await jobs.processNextDeckJob();
+    const checkVersion = async (id) => {
+      const state = await read();
+      expect(state.jobs[0].error_message).toBeNull();
+      expect(state.versionId).toBe(id);
+      const job = await jobs.getDeckJobForUser({ ...owner, jobId: id });
+      expect(stored.get(job.assets["preview:1"]).subarray(0, 2)).toEqual(Buffer.from([255, 216]));
+      const file = await JSZip.loadAsync(stored.get(job.result_blob_name));
+      expect(await file.file("ppt/theme/theme1.xml").async("string")).toContain("5A004B");
+      const cover = await file.file("ppt/slides/slide1.xml").async("string");
+      expect(cover).toContain(id === first.id ? 'srgbClr val="000000"' : 'srgbClr val="FFFFFF"');
+      expect(await file.file("ppt/slides/slide2.xml").async("string")).toContain(">Staffing<");
+      expect(Object.keys(file.files).some((path) => path.startsWith("ppt/media/template-"))).toBe(true);
+    };
+    await checkVersion(first.id);
+    llm.generateJson.mockClear();
+    const change = await turn(null, { templateUploadId: await uploadTemplate() });
+    expect(change.proposal.snapshot.kind).toBe("restyle");
+    expect(change.versionId).toBe(first.id);
+    const second = await confirm(change);
+    await jobs.processNextDeckJob();
+    await checkVersion(second.id);
+    expect(llm.generateJson).not.toHaveBeenCalled();
+    expect(author.generateDesignSystem).toHaveBeenCalledTimes(1);
+    await db.query("UPDATE uploads SET expires_at = now() WHERE tenant_id = $1", [owner.tenantId]);
+    const revision = await turn({ kind: "edit", reply: "調整第一頁", operations: [
+      { type: "revise", page: 1, instruction: "更新標題", content: { title: "New intro" } },
+    ] });
+    await jobs.processNextDeckJob();
+    await checkVersion(revision.jobs[0].id);
+    expect(uploadStorage.downloadUploadBuffer).toHaveBeenCalledTimes(2);
+    await chats.updateChat({ ...owner, chatId, revision: (await read()).revision, versionId: first.id });
+    expect((await read()).versionId).toBe(first.id);
+  }, 120_000);
 });

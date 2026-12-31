@@ -26,7 +26,7 @@ export function DeckChatSuggestions({ onSuggest, disabled }) {
           </Button>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">確認大綱後再生成 PowerPoint。</p>
+      <p className="text-xs text-muted-foreground">可上傳 16:9 的 PPTX 或 POTX 套用樣式，確認大綱後再生成。</p>
     </div>
   );
 }
@@ -39,7 +39,8 @@ export function DeckChatTurn({ turn, job, events, onRetry, disabled, assistant }
         <MessageContent>
           <Bubble align="end" variant="muted" className="max-w-[92%]">
             <BubbleContent className="px-4">
-              <p className="whitespace-pre-wrap">{turn.text || (turn.file_name ? "使用參考文件" : "更新簡報規劃")}</p>
+              <p className="whitespace-pre-wrap">{turn.text || (turn.file_name ? "使用參考文件" : turn.template_name ? "套用簡報範本" : "更新簡報規劃")}</p>
+              {turn.template_name && <p className="mt-2 break-all text-xs text-muted-foreground">範本：{turn.template_name}</p>}
               {turn.file_name && (
                 <p className="mt-2 flex items-center gap-2 break-all border-t border-primary/15 pt-2 text-xs text-muted-foreground">
                   <FileText className="size-3.5 shrink-0" aria-hidden="true" />{turn.file_name}

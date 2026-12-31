@@ -40,10 +40,12 @@ module.exports = async (context, req) => {
       const input = { ...identity, chatId, revision };
       if (action === "messages") {
         if (!isConfigured()) throw new DeckChatError("PPT Master 服務尚未設定", "service_unavailable", 503);
-        const { requestId, sourceUploadId, selection, regenerate, settings, retryTurnId } = body;
+        const { requestId, sourceUploadId, templateUploadId, selection, regenerate, settings, retryTurnId } = body;
+        const hasTemplate = Object.hasOwn(body, "templateUploadId");
         const text = typeof body.text === "string" ? body.text.trim() : "";
-        if (!validId(requestId) || text.length > 2000 || (!text && !sourceUploadId && !regenerate && !settings && !retryTurnId) ||
-            (retryTurnId != null && (!validId(retryTurnId) || text || sourceUploadId || selection || regenerate || settings)) ||
+        if (!validId(requestId) || text.length > 2000 || (!text && !sourceUploadId && !hasTemplate && !regenerate && !settings && !retryTurnId) ||
+            (retryTurnId != null && (!validId(retryTurnId) || text || sourceUploadId || hasTemplate || selection || regenerate || settings)) ||
+            (templateUploadId != null && !validId(templateUploadId)) ||
             (sourceUploadId != null && !validId(sourceUploadId)) ||
             (selection != null && !validId(selection)) || (regenerate != null && typeof regenerate !== "boolean") ||
             (body.text != null && typeof body.text !== "string") ||
@@ -51,7 +53,8 @@ module.exports = async (context, req) => {
               !Object.keys(settings).length || Object.keys(settings).some((key) => !SETTINGS.includes(key))))) throw badRequest();
         if (settings) mergeSettings(settings);
         context.res = ok(await enqueueTurn({ ...input, requestId,
-          request: { text, sourceUploadId: sourceUploadId?.toLowerCase(), selection, regenerate, settings, retryTurnId },
+          request: { text, sourceUploadId: sourceUploadId?.toLowerCase(), selection, regenerate, settings, retryTurnId,
+            ...(hasTemplate && { templateUploadId: templateUploadId?.toLowerCase() ?? null }) },
         }), 202, req);
       } else if (action === "cancel" && validId(body.proposalId)) {
         context.res = ok(await updateChat({ ...input, proposalId: body.proposalId }), 200, req);

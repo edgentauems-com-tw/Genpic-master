@@ -6,6 +6,7 @@ import {
 import { uploadFile } from "../services/storageService";
 
 export const isDeckWorkActive = (item) => item?.status === "queued" || item?.status === "processing";
+const fileKey = (file) => file ? [file.name, file.size, file.lastModified] : null;
 
 export default function useDeckChat({ enabled, poll }) {
   const [chat, setChat] = useState(null);
@@ -16,7 +17,7 @@ export default function useDeckChat({ enabled, poll }) {
   const readSequence = useRef(0);
   const busy = useRef(false);
   const request = useRef(null);
-  const uploaded = useRef(null);
+  const uploaded = useRef(new WeakMap());
   const current = useRef(null);
   const fetchCurrent = useCallback(async (signal) => {
     const sequence = ++readSequence.current;
@@ -94,27 +95,32 @@ export default function useDeckChat({ enabled, poll }) {
     }
   };
 
-  const send = ({ file, ...message }) => run(
-    "send", { ...message, file: file ? [file.name, file.size, file.lastModified] : null },
+  const upload = async (file) => {
+    if (uploaded.current.has(file)) return uploaded.current.get(file);
+    const { uploadId } = await uploadFile(file, "document");
+    if (!uploadId) throw new Error("文件上傳未完成，請稍後重試");
+    uploaded.current.set(file, uploadId);
+    return uploadId;
+  };
+  const send = ({ file, template, ...message }) => run(
+    "send", { ...message, file: fileKey(file), template: fileKey(template) },
     async (state, requestId, signal) => {
       const chatId = state?.id || (await createDeckChat({ signal })).id;
       signal.throwIfAborted();
-      if (file && uploaded.current?.file !== file) {
-        const { uploadId } = await uploadFile(file, "document");
-        if (!uploadId) throw new Error("文件上傳未完成，請稍後重試");
-        uploaded.current = { file, uploadId };
-      }
+      const sourceUploadId = file ? await upload(file) : undefined;
+      signal.throwIfAborted();
+      const templateUploadId = template ? await upload(template) : undefined;
       signal.throwIfAborted();
       try {
         await sendDeckChatMessage({
           ...message, chatId, revision: state?.revision ?? 0, requestId,
-          sourceUploadId: file ? uploaded.current.uploadId : undefined, signal,
+          sourceUploadId, ...(template && { templateUploadId }), signal,
         });
       } catch (error) {
-        if (error.status === 404) uploaded.current = null;
+        if (error.status === 404) uploaded.current = new WeakMap();
         throw error;
       }
-      uploaded.current = null;
+      uploaded.current = new WeakMap();
     },
   );
 

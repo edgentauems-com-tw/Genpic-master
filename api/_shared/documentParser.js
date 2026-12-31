@@ -13,6 +13,7 @@ const EXTENSION_MIME_TYPES = Object.freeze({
   pps: "application/vnd.ms-powerpoint",
   pot: "application/vnd.ms-powerpoint",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  potx: "application/vnd.openxmlformats-officedocument.presentationml.template",
   pptm: "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
   ppsx: "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
   ppsm: "application/vnd.ms-powerpoint.slideshow.macroEnabled.12",

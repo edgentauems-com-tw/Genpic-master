@@ -17,6 +17,7 @@ const { DECK_STEP_LABELS: STEP_LABELS } = require("./deckContract");
 const { listSlideImageNames, replaceSlideImage } = require("./deckPreview");
 const { createJobPoller } = require("./jobPoller");
 const { DeckChatError } = require("./deckChatPlan");
+const { prepareDeckTemplate, templateColors, unpackTemplateExport } = require("./deckTemplate");
 
 const MAX_ATTEMPTS = 2;
 /**
@@ -32,7 +33,7 @@ const admitDeckJob = async (client, { chat, proposal, requestId }) => {
   const { outline, settings } = snapshot;
   const needsImage = snapshot.kind === "generate"
     ? outline.slides.some((slide) => slide.needs_image)
-    : snapshot.changes.some(({ type, slideId }) => type === "repaint" ||
+    : snapshot.kind === "edit" && snapshot.changes.some(({ type, slideId }) => type === "repaint" ||
       (type === "insert" && settings.imageDensity !== "none" &&
         outline.slides.some((slide) => slide.slideId === slideId && slide.needs_image)));
   const imageModelKey = needsImage ? (await ensureModelPolicy(chat.tenant_id, client)).defaultModel : null;
@@ -276,8 +277,8 @@ const publishVersion = async ({ job, blobName, outline, designSystem, assets, au
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (job_id, slide_number) DO UPDATE SET slide_id = EXCLUDED.slide_id,
            title = EXCLUDED.title, svg = EXCLUDED.svg, updated_at = now(),
-           revision = deck_slide_previews.revision + (deck_slide_previews.svg IS DISTINCT FROM EXCLUDED.svg)::int`,
-        [job.id, slide.slide_number, slide.slideId, slide.title, svg]
+           revision = deck_slide_previews.revision + ($6::boolean OR deck_slide_previews.svg IS DISTINCT FROM EXCLUDED.svg)::int`,
+        [job.id, slide.slide_number, slide.slideId, slide.title, svg, Boolean(job.snapshot.template)]
       );
     }
     await client.query("DELETE FROM deck_slide_previews WHERE job_id = $1 AND slide_number > $2",
@@ -429,25 +430,31 @@ const processDeckJob = async (job) => {
 
   try {
     if (!job.snapshot) throw new DeckChatError("請重新確認簡報大綱");
-    const { outline, settings, changes = [] } = job.snapshot;
-    const editing = job.snapshot.kind === "edit";
-    await report({ step: "design", detail: editing ? "載入簡報設計" : "建立設計系統", current: 0, total: outline.slides.length });
+    const { outline, settings, template, changes = [] } = job.snapshot;
+    const restyling = job.snapshot.kind === "restyle";
+    const editing = job.snapshot.kind === "edit" || restyling;
+    await report({ step: "design", detail: template ? "讀取簡報範本" : editing ? "載入簡報設計" : "建立設計系統", current: 0, total: outline.slides.length });
     const [llm, fonts, templateSpecs] = await Promise.all([
-      resolveRoleModel(job.tenant_id, "deck_authoring"),
-      pptMaster.getFonts(),
+      restyling ? null : resolveRoleModel(job.tenant_id, "deck_authoring"),
+      restyling ? null : pptMaster.getFonts(),
       resolveTemplateSpecs(settings),
     ]);
-    const base = editing ? (await query(
+    const base = editing || (template && job.base_version_id) ? (await query(
       "SELECT design_system, assets, snapshot FROM deck_generation_jobs WHERE id = $1 AND chat_id = $2 AND status = 'succeeded'",
       [job.base_version_id, job.chat_id]
     )).rows[0] : null;
     if (editing && !base?.design_system) throw new DeckChatError("找不到可編輯的基準版本");
-    const designSystem = editing ? base.design_system
-      : await generateDesignSystem({ outline, templateSpecs, brief: settings, llm, onProgress: report });
-    if (editing) await report({ step: "design", status: "succeeded", detail: "已載入原簡報設計" });
-
     const deck = await pptMaster.createDeck({ name: "pixora_deck" });
     try {
+      const themes = template && await prepareDeckTemplate({ job, base, deckId: deck.deckId });
+      if (themes) templateSpecs.push({
+        kind: "theme", id: "PowerPoint",
+        spec: `採用以下色票：${JSON.stringify(editing ? base.design_system.palette : themes.content.palette)}。母片背景、標誌與固定裝飾由匯出程序加入，請勿重繪或用滿版圖遮住。`,
+      });
+      const designSystem = editing ? base.design_system
+        : { ...await generateDesignSystem({ outline, templateSpecs, brief: settings, llm, onProgress: report }), ...themes?.content };
+      if (editing) await report({ step: "design", status: "succeeded", detail: themes ? "已讀取範本母片與佈景主題" : "已載入原簡報設計" });
+
       const assetPrefix = `${job.id}/attempt-${job.lock_version}`;
       const retained = {};
       const edits = {};
@@ -552,10 +559,14 @@ const processDeckJob = async (job) => {
         current: outline.slides.length,
         total: outline.slides.length,
       });
-      const pptx = await pptMaster.exportDeck({
+      const exported = await pptMaster.exportDeck({
         deckId: deck.deckId,
         fileStem: "pixora_deck",
+        ...(themes && { roles: outline.slides.map((slide) => slide.page_role), colors: templateColors(designSystem, themes) }),
       });
+      const pptx = themes ? await unpackTemplateExport({
+        buffer: exported, count: outline.slides.length, assetPrefix, staged, assets: finalAssets,
+      }) : exported;
 
       const blobName = `decks/${assetPrefix}/presentation.pptx`;
       staged.add(blobName);

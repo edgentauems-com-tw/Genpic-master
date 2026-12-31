@@ -9,10 +9,10 @@ from __future__ import annotations
 import logging
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Response, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Header, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
-from . import config, skill
+from . import config, deck_template, skill
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ppt-master-service")
@@ -73,6 +73,8 @@ class WriteSlideRequest(BaseModel):
 
 class ExportDeckRequest(BaseModel):
     fileStem: str = Field(default="deck", max_length=60)
+    roles: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    colors: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 
 @app.get("/health")
@@ -184,10 +186,29 @@ def check_deck(deck_id: str, _: Authenticated) -> dict:
         raise skill_failure(error) from error
 
 
+@app.put("/decks/{deck_id}/template")
+def set_template(
+    deck_id: str, _: Authenticated, payload: Annotated[bytes, Body(media_type=PPTX_CONTENT_TYPE)], saved: bool = False,
+) -> dict:
+    if len(payload) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="簡報範本不能超過 50 MB")
+    try:
+        return deck_template.prepare(skill.deck_root(deck_id), payload, saved=saved)
+    except deck_template.TemplateError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
 @app.post("/decks/{deck_id}/export")
 def export_deck(deck_id: str, body: ExportDeckRequest, _: Authenticated) -> Response:
     try:
         payload = skill.export_deck(deck_id, file_stem=body.fileStem)
+        if body.roles:
+            return Response(
+                content=deck_template.export_bundle(skill.deck_root(deck_id), payload, body.roles, body.colors),
+                media_type="application/zip",
+            )
+    except deck_template.TemplateError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except skill.SkillError as error:
         raise skill_failure(error) from error
     return Response(

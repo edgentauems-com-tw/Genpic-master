@@ -151,7 +151,7 @@ export const downloadDeckJobPptx = async ({ jobId, signal }) =>
   });
 
 /**
- * 取得單頁投影片的 SVG 預覽。
+ * 取得單頁投影片預覽（套用範本後為 JPEG，其餘為 SVG）。
  * 走 apiClient 而不是直接把網址塞進 <img src>，才能沿用既有的 cookie 認證、
  * 重試與 AuthExpiredError 處理（開發環境的 API 可能不同來源）。
  */

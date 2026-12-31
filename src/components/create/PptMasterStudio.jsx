@@ -28,6 +28,7 @@ export default function PptMasterStudio({ deckChat, layout }) {
   const { isMobile } = layout;
   const [draft, setDraft] = useState("");
   const [file, setFile] = useState(null);
+  const [template, setTemplate] = useState(null);
   const [localError, setLocalError] = useState(null);
   const [selection, setSelection] = useState(null);
   const [pausedJob, setPausedJob] = useState(null);
@@ -65,13 +66,29 @@ export default function PptMasterStudio({ deckChat, layout }) {
     setFile(null);
     if (input.current) input.current.value = "";
   };
-  const sendDraft = async (text) => {
-    if (busy || (!text.trim() && !file)) return;
+  const clearAttachments = () => {
+    clearFile();
+    setTemplate(null);
     setLocalError(null);
-    if (await send({ text, file, selection: selected?.slideId })) {
+  };
+  const restyling = Boolean(version && proposal?.snapshot.kind !== "generate" && template && !file);
+  const canSend = Boolean((draft.trim() || file || (template && (version || proposal))) && !(restyling && draft.trim()));
+  const sendDraft = async (text) => {
+    if (busy || !canSend) return;
+    setLocalError(null);
+    if (await send({ text, file, template, selection: template ? undefined : selected?.slideId })) {
       setDraft("");
-      clearFile();
+      clearAttachments();
     }
+  };
+  const chooseTemplate = (next) => {
+    if (next && (!/\.(pptx|potx)$/i.test(next.name) || !next.size || next.size > MAX_DOCUMENT_FILE_SIZE)) {
+      setTemplate(null);
+      setLocalError("請選擇 50 MB 以內的 16:9 PowerPoint 範本（.pptx 或 .potx）");
+      return;
+    }
+    setLocalError(null);
+    setTemplate(next);
   };
   const chooseFile = (event) => {
     const next = event.target.files?.[0];
@@ -108,12 +125,14 @@ export default function PptMasterStudio({ deckChat, layout }) {
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-primary">簡報已完成</p>
             <p className="break-words text-sm font-semibold">{version.deck_title}</p>
+            {version.template_name && <p className="truncate text-xs text-muted-foreground">範本：{version.template_name}</p>}
           </div>
           <Button variant="outline" size="sm" aria-expanded={showPreview}
             aria-haspopup={isMobile ? "dialog" : undefined} onClick={openPreview}>開啟簡報</Button>
         </div>
       )}
-      {proposal && <DeckChatProposal key={proposal.id} proposal={proposal} disabled={busy} onConfirm={confirm} onCancel={cancel}
+      {proposal && <DeckChatProposal key={proposal.id} proposal={proposal} disabled={busy || Boolean(template)} onConfirm={confirm} onCancel={cancel}
+        onRemoveTemplate={() => send({ templateUploadId: null })}
         onAdjust={(settings) => send({ settings })} />}
       {(!canvas.open || version) && progress}
       {chat?.jobs[0]?.status === "failed" && <p role="alert" className="text-sm text-destructive">{chat.jobs[0].error_message}</p>}
@@ -133,7 +152,14 @@ export default function PptMasterStudio({ deckChat, layout }) {
       {errorMessage && <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/50 bg-destructive/5 p-2.5 text-sm text-destructive">
         <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{errorMessage}
       </p>}
-      <DeckChatComposer compact={!isStart} draft={draft} setDraft={setDraft} file={file} selected={!working && selected}
+      {template && <p role="status" className="px-2 text-xs text-muted-foreground">
+        {restyling && draft.trim() ? "更換範本請單獨送出，請先清空文字或移除範本。"
+          : restyling ? "套用至整份簡報，確認後另存新版本。"
+          : proposal ? "請先送出新範本，再確認大綱。"
+          : "範本只套用樣式，請輸入簡報主題或加入參考文件。"}
+      </p>}
+      <DeckChatComposer compact={!isStart} draft={draft} setDraft={setDraft} file={file} selected={!working && !template && selected}
+        template={template} chooseTemplate={chooseTemplate} canSend={canSend} allowTemplate={proposal?.snapshot.kind !== "edit"}
         input={input} textarea={textarea} chooseFile={chooseFile} clearFile={clearFile}
         onSend={sendDraft} busy={busy} sending={action === "send"} editing={Boolean(version)} />
     </div>
@@ -201,7 +227,7 @@ export default function PptMasterStudio({ deckChat, layout }) {
           <AlertDialogFooter>
             <AlertDialogCancel>返回</AlertDialogCancel>
             <AlertDialogAction onClick={async () => {
-              if (await startOver()) { setDraft(""); clearFile(); setSelection(null); setPreviewOpen(false); }
+              if (await startOver()) { setDraft(""); clearAttachments(); setSelection(null); setPreviewOpen(false); }
             }}>開始新對話</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -215,7 +241,7 @@ export default function PptMasterStudio({ deckChat, layout }) {
           <AlertDialogFooter>
             <AlertDialogCancel>返回</AlertDialogCancel>
             <AlertDialogAction onClick={async () => {
-              if (await clear()) { setDraft(""); clearFile(); setSelection(null); setPreviewOpen(false); }
+              if (await clear()) { setDraft(""); clearAttachments(); setSelection(null); setPreviewOpen(false); }
             }}>清除對話</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

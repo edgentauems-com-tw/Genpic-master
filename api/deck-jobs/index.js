@@ -73,7 +73,7 @@ const buildJobBody = (job, events = [], slides = []) => {
 };
 
 /**
- * Serve one authored slide as a standalone SVG preview.
+ * Template previews come from the exported PowerPoint, not the source SVG.
  *
  * The browser renders it inside `<img>`, so the illustration has to be inlined
  * here: that sandbox cannot load external resources. Caching is left to the
@@ -86,7 +86,8 @@ const handleSlidePreview = async (context, req, job, slideNumber) => {
     return;
   }
 
-  const svg = await inlineSlideImages(preview.svg, async (name) => {
+  const rendered = job.assets?.[`preview:${slideNumber}`];
+  const loadImage = async (name) => {
     const suffix = name.split(".").pop().toLowerCase();
     const blobName = job.assets?.[name] || (job.status === "processing" &&
       (job.base_assets?.[name] || (name.startsWith(`${job.id}-`) &&
@@ -94,17 +95,17 @@ const handleSlidePreview = async (context, req, job, slideNumber) => {
     if (!blobName) return null;
     const buffer = await downloadGeneratedBlob({ blobName });
     return { buffer, contentType: IMAGE_CONTENT_TYPES[suffix] || "image/png" };
-  });
+  };
 
   context.res = {
     status: 200,
     headers: {
       ...corsHeaders(req),
-      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Content-Type": rendered ? "image/jpeg" : "image/svg+xml; charset=utf-8",
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-store",
     },
-    body: svg,
+    body: rendered ? await downloadGeneratedBlob({ blobName: rendered }) : await inlineSlideImages(preview.svg, loadImage),
   };
 };
 

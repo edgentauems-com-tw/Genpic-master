@@ -186,6 +186,7 @@ const buildEditSnapshot = ({ base, operations, selection, summary, referenceIds 
     lockedSettings: { ...base.lockedSettings, slideCount: slides.length },
     sourceUploadId: base.sourceUploadId,
     fileName: base.fileName,
+    template: base.template,
     changes: actions,
     summary,
     needsConfirmation: structural || new Set(actions.map(({ slideId }) => slideId)).size !== 1,

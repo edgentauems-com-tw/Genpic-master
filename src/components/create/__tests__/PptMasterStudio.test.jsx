@@ -188,6 +188,67 @@ describe("deck conversation workspace", () => {
     expect(createDeckChat).not.toHaveBeenCalled();
   });
 
+  it("keeps template and reference uploads separate across removal and retry", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    uploadFile.mockImplementation(async (file) => ({ uploadId: file.name }));
+    sendDeckChatMessage.mockRejectedValueOnce(new Error("連線中斷")).mockResolvedValueOnce({ id: "turn" });
+    const { container } = render(<Studio />);
+    await screen.findByRole("button", { name: "上傳範本" });
+    const template = screen.getByLabelText("選擇簡報範本");
+    const submit = screen.getByRole("button", { name: "送出", exact: true });
+    await user.upload(template, new File(["data"], "brief.docx"));
+    expect(screen.getByRole("alert")).toHaveTextContent(".pptx");
+    const brand = new File(["ppt"], "識別.potx");
+    await user.upload(template, brand);
+    expect(submit).toBeDisabled();
+    await user.upload(container.querySelector("input[type=file]"), new File(["content"], "brief.txt"));
+    await user.click(screen.getByRole("button", { name: "移除簡報範本" }));
+    expect(screen.getByText("brief.txt")).toBeTruthy();
+    await user.upload(template, brand);
+    await user.click(submit);
+    await screen.findByText("連線中斷");
+    await user.click(submit);
+    await waitFor(() => expect(screen.queryByText("範本：識別.potx")).toBeNull());
+    expect(uploadFile).toHaveBeenCalledTimes(2);
+    expect(sendDeckChatMessage.mock.calls[1][0]).toMatchObject({
+      sourceUploadId: "brief.txt", templateUploadId: "識別.potx", requestId: sendDeckChatMessage.mock.calls[0][0].requestId,
+    });
+  });
+
+  it("restyles the entire finished deck only after confirmation, not just the selected slide", async () => {
+    const user = userEvent.setup();
+    getCurrentDeckChat.mockResolvedValue({ chat: completed });
+    uploadFile.mockResolvedValue({ uploadId: "template-upload" });
+    sendDeckChatMessage.mockImplementationOnce(async () => {
+      getCurrentDeckChat.mockResolvedValue({ chat: { ...completed, revision: 5, proposal: {
+        ...proposal, baseVersionId: "current", snapshot: { ...proposal.snapshot, kind: "restyle", templateName: "品牌.pptx" },
+      } } });
+    });
+    render(<Studio />);
+    await screen.findByRole("button", { name: "開啟簡報" });
+    await user.upload(screen.getByLabelText("選擇簡報範本"), new File(["pptx"], "品牌.pptx"));
+    await user.click(screen.getByRole("button", { name: "送出", exact: true }));
+    const confirm = await screen.findByRole("button", { name: "套用並另存新版" });
+    expect(sendDeckChatMessage.mock.calls[0][0]).toMatchObject({
+      templateUploadId: "template-upload", sourceUploadId: undefined, selection: undefined,
+    });
+    expect(createDeckJob).not.toHaveBeenCalled();
+    await user.click(confirm);
+    expect(createDeckJob).toHaveBeenCalledWith(expect.objectContaining({ baseVersionId: "current", revision: 5 }));
+  });
+
+  it("prevents confirming the old outline while a replacement template is unsent", async () => {
+    const user = userEvent.setup();
+    getCurrentDeckChat.mockResolvedValue({ chat: { ...base, proposal } });
+    render(<Studio />);
+    const confirm = await screen.findByRole("button", { name: "一鍵生成" });
+    await user.upload(screen.getByLabelText("選擇簡報範本"), new File(["pptx"], "新版.pptx"));
+    expect(confirm).toBeDisabled();
+    expect(screen.getByRole("button", { name: "送出", exact: true })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "移除簡報範本" }));
+    expect(confirm).toBeEnabled();
+  });
+
   it("explains the AI-chosen settings and sends only the adjusted ones", async () => {
     sendDeckChatMessage.mockResolvedValue({ id: "turn" });
     getCurrentDeckChat.mockResolvedValue({ chat: { ...base, proposal: { ...proposal, snapshot: {

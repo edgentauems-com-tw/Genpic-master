@@ -4,17 +4,18 @@ import { listPptTemplates } from "@/services/aiService";
 import DeckRecipePicker from "./DeckRecipePicker";
 import PptTemplatePicker from "./PptTemplatePicker";
 
-export default function DeckChatSettings({ settings, onSubmit, disabled }) {
+export default function DeckChatSettings({ settings, onSubmit, disabled, templateName }) {
   const [changes, setChanges] = useState({});
   const value = { ...settings, ...changes };
   const [templates, setTemplates] = useState({ styles: [], layouts: [] });
   const [error, setError] = useState(null);
   useEffect(() => {
+    if (templateName) return;
     const controller = new AbortController();
     listPptTemplates({ signal: controller.signal }).then(setTemplates)
       .catch((failure) => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
-  }, []);
+  }, [templateName]);
   const patch = (next) => setChanges((current) => ({ ...current, ...next }));
   return (
     <form className="space-y-3 px-1 py-3" onSubmit={(event) => {
@@ -43,9 +44,9 @@ export default function DeckChatSettings({ settings, onSubmit, disabled }) {
           </label>
         ))}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-        <PptTemplatePicker templates={templates} disabled={disabled}
+        {!templateName && <PptTemplatePicker templates={templates} disabled={disabled}
           styleId={value.styleId} layoutId={value.layoutId}
-          onStyleChange={(styleId) => patch({ styleId })} onLayoutChange={(layoutId) => patch({ layoutId })} />
+          onStyleChange={(styleId) => patch({ styleId })} onLayoutChange={(layoutId) => patch({ layoutId })} />}
         <Button type="submit" variant="outline" disabled={disabled || !Object.keys(changes).length}>依設定更新大綱</Button>
       </fieldset>
     </form>

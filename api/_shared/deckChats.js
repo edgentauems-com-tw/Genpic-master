@@ -14,6 +14,7 @@ const { createJobPoller } = require("./jobPoller");
 const { buildOutlineSystemPrompt, buildOutlineUserMessage } = require("./svgAuthoringPrompt");
 const { DeckChatError, SETTINGS, CORE_SETTINGS, mergeSettings, buildOutlineSnapshot, buildEditSnapshot } = require("./deckChatPlan");
 const { chooseDeckSettings } = require("./deckSettingsChoice");
+const { resolveTemplateUpload, withTemplate } = require("./deckTemplate");
 
 const LOCK_MINUTES = 10;
 const MAX_ATTEMPTS = 2;
@@ -34,11 +35,13 @@ const readCurrent = async ({ tenantId, userId }) => {
     `SELECT c.*,
             (SELECT jsonb_agg(t ORDER BY t.created_at, t.id)
                FROM (SELECT id, request_id, status, reply, error_message, job_id, searches,
-                            created_at, request->>'text' AS text, request->>'fileName' AS file_name
+                            created_at, request->>'text' AS text, request->>'fileName' AS file_name,
+                            request->'template'->>'name' AS template_name
                      FROM deck_chat_turns WHERE chat_id = c.id) t) AS turns,
             (SELECT jsonb_agg(j ORDER BY j.created_at DESC, j.id)
                FROM (SELECT id, base_version_id, status, deck_title, slide_count,
                             created_at, error_message, snapshot->>'kind' AS kind,
+                            snapshot->'template'->>'name' AS template_name,
                             COALESCE(snapshot->>'summary', snapshot->'outline'->>'summary') AS summary,
                             CASE WHEN status IN ('succeeded', 'failed') THEN
                               (SELECT jsonb_agg(e) FROM (
@@ -56,6 +59,7 @@ const readCurrent = async ({ tenantId, userId }) => {
   if (row.proposal) {
     const { id, baseVersionId, snapshot: { kind, outline, settings, lockedSettings, fileName, changes, before, reason } } = row.proposal;
     proposal = { id, baseVersionId, snapshot: { kind, outline, settings, fileName, changes, before, reason,
+      templateName: row.proposal.snapshot.template?.name,
       lockedFields: Object.keys(lockedSettings || {}) } };
   }
   return { id, revision, versionId, proposal, turns: row.turns || [], jobs: row.jobs || [] };
@@ -113,6 +117,20 @@ const enqueueTurn = async ({ tenantId, userId, chatId, requestId, revision, requ
       const upload = await resolveOwnedDocumentUpload({ uploadId: request.sourceUploadId, tenantId, userId });
       if (!upload) throw new DeckChatError("找不到可用的上傳文件，請重新上傳", "upload_not_found", 404);
       request = { ...request, fileName: upload.original_file_name };
+    }
+    if (Object.hasOwn(request, "templateUploadId")) {
+      const { templateUploadId } = request;
+      const draft = chat.proposal?.snapshot.kind === "generate";
+      if (!templateUploadId && !draft) throw new DeckChatError("只能從待確認的大綱移除範本");
+      if (!draft && !chat.version_id && !request.text && !request.sourceUploadId) {
+        throw new DeckChatError("請輸入簡報主題或加入參考文件");
+      }
+      if (chat.proposal?.snapshot.kind === "edit" ||
+          (chat.version_id && !draft && !request.sourceUploadId && (request.text || request.settings))) {
+        throw new DeckChatError("請先完成內容修改，再單獨更換整份簡報的範本");
+      }
+      const upload = templateUploadId && await resolveTemplateUpload({ uploadId: templateUploadId, tenantId, userId });
+      request = { ...request, template: upload ? { uploadId: upload.id, name: upload.original_file_name } : null };
     }
     await client.query("UPDATE deck_chats SET revision = revision + 1 WHERE id = $1", [chatId]);
     const { rows: [turn] } = await client.query(
@@ -196,6 +214,27 @@ const planTurn = async (chat, turn, onSearch, research) => {
   const previous = chat.proposal?.snapshot;
   const { request } = turn;
   const branchHistory = history.filter(({ request }) => request.baseVersionId === chat.version_id);
+  const changingTemplate = Object.hasOwn(request, "template");
+  const priorTemplate = branchHistory.find(({ request }) => Object.hasOwn(request, "template"));
+  const template = changingTemplate ? request.template
+    : previous?.kind === "generate" ? previous.template
+    : !base && priorTemplate ? priorTemplate.request.template : base?.template;
+  if (changingTemplate && !request.text && !request.sourceUploadId && !request.settings && !request.regenerate) {
+    if (previous?.kind === "generate") {
+      return {
+        reply: template ? "已更新範本，沿用目前大綱。" : "已移除範本，沿用目前大綱。",
+        snapshot: withTemplate(previous, template),
+      };
+    }
+    if (!base || !template) throw new DeckChatError("請先提供簡報內容");
+    return {
+      reply: "將保留目前的內容與頁序，套用範本後另存新版本。",
+      snapshot: withTemplate({
+        kind: "restyle", outline: base.outline, settings: base.settings, lockedSettings: base.lockedSettings,
+        sourceUploadId: base.sourceUploadId, fileName: base.fileName, summary: `套用範本：${template.name}`,
+      }, template),
+    };
+  }
   const lastAttachment = branchHistory.find(({ request }) => request.sourceUploadId)?.request;
   const sourceUploadId = request.sourceUploadId || lastAttachment?.sourceUploadId || previous?.sourceUploadId || base?.sourceUploadId || null;
   const fileName = request.fileName || lastAttachment?.fileName || previous?.fileName || base?.fileName || null;
@@ -222,7 +261,7 @@ const planTurn = async (chat, turn, onSearch, research) => {
     throw new DeckChatError("參考文件已過期，請重新上傳", "upload_not_found", 404);
   }
   const markdown = source ? await extractSourceMarkdown({ sourceUpload: source }) : null;
-  const catalog = mode === "generate" ? await getCatalog() : null;
+  const catalog = mode === "generate" && !template ? await getCatalog() : null;
   const templates = {
     styles: (catalog?.style || []).map(({ id }) => id),
     layouts: (catalog?.layout || []).filter((entry) => entry.canvas_format === DECK_CANVAS_FORMAT).map(({ id }) => id),
@@ -287,7 +326,7 @@ const planTurn = async (chat, turn, onSearch, research) => {
     return { reply, snapshot };
   }
   if (mode !== "generate" || result.kind !== "outline") throw new DeckChatError("AI 沒有回傳可用的大綱，請重試");
-  const final = mergeSettings(settings, result.settings, request.settings);
+  const final = mergeSettings(settings, result.settings, request.settings, template && { styleId: null, layoutId: null });
   if ((final.styleId && !templates.styles.includes(final.styleId)) ||
       (final.layoutId && !templates.layouts.includes(final.layoutId))) {
     throw new DeckChatError("選定的簡報模板已無法使用");
@@ -295,13 +334,13 @@ const planTurn = async (chat, turn, onSearch, research) => {
   const unchanged = previous && SETTINGS.every((key) => (previous.settings[key] ?? null) === (final[key] ?? null));
   return {
     reply,
-    snapshot: { ...buildOutlineSnapshot({ raw: result.outline, settings: final, previous: outline, sourceUploadId, fileName }),
+    snapshot: withTemplate({ ...buildOutlineSnapshot({ raw: result.outline, settings: final, previous: outline, sourceUploadId, fileName }),
       reason: choice?.reason || (unchanged ? previous.reason : null) || null,
       lockedSettings: Object.fromEntries(
         [...new Set([...Object.keys(locked), ...(choice?.requested || []),
           ...SETTINGS.filter((key) => Object.hasOwn(result.settings || {}, key))])]
           .map((key) => [key, final[key]])
-      ) },
+      ) }, template),
   };
 };
 

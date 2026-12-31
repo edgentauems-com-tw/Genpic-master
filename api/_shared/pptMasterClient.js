@@ -40,7 +40,7 @@ const request = async (path, { method = "GET", body, headers, expect = "json" } 
         ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         ...headers,
       },
-      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData || Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
   } catch (error) {
@@ -61,7 +61,7 @@ const request = async (path, { method = "GET", body, headers, expect = "json" } 
       } catch {
         payload = null;
       }
-      throw new Error(describeFailure(payload, response.status));
+      throw Object.assign(new Error(describeFailure(payload, response.status)), { status: response.status });
     }
     return Buffer.from(await response.arrayBuffer());
   }
@@ -75,7 +75,7 @@ const request = async (path, { method = "GET", body, headers, expect = "json" } 
   }
 
   if (!response.ok) {
-    throw new Error(describeFailure(payload, response.status));
+    throw Object.assign(new Error(describeFailure(payload, response.status)), { status: response.status });
   }
   return payload;
 };
@@ -143,10 +143,15 @@ const writeImage = async ({ deckId, name, buffer, contentType }) => {
 const checkDeck = ({ deckId }) =>
   request(`/decks/${encodeURIComponent(deckId)}/check`, { method: "POST" });
 
-const exportDeck = ({ deckId, fileStem }) =>
+const setDeckTemplate = ({ deckId, buffer, saved }) =>
+  request(`/decks/${encodeURIComponent(deckId)}/template?saved=${saved}`, {
+    method: "PUT", body: buffer, headers: { "Content-Type": PPTX_CONTENT_TYPE },
+  });
+
+const exportDeck = ({ deckId, fileStem, roles, colors }) =>
   request(`/decks/${encodeURIComponent(deckId)}/export`, {
     method: "POST",
-    body: { fileStem: fileStem || "deck" },
+    body: { fileStem: fileStem || "deck", roles, colors },
     expect: "buffer",
   });
 
@@ -162,6 +167,7 @@ module.exports = {
   getHealth,
   getTemplateSpec,
   isConfigured,
+  setDeckTemplate,
   sidecarFileName,
   writeImage,
   writeSlide,

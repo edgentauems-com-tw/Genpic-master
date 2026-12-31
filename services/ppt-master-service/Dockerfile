@@ -13,6 +13,8 @@ RUN apt-get update \
         fonts-liberation2 \
         fonts-noto-core \
         fonts-noto-cjk \
+        libreoffice-impress \
+        poppler-utils \
     && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
 
