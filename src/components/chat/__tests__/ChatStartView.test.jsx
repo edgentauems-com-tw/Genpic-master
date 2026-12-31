@@ -7,7 +7,7 @@ const renderStart = (historyItems, props) => {
   const onContinue = vi.fn();
   render(
     <MemoryRouter>
-      <ChatStartView layout={{ active: true, isMobile: false }} historyItems={historyItems} onContinue={onContinue} {...props}>
+      <ChatStartView layout={{ mode: "image", active: true, isMobile: false }} historyItems={historyItems} onContinue={onContinue} {...props}>
         <textarea aria-label="訊息" />
       </ChatStartView>
     </MemoryRouter>
