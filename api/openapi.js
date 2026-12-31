@@ -814,7 +814,7 @@ for (const [action, summary, properties, required, success] of [
 ]) {
   const path = `/api/deck-chats/{id}/${action}`;
   addOperation(path, "post", {
-    summary, tags: ["AI"], csrf: true, parameters: pathParameters("id"), successStatuses: [success],
+    summary, tags: ["AI"], body: true, csrf: true, parameters: pathParameters("id"), successStatuses: [success],
     bodySchema: {
       type: "object", required: ["revision", ...required],
       properties: { revision: { type: "integer", minimum: 0 }, ...properties },
