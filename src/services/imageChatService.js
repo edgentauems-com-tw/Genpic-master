@@ -36,8 +36,8 @@ export const stopTurn = ({ chatId, turnId }) =>
   apiPost(`${chatUrl(chatId)}/turns/${encodeURIComponent(turnId)}/stop`, {});
 
 /**
- * Sends one message and reports each server event (`turn`, `delta`, `memory`,
- * `image`, `error`, `done`) through `onEvent`. Resolves when the stream ends.
+ * Reports `turn`, `steps`, `delta`, `reasoning`, `search`, `memory`, `image`,
+ * `error` and `done` through `onEvent`. Each `steps` snapshot replaces the last.
  * Never resends: a lost stream is recovered by reloading the chat.
  */
 export const sendChatMessage = async ({ chatId, body, signal, onEvent }) => {

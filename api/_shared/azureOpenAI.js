@@ -362,6 +362,7 @@ const streamResponseCompletion = async ({
   onTextDelta,
   onReasoningDelta = () => {},
   onSearch = () => {},
+  onToolStart = () => {},
 }) => {
   const webSearch = maxWebSearches > 0;
   const toolList = [
@@ -459,7 +460,9 @@ const streamResponseCompletion = async ({
           break;
         }
         case "response.output_item.added":
-          if (event.item?.type === "web_search_call") {
+          if (event.item?.type === "function_call") {
+            onToolStart(event.item.name);
+          } else if (event.item?.type === "web_search_call") {
             const search = { id: event.item.id, status: "searching", query: "", urls: [] };
             searches.push(search);
             onSearch({ id: search.id, status: search.status, query: "", sources: [] });

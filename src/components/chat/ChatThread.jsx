@@ -18,7 +18,8 @@ import { uploadImageUrl } from "@/services/storageService";
 import MessageImage from "./MessageImage";
 import Reasoning from "./Reasoning";
 import ReplyActions from "./ReplyActions";
-import WebSearches from "./WebSearches";
+import ExecutionHistory from "./ExecutionHistory";
+import { imageSteps } from "./executionSteps";
 import useElapsedSeconds from "@/hooks/useElapsedSeconds";
 import { getGenerationStatus } from "@/utils/generationProgress";
 
@@ -101,12 +102,12 @@ function ImageTile({ image, startedAt, selectedJobId, onSelectVersion, version, 
 
 function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion, actions, activity }) {
   const isResponding = message.status === "responding";
-  const searches = message.input?.searches ?? [];
   const memoryNotes = message.input?.memoryNotes ?? [];
   const hasPendingImage = message.images.some((image) => image.status === "queued" || image.status === "processing");
   const hasFailedImage = message.images.some((image) => image.status === "failed");
-  const isSearching = searches.some((search) => search.status === "searching");
-  const isThinking = isResponding && !message.content && !isSearching;
+  const steps = imageSteps(message);
+  const reasoning = message.input?.reasoning;
+  const isThinking = isResponding && (Boolean(reasoning) || !steps.length);
   const multiple = message.images.length > 1;
   const versions = message.images.map((image) => image.status === "succeeded" ? getVersion(image.jobId) : null);
 
@@ -114,8 +115,10 @@ function AssistantMessage({ message, selectedJobId, onSelectVersion, getVersion,
     <Message>
       <MessageContent>
         {activity && <CreateAssistant mode="image" activity={activity} />}
-        <Reasoning text={message.input?.reasoning ?? ""} isThinking={isThinking} />
-        <WebSearches searches={searches} />
+        <ExecutionHistory steps={steps} active={isResponding || hasPendingImage}
+          failed={message.status === "failed" || Boolean(message.error)} interrupted={message.status === "interrupted"}>
+          <Reasoning text={reasoning} isThinking={isThinking} label={isThinking && reasoning ? "思考摘要" : undefined} />
+        </ExecutionHistory>
 
         {message.images.length > 0 && (
           <div className="flex flex-col gap-2">

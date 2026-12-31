@@ -4,6 +4,15 @@ export const SHOT_SOURCE_LABELS = Object.freeze({
   image: "靜態圖幕",
 });
 
+// Keep the execution trace in the session, not a second copy of the draft shots.
+export const storyboardTrace = (snapshot, previous) => snapshot ? {
+  steps: snapshot.steps,
+  step: snapshot.step,
+  reasoning: snapshot.reasoning || previous?.reasoning || "",
+  shotCount: snapshot.shots?.length ?? 0,
+  expectedShots: snapshot.expectedShots,
+} : previous;
+
 export const TRANSITION_LABELS = Object.freeze({
   cut: "直接切換",
   fade: "淡化轉場（0.5 秒）",

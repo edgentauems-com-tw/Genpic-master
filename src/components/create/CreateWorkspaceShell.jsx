@@ -62,7 +62,7 @@ export default function CreateWorkspaceShell({
   );
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-4 px-3 pb-3 pt-1 lg:px-4 lg:pb-4 lg:pt-2",
-      canvasOpen && "lg:grid lg:grid-cols-[clamp(28rem,42%,var(--container-3xl))_minmax(0,1fr)]")}>
+      canvasOpen && "lg:grid lg:grid-cols-[clamp(28rem,46%,var(--container-4xl))_minmax(0,1fr)]")}>
       {layout.active && layout.isMobile && layout.mobileHeaderActions &&
         createPortal(<>{layout.historyTrigger}{layout.menu}{tools}</>, layout.mobileHeaderActions)}
       <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={label}>
@@ -79,7 +79,7 @@ export default function CreateWorkspaceShell({
             <div className="flex min-w-32 flex-1 items-center justify-end">{tools}</div>
           </header>
         )}
-        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">{children}</div>
+        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col lg:max-w-4xl">{children}</div>
       </section>
       {canvasOpen && (
         <M.aside aria-label={canvasLabel} className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card bg-dot-grid bg-size-[20px_20px]"

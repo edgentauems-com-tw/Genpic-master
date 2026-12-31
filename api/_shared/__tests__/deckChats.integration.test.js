@@ -153,7 +153,11 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
     await jobs.processNextDeckJob();
     expect(llm.generateJson).toHaveBeenCalledTimes(3);
     expect(sidecar.exportDeck).toHaveBeenCalledTimes(1);
-    expect((await read()).versionId).toBe(winner.id);
+    const finished = await read();
+    expect(finished.versionId).toBe(winner.id);
+    expect(finished.turns.map((item) => item.job_id)).toEqual([null, winner.id]);
+    expect(finished.jobs[0].events.filter(({ step }) => step === "export"))
+      .toEqual([{ step: "export", status: "succeeded" }]);
     const saved = await jobs.getDeckJobForUser({ ...owner, jobId: winner.id });
     expect(saved).toMatchObject({ status: "succeeded", deck_title: "已核對的標題", image_model_key: null });
     expect(await jobs.getDeckJobForUser({ ...stranger, jobId: winner.id })).toBeNull();

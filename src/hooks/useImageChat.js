@@ -127,7 +127,10 @@ export default function useImageChat({ enabled, initialSettings }) {
         })
       );
 
-    waitForImageJob({ jobId, signal: controller.signal })
+    waitForImageJob({
+      jobId, signal: controller.signal,
+      onProgress: ({ status }) => settle({ status }),
+    })
       .then(() => {
         settle({ status: "succeeded", imageUrl: chatApi.imageJobImageUrl(jobId), error: null });
         if (activeChatIdRef.current === chatId) {
@@ -346,11 +349,12 @@ export default function useImageChat({ enabled, initialSettings }) {
           return { ...message, input: { ...message.input, searches: next } };
         })
       );
-    } else if (type === "memory") {
+    } else if (type === "memory" || type === "steps") {
+      const input = type === "memory" ? { memoryNotes: data.notes } : { steps: data.steps };
       updateChatMessages(chatId, (current) =>
         current.map((message) =>
           message.turnId === turnId && message.role === "assistant"
-            ? { ...message, input: { ...message.input, memoryNotes: data.notes } }
+            ? { ...message, input: { ...message.input, ...input } }
             : message
         )
       );

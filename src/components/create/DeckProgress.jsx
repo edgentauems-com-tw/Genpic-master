@@ -3,7 +3,6 @@ import {
   CloudCheck,
   Loader2,
 } from "@/components/icons/lucideStatus";
-import DeckTimeline from "./DeckTimeline";
 
 const formatElapsed = (ms) => {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -61,7 +60,6 @@ export default function DeckProgress({ phase, current, total, startedAt, events 
           style={{ width: `${percent}%` }}
         />
       </div>
-      <DeckTimeline events={events} />
       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
         <CloudCheck className="mt-0.5 icon-sm shrink-0" aria-hidden="true" />
         <span className="min-w-0">

@@ -1,5 +1,5 @@
 import Markdown from "@/components/common/Markdown";
-import WebSearches from "@/components/chat/WebSearches";
+import DeckTimeline from "./DeckTimeline";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message";
@@ -31,7 +31,7 @@ export function DeckChatSuggestions({ onSuggest, disabled }) {
   );
 }
 
-export function DeckChatTurn({ turn, onRetry, disabled, assistant }) {
+export function DeckChatTurn({ turn, job, events, onRetry, disabled, assistant }) {
   const active = isDeckWorkActive(turn);
   return (
     <div className="space-y-4">
@@ -49,13 +49,12 @@ export function DeckChatTurn({ turn, onRetry, disabled, assistant }) {
           </Bubble>
         </MessageContent>
       </Message>
-      {(assistant || turn.reply || active || turn.error_message) && (
+      {(assistant || turn.reply || active || turn.error_message || job) && (
         <Message>
           <MessageContent className="gap-1.5">
             {assistant || <MessageHeader className="px-0">簡報助理</MessageHeader>}
-            <WebSearches searches={turn.searches} />
+            <DeckTimeline turn={turn} job={job} events={events} />
             {turn.reply && <Markdown mode="static" className="leading-relaxed">{turn.reply}</Markdown>}
-            {active && <p role="status" className="shimmer text-muted-foreground">正在規劃簡報…</p>}
             {turn.error_message && <p role="alert" className="text-destructive">{turn.error_message}</p>}
             {turn.error_message && onRetry && (
               <Button type="button" size="sm" variant="outline" className="self-start" disabled={disabled} onClick={onRetry}>

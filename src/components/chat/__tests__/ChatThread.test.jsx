@@ -31,6 +31,28 @@ const renderThread = (message) =>
 
 afterEach(cleanup);
 
+it("reveals the scrollbar only while scrolling and restarts the hide delay on each scroll", () => {
+  vi.useFakeTimers();
+  try {
+    renderThread(assistant({ status: "completed", content: "完成" }));
+    const viewport = screen.getByRole("region", { name: "對話內容" });
+    fireEvent.scroll(viewport);
+    expect(viewport).not.toHaveAttribute("data-scrolling");
+    fireEvent.wheel(viewport);
+    expect(viewport).not.toHaveAttribute("data-scrolling");
+    fireEvent.scroll(viewport);
+    expect(viewport).toHaveAttribute("data-scrolling");
+    vi.advanceTimersByTime(400);
+    fireEvent.scroll(viewport);
+    vi.advanceTimersByTime(400);
+    expect(viewport).toHaveAttribute("data-scrolling");
+    vi.advanceTimersByTime(300);
+    expect(viewport).not.toHaveAttribute("data-scrolling");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 describe("ChatThread user attachments", () => {
   it("opens the sent upload independently of the generated version and keeps the style label", async () => {
     const user = userEvent.setup();
@@ -98,9 +120,9 @@ describe("ChatThread reasoning", () => {
         getVersion={() => null}
       />
     );
-    const details = screen.getByText("思考中…").closest("details");
+    const details = screen.getByText("思考摘要").closest("details");
     expect(details).not.toHaveAttribute("open");
-    fireEvent.click(screen.getByText("思考中…"));
+    fireEvent.click(screen.getByText("思考摘要"));
     expect(details).toHaveAttribute("open");
     expect(screen.getByText("資訊足夠，直接畫。")).toBeInTheDocument();
   });
@@ -116,6 +138,46 @@ describe("ChatThread reasoning", () => {
     renderThread(assistant({ status: "completed", content: "好的。" }));
 
     expect(screen.queryByText("已思考")).not.toBeInTheDocument();
+  });
+});
+
+describe("ChatThread execution history", () => {
+  it("shows tools after text starts, then folds only once the image finishes and preserves the summary", () => {
+    const steps = [{ kind: "preferences", status: "completed" }, { kind: "analysis", status: "running", preparing: "refine_image" }];
+    const { rerender } = renderThread(assistant({ content: "我來修改。", input: { steps } }));
+    expect(screen.getByText("正在準備修改圖片…")).toBeVisible();
+    expect(screen.getByText("執行中…").closest("details")).toHaveAttribute("open");
+    const input = {
+      steps: ["preferences", "analysis", "prompt", "refine_image"].map((kind) => ({ kind, status: "completed" })),
+      reasoning: "確認修改位置",
+    };
+    const show = (status, imageStatus) => rerender(<ChatThread messages={[assistant({
+      status, input, images: [{ jobId: "one", action: "refine", status: imageStatus }],
+    })]} getVersion={() => null} />);
+    show("image_pending", "queued");
+    expect(screen.getByText("圖片排隊中…")).toBeVisible();
+    show("image_pending", "processing");
+    expect(screen.getByText("正在修改圖片…")).toBeVisible();
+    show("completed", "succeeded");
+    const title = screen.getByText("已完成 5 個步驟");
+    expect(title.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(title);
+    expect(screen.getByText("已呼叫圖片修改工具")).toBeVisible();
+    fireEvent.click(screen.getByText("已思考"));
+    expect(screen.getByText("確認修改位置")).toBeVisible();
+  });
+
+  it("does not announce success for mixed results or a stopped tool", () => {
+    const { rerender } = renderThread(assistant({ status: "completed",
+      images: [{ jobId: "one", status: "succeeded" }, { jobId: "two", status: "failed" }],
+    }));
+    expect(screen.getByText("部分步驟失敗")).toBeVisible();
+    expect(screen.getByText(/第 2 張/)).toBeVisible();
+    rerender(<ChatThread messages={[assistant({ status: "interrupted",
+      input: { steps: [{ kind: "analysis", status: "interrupted" }] },
+    })]} />);
+    expect(screen.getByText("執行已停止")).toBeVisible();
+    expect(screen.queryByText(/已完成 .* 個步驟/)).toBeNull();
   });
 });
 
@@ -143,9 +205,13 @@ describe("ChatThread pending images", () => {
 
 describe("ChatThread web searches", () => {
   it("shows a running search instead of the thinking placeholder", () => {
-    renderThread(assistant({ input: { searches: [{ id: "ws_1", status: "searching", query: "", sources: [] }] } }));
+    renderThread(assistant({ input: {
+      steps: [{ kind: "preferences", status: "completed" }, { kind: "analysis", status: "running" }],
+      searches: [{ id: "ws_1", status: "searching", query: "", sources: [] }],
+    } }));
 
     expect(screen.getByText("正在搜尋網路…")).toBeInTheDocument();
+    expect(screen.queryByText("分析創作需求")).toBeNull();
     expect(screen.queryByText("思考中…")).not.toBeInTheDocument();
   });
 

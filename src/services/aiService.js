@@ -68,6 +68,7 @@ const abortableDelay = (durationMs, signal) =>
 export const waitForImageJob = async ({
   jobId,
   signal,
+  onProgress,
   pollIntervalMs = 2000,
   timeoutMs = 20 * 60 * 1000,
 }) => {
@@ -80,6 +81,7 @@ export const waitForImageJob = async ({
     if (job?.status === "failed") {
       throw new Error(job.error?.message || "圖片生成失敗，請稍後重試");
     }
+    onProgress?.(job);
 
     await abortableDelay(pollIntervalMs, signal);
   }

@@ -29,7 +29,14 @@ describe("StoryboardProgress", () => {
     ]);
     expect(steps[2].getAttribute("aria-current")).toBe("step");
     expect(screen.getByText("AI 撰寫分鏡，已完成 1／3 幕")).toBeTruthy();
-    expect(screen.getByText("思考過程")).toBeTruthy();
+    expect(screen.getByText("思考摘要")).toBeTruthy();
+  });
+
+  it("keeps only reached steps on a failed draft and does not count the failed step as completed", () => {
+    render(<StoryboardProgress progress={progress} status="failed" />);
+    expect(screen.getByText("部分步驟失敗").closest("details")).toHaveAttribute("open");
+    expect(screen.queryByText("檢查分鏡")).toBeNull();
+    expect(screen.getByText("AI 撰寫分鏡")).toBeVisible();
   });
 });
 

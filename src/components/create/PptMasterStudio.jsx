@@ -169,6 +169,8 @@ export default function PptMasterStudio({ deckChat, layout }) {
                 {chat?.turns.map((turn, index, turns) => (
                   <MessageScrollerItem key={turn.id} messageId={turn.id} scrollAnchor className="flex flex-col gap-5">
                     <DeckChatTurn turn={turn} disabled={busy}
+                      job={chat.jobs.find(({ id }) => id === turn.job_id)}
+                      events={turn.job_id === workingId ? work.job?.events : undefined}
                       assistant={index === turns.length - 1 && assistant}
                       onRetry={index === turns.length - 1 ? () => send({ retryTurnId: turn.id }) : undefined} />
                     {index === turns.length - 1 && latest}

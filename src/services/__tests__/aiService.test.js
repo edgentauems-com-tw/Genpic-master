@@ -111,8 +111,10 @@ describe("aiService", () => {
   });
 
   it("waits for queued image jobs until the result is ready", async () => {
+    const onProgress = vi.fn();
     apiGet
       .mockResolvedValueOnce({ status: "queued", jobId: "job-1", model: "catalog-model", operation: "generate" })
+      .mockResolvedValueOnce({ status: "processing", jobId: "job-1", model: "catalog-model", operation: "generate" })
       .mockResolvedValueOnce({
         status: "succeeded",
         jobId: "job-1",
@@ -123,9 +125,11 @@ describe("aiService", () => {
 
     const result = await waitForImageJob({
       jobId: "job-1",
+      onProgress,
       pollIntervalMs: 0,
     });
 
+    expect(onProgress.mock.calls.map(([job]) => job.status)).toEqual(["queued", "processing"]);
     expect(result.imageUrl).toBe("data:image/png;base64,AAA");
     expect(apiGet).toHaveBeenCalledWith("/api/image-jobs/job-1", {
       signal: undefined,

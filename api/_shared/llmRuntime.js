@@ -179,7 +179,7 @@ class LlmStreamError extends Error {
  * Streams one reply that may carry tool calls, as `{ text, reasoning, toolCalls, searches }`.
  *
  * Retries and the fallback model are only used before anything reached the
- * user through `onTextDelta`, `onReasoningDelta` or `onSearch`: once the user has seen part of an
+ * user through a streaming callback: once the user has seen part of an
  * answer, it is never replaced by another model's answer. `signal` aborts the
  * call; the deadline aborts it with a `llm_timeout` error.
  *
@@ -192,6 +192,7 @@ class LlmStreamError extends Error {
  * @param {(text: string) => void} [params.onReasoningDelta] Receives each reasoning-summary fragment.
  * @param {number} [params.maxWebSearches] Hosted web searches allowed in this reply; 0 disables the tool.
  * @param {(search: object) => void} [params.onSearch] Receives each web-search progress update.
+ * @param {(name: string) => void} [params.onToolStart] The model started composing a tool call, not executing it.
  * @param {AbortSignal} [params.signal]
  * @param {number} [params.maxOutputTokens]
  * @param {number} [params.deadlineMs]
@@ -205,6 +206,7 @@ const streamResponse = async ({
   onReasoningDelta,
   maxWebSearches = 0,
   onSearch,
+  onToolStart,
   signal,
   maxOutputTokens,
   deadlineMs = STREAM_DEADLINE_MS,
@@ -228,6 +230,11 @@ const streamResponse = async ({
     onSearch: (search) => {
       emitted = true;
       onSearch?.(search);
+    },
+    onToolStart: (name) => {
+      if (!onToolStart) return;
+      emitted = true;
+      onToolStart(name);
     },
     onReasoningDelta: (text) => {
       emitted = true;

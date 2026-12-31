@@ -24,6 +24,16 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
 describe("useVideoGeneration", () => {
+  it("keeps the actual drafting steps and public summary for direct generation", async () => {
+    const { result } = setup([segment(0)]);
+    draftVideoStoryboard.mockImplementationOnce(async ({ onProgress }) => {
+      onProgress({ steps: ["thinking", "writing", "checking"], step: "checking", reasoning: "安排開場", shots: [{}] });
+      return { storyboard };
+    });
+    await act(() => result.current.submit({ brief: "晨光", modelKey: "kling" }));
+    expect(result.current.turns[0].trace).toMatchObject({ step: "checking", reasoning: "安排開場", shotCount: 1 });
+  });
+
   it("saves a single segment once and keeps the project identity for streaming", async () => {
     const { result, onSaved } = setup([segment(0)]);
     await act(() => result.current.submit({ ...request, baseProjectId: "base" }));

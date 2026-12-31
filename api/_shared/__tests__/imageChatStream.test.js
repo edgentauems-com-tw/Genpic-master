@@ -63,6 +63,7 @@ describe("Azure OpenAI streamed responses", () => {
     fetch.mockResolvedValue(new Response(sseBody([
       payload.slice(0, split),
       payload.slice(split),
+      sse({ type: "response.output_item.added", item: { type: "function_call", name: "generate_image" } }),
       sse({
         type: "response.output_item.done",
         item: { type: "function_call", name: "generate_image", arguments: '{"prompt":"一隻貓"}' },
@@ -70,16 +71,19 @@ describe("Azure OpenAI streamed responses", () => {
       sse({ type: "response.completed" }),
     ]), { status: 200 }));
     const deltas = [];
+    const onToolStart = vi.fn();
 
     const result = await streamResponseCompletion({
       model: azureModel,
       systemMessage: "system",
       messages: [{ role: "user", content: "畫貓" }],
       tools,
+      onToolStart,
       onTextDelta: (text) => deltas.push(text),
     });
 
     expect(deltas.join("")).toBe("好的，畫一張圖");
+    expect(onToolStart.mock.calls).toEqual([["generate_image"]]);
     expect(result).toEqual({
       text: "好的，畫一張圖",
       reasoning: "",
@@ -283,6 +287,17 @@ describe("llmRuntime.streamResponse", () => {
       partial: true,
     });
     expect(onSearch).toHaveBeenCalledTimes(1);
+    expect(providerCalls).toHaveLength(1);
+  });
+
+  it("does not replay a tool announcement on a fallback model", async () => {
+    providerResults = [(req) => {
+      req.onToolStart("refine_image");
+      throw Object.assign(new Error("reset"), { status: 503 });
+    }];
+    const onToolStart = vi.fn();
+    await expect(streamResponse(request({ onToolStart }))).rejects.toMatchObject({ partial: true });
+    expect(onToolStart).toHaveBeenCalledWith("refine_image");
     expect(providerCalls).toHaveLength(1);
   });
 

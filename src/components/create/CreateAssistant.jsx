@@ -1,5 +1,5 @@
 import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { MOBILE_LAYOUT_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import useTheme from "@/hooks/useTheme";
 import { MessageHeader } from "@/components/ui/message";
 import { CREATE_MODES } from "./createModes";
@@ -48,10 +48,52 @@ const ACTIVITIES = {
   completed: { state: "idle", expression: "smile" },
 };
 
+function useAssistantView(avatar, reduced) {
+  const mobile = useMediaQuery(MOBILE_LAYOUT_QUERY);
+  const pointer = useMediaQuery("(hover: hover) and (pointer: fine)");
+  const enabled = !reduced && !mobile && pointer;
+  const [view, setView] = useState();
+
+  useEffect(() => {
+    if (!enabled) return;
+    let frame;
+    function follow({ pointerType, clientX, clientY }) {
+      if (pointerType !== "mouse") return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const rect = avatar.current.getBoundingClientRect();
+        const x = clientX - rect.left - rect.width / 2;
+        const y = clientY - rect.top - rect.height / 2;
+        const distance = Math.hypot(x, y, 160);
+        const yaw = Math.round(26 * x / distance);
+        const pitch = Math.round(-18 * y / distance);
+        setView((last) => last?.yaw === yaw && last.pitch === pitch ? last : { yaw, pitch, roll: 0 });
+      });
+    }
+    function reset() {
+      cancelAnimationFrame(frame);
+      setView(undefined);
+    }
+    window.addEventListener("pointermove", follow);
+    document.addEventListener("pointerleave", reset);
+    window.addEventListener("blur", reset);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", follow);
+      document.removeEventListener("pointerleave", reset);
+      window.removeEventListener("blur", reset);
+    };
+  }, [avatar, enabled]);
+
+  return enabled ? view : undefined;
+}
+
 function Avatar({ mode, activity, size }) {
+  const avatar = useRef(null);
   const bot = useRef(null);
   const previous = useRef(activity);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const view = useAssistantView(avatar, reduced);
   const { theme } = useTheme();
   const [status, setStatus] = useState(null);
   const { shape, color, body } = CHARACTERS[mode];
@@ -67,17 +109,19 @@ function Avatar({ mode, activity, size }) {
   }, [activity, reduced]);
 
   return (
-    <span aria-hidden="true" className="pointer-events-none relative block shrink-0" style={{ width: size, height: size }}
+    <span ref={avatar} aria-hidden="true" className="pointer-events-none relative block shrink-0" style={{ width: size, height: size }}
       data-slot="assistant-avatar" data-activity={activity}>
       {status !== "ready" && (
         <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
           {body}
-          <path d={PORTRAIT_EYES[expression]} fill="none" stroke="white" strokeWidth="6" strokeLinecap="round" />
+          <g transform={view && `translate(${view.yaw * 0.35} ${-view.pitch * 0.4})`} className="motion-safe:transition-transform">
+            <path d={PORTRAIT_EYES[expression]} fill="none" stroke="white" strokeWidth="6" strokeLinecap="round" />
+          </g>
         </svg>
       )}
       {canRender && (
         <Suspense fallback={null}>
-          <BloubBot ref={bot} shape={shape} color={color} state={state} expression={expression} material="flat"
+          <BloubBot ref={bot} shape={shape} color={color} state={state} expression={expression} view={view} material="flat"
             theme={theme} size={size} paused={reduced} className={status === "ready" ? undefined : "opacity-0"}
             onRenderStatus={(next) => setStatus(next)} />
         </Suspense>

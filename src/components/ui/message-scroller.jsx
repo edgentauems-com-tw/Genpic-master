@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   MessageScroller as MessageScrollerPrimitive,
   useMessageScroller,
@@ -22,12 +23,38 @@ function MessageScroller({ className, ...props }) {
   );
 }
 
-function MessageScrollerViewport({ className, ...props }) {
+function MessageScrollerViewport({ className, onScroll, ...props }) {
+  const hideScrollbar = useRef(null);
+  useEffect(() => () => clearTimeout(hideScrollbar.current), []);
+
+  // Restoring a conversation can leave the primitive's data-autoscrolling set.
+  function trackInput({ currentTarget }) {
+    clearTimeout(hideScrollbar.current);
+    hideScrollbar.current = setTimeout(() => {
+      currentTarget.removeAttribute("data-scrolling");
+      hideScrollbar.current = null;
+    }, 600);
+  }
+
+  function handleScroll(event) {
+    if (hideScrollbar.current !== null) {
+      event.currentTarget.toggleAttribute("data-scrolling", true);
+      trackInput(event);
+    }
+    onScroll?.(event);
+  }
+
   return (
     <MessageScrollerPrimitive.Viewport
       data-slot="message-scroller-viewport"
+      onWheelCapture={trackInput}
+      onTouchMoveCapture={trackInput}
+      onPointerDownCapture={trackInput}
+      onKeyDownCapture={trackInput}
+      onScroll={handleScroll}
       className={cn(
-        "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible",
+        "size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-pending-scroll:invisible",
+        "scrollbar-thumb-transparent scrollbar-track-transparent data-scrolling:scrollbar-thumb-muted-foreground/50 motion-safe:transition-[scrollbar-color] motion-safe:duration-150",
         className
       )}
       {...props}

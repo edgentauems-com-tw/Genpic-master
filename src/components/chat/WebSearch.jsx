@@ -18,7 +18,7 @@ function searchLabel(search) {
   return search.query ? `已搜尋網路：${search.query}` : "已搜尋網路";
 }
 
-function WebSearch({ search }) {
+export default function WebSearch({ search }) {
   const label = searchLabel(search);
   const icon =
     search.status === "searching" ? (
@@ -43,7 +43,7 @@ function WebSearch({ search }) {
 
   return (
     <details className="group/search text-xs text-muted-foreground">
-      <summary className="flex min-w-0 cursor-pointer list-none items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-8 min-w-0 cursor-pointer list-none items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-5 [&::-webkit-details-marker]:hidden">
         {icon}
         <span className="truncate">{label}</span>
         <span className="shrink-0">・{search.sources.length} 個來源</span>
@@ -67,17 +67,5 @@ function WebSearch({ search }) {
         ))}
       </ul>
     </details>
-  );
-}
-
-/** Web searches an assistant reply ran, each expandable to its sources. */
-export default function WebSearches({ searches }) {
-  if (!searches?.length) return null;
-  return (
-    <div className="flex flex-col gap-1">
-      {searches.map((search) => (
-        <WebSearch key={search.id} search={search} />
-      ))}
-    </div>
   );
 }

@@ -7,6 +7,10 @@ export function imageActivity({ messages, sending, error, draft, attachment }) {
   if (reply?.role !== "assistant") return draft.trim() || attachment ? "listening" : "idle";
   if (reply.error || reply.status === "failed") return "failed";
   if (reply.status === "interrupted") return "stopped";
+  const step = reply.input?.steps?.at(-1);
+  if (step?.status === "failed") return "failed";
+  if (step?.status === "interrupted") return "stopped";
+  if (step?.status === "running" && (step.preparing || step.kind !== "analysis")) return "working";
   if (reply.images.some(({ status }) => status === "processing" || status === "queued")) return "working";
   if (reply.images.some(({ status }) => status === "failed")) return "failed";
   if (reply.status === "responding") {
@@ -16,9 +20,13 @@ export function imageActivity({ messages, sending, error, draft, attachment }) {
   return reply.status === "completed" ? "completed" : "idle";
 }
 
-export function videoActivity({ pending, latest, error, brief, source, uploading }) {
+export function videoActivity({ pending, latest, progress, error, brief, source, uploading }) {
   if (error) return "failed";
   if (uploading || pending === "frame") return "exploring";
+  const step = pending ? progress?.step : latest?.turn?.status === "drafting" && latest.turn.trace?.step;
+  if (step === "writing") return "working";
+  if (step === "thinking" || step === "checking") return "thinking";
+  if (step === "reading" || step === "images") return "exploring";
   if (pending) return pending === "draft" || pending === "script" ? "exploring" : "thinking";
   const turn = latest?.turn;
   if (!turn) {

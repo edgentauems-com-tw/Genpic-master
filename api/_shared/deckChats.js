@@ -39,8 +39,14 @@ const readCurrent = async ({ tenantId, userId }) => {
             (SELECT jsonb_agg(j ORDER BY j.created_at DESC, j.id)
                FROM (SELECT id, base_version_id, status, deck_title, slide_count,
                             created_at, error_message, snapshot->>'kind' AS kind,
-                            COALESCE(snapshot->>'summary', snapshot->'outline'->>'summary') AS summary
-                     FROM deck_generation_jobs WHERE chat_id = c.id) j) AS jobs
+                            COALESCE(snapshot->>'summary', snapshot->'outline'->>'summary') AS summary,
+                            CASE WHEN status IN ('succeeded', 'failed') THEN
+                              (SELECT jsonb_agg(e) FROM (
+                                SELECT DISTINCT ON (step) step, status FROM deck_job_events
+                                WHERE job_id = job.id AND slide_number IS NULL ORDER BY step, id DESC
+                              ) e)
+                            END AS events
+                     FROM deck_generation_jobs job WHERE chat_id = c.id) j) AS jobs
      FROM deck_chats c WHERE c.tenant_id = $1 AND c.user_id = $2 AND c.is_current`,
     [tenantId, userId]
   );

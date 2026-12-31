@@ -1,15 +1,15 @@
 import { useImperativeHandle } from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import CreateAssistant from "../CreateAssistant";
 
 const play = vi.fn();
 const renderer = vi.fn();
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn() }));
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({ ...await importOriginal(), useMediaQuery: vi.fn() }));
 vi.mock("@meowsora/bloub-react", () => ({
-  BloubBot({ ref, expression, paused, onRenderStatus }) {
-    renderer(onRenderStatus);
+  BloubBot({ ref, expression, paused, onRenderStatus, view }) {
+    renderer(onRenderStatus, view);
     useImperativeHandle(ref, () => ({ play }));
     return <canvas data-testid="bot" data-expression={expression} data-paused={paused} />;
   },
@@ -17,8 +17,34 @@ vi.mock("@meowsora/bloub-react", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
+  useMediaQuery.mockReset();
   vi.clearAllMocks();
+});
+
+it("looks toward the desktop mouse outside the avatar, then releases the gaze on exit", async () => {
+  vi.stubGlobal("WebGL2RenderingContext", class {});
+  useMediaQuery.mockImplementation((query) => query.includes("pointer: fine"));
+  const { container } = render(<CreateAssistant mode="image" large />);
+  await screen.findByTestId("bot");
+  const avatar = container.querySelector('[data-slot="assistant-avatar"]');
+  avatar.getBoundingClientRect = () => ({ left: 300, top: 200, width: 100, height: 100 });
+  vi.useFakeTimers();
+  function move(pointerType, clientX, clientY) {
+    fireEvent.pointerMove(window, { pointerType, clientX, clientY });
+    act(() => vi.advanceTimersToNextFrame());
+    return renderer.mock.lastCall[1];
+  }
+  expect(move("touch", 600, 300)).toBeUndefined();
+  const left = move("mouse", 50, 100);
+  expect(left.yaw).toBeLessThan(0);
+  expect(left.pitch).toBeGreaterThan(0);
+  const right = move("mouse", 800, 450);
+  expect(right.yaw).toBeGreaterThan(0);
+  expect(right.pitch).toBeLessThan(0);
+  fireEvent.pointerLeave(document);
+  expect(renderer.mock.lastCall[1]).toBeUndefined();
 });
 
 it("keeps the image assistant visible from the start screen through generation without WebGL 2", () => {

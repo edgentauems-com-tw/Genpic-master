@@ -22,7 +22,7 @@ llmRuntime.streamResponse = vi.fn();
 [
   "attachImageJob", "beginTurn", "completeReply", "createChat", "deleteChat", "endReply",
   "getMessage", "getTurnMessages", "listChats", "listContextMessages", "listMessages",
-  "recordMemoryNotes", "recordReasoning", "recordSearches", "requireChat", "requireOwnedSucceededJob", "saveChatState", "stopTurn",
+  "recordActivity", "recordMemoryNotes", "requireChat", "requireOwnedSucceededJob", "saveChatState", "stopTurn",
 ].forEach((name) => { chats[name] = vi.fn(); });
 ["appendMemoryNotes", "getMemory", "saveMemory"].forEach((name) => { chatMemory[name] = vi.fn(); });
 
@@ -109,23 +109,33 @@ describe("image chat turns", () => {
       { ...owner, chatId },
       expect.objectContaining({ turnId, content: "畫一隻貓", settings, style })
     );
-    expect(events.map(({ event }) => event)).toEqual(["turn", "delta", "delta", "done"]);
+    expect(events.map(({ event }) => event)).toEqual(["turn", "steps", "delta", "delta", "steps", "done"]);
+    expect(chats.recordActivity).toHaveBeenCalledWith("m-assistant", { steps: [
+      { kind: "preferences", status: "completed" }, { kind: "analysis", status: "completed" },
+    ] });
     expect(chats.completeReply).toHaveBeenCalledWith("m-assistant", "想要什麼風格？");
     expect(imageJobs.createImageJob).not.toHaveBeenCalled();
     expect(stream.end).toHaveBeenCalled();
   });
 
   it("queues a styled generation and links it to the reply in the job transaction", async () => {
-    llmRuntime.streamResponse.mockImplementation(async ({ onTextDelta, tools, systemMessage }) => {
+    llmRuntime.streamResponse.mockImplementation(async ({ onTextDelta, onToolStart, tools, systemMessage }) => {
       expect(tools.map((tool) => tool.name)).toEqual(["generate_image", "remember_preference"]);
       expect(systemMessage).toContain("- 不要出現人臉");
       onTextDelta("馬上畫。");
+      onToolStart("generate_image");
+      expect(imageJobs.createImageJob).not.toHaveBeenCalled();
       return { searches: [], text: "馬上畫。", toolCalls: [{ name: "generate_image", arguments: { prompt: "a cat on a sofa" } }] };
     });
 
     const { events } = await sendTurn();
 
     const request = imageJobs.createImageJob.mock.calls[0][0];
+    const snapshots = events.filter(({ event }) => event === "steps").map(({ data }) => data.steps);
+    expect(snapshots[1].at(-1)).toEqual({ kind: "analysis", status: "running", preparing: "generate_image" });
+    expect(snapshots.at(-1)).toEqual(["preferences", "analysis", "prompt", "generate_image"]
+      .map((kind) => ({ kind, status: "completed" })));
+    expect(chats.recordActivity).toHaveBeenCalledWith("m-assistant", { steps: snapshots.at(-1) });
     expect(request).toMatchObject({
       ...owner, aspectRatio: "16:9", quality: "high", operation: "generate",
       sourceUploadId: null, sourceJobId: null,
@@ -161,8 +171,8 @@ describe("image chat turns", () => {
     const { events } = await sendTurn();
 
     expect(events.filter(({ event }) => event === "search").map(({ data }) => data)).toEqual([searching, completed]);
-    expect(chats.recordSearches).toHaveBeenCalledWith("m-assistant", [final]);
-    expect(chats.recordSearches.mock.invocationCallOrder[0])
+    expect(chats.recordActivity).toHaveBeenCalledWith("m-assistant", { searches: [final] });
+    expect(chats.recordActivity.mock.invocationCallOrder[0])
       .toBeLessThan(imageJobs.createImageJob.mock.invocationCallOrder[0]);
   });
 
@@ -176,18 +186,17 @@ describe("image chat turns", () => {
 
     await sendTurn();
 
-    expect(chats.recordSearches).toHaveBeenCalledWith("m-assistant", [
+    expect(chats.recordActivity).toHaveBeenCalledWith("m-assistant", expect.objectContaining({ searches: [
       done,
       { id: "ws_2", status: "failed", query: "", sources: [] },
-    ]);
+    ] }));
     expect(chats.endReply).toHaveBeenCalled();
   });
 
   it("does not store searches for a reply that made none", async () => {
     llmRuntime.streamResponse.mockResolvedValue({ searches: [], text: "hi", toolCalls: [] });
     await sendTurn();
-    expect(chats.recordSearches).not.toHaveBeenCalled();
-    expect(chats.recordReasoning).not.toHaveBeenCalled();
+    expect(chats.recordActivity).toHaveBeenCalledExactlyOnceWith("m-assistant", { steps: expect.any(Array) });
   });
 
   it("streams the reasoning summary and stores it on the reply", async () => {
@@ -200,7 +209,7 @@ describe("image chat turns", () => {
     const { events } = await sendTurn();
 
     expect(events.filter(({ event }) => event === "reasoning").map(({ data }) => data.text)).toEqual(["先確認", "風格"]);
-    expect(chats.recordReasoning).toHaveBeenCalledWith("m-assistant", "先確認風格");
+    expect(chats.recordActivity).toHaveBeenCalledWith("m-assistant", { reasoning: "先確認風格" });
   });
 
   it("keeps the reasoning of a failed reply", async () => {
@@ -211,7 +220,7 @@ describe("image chat turns", () => {
 
     await sendTurn();
 
-    expect(chats.recordReasoning).toHaveBeenCalledWith("m-assistant", "想到一半");
+    expect(chats.recordActivity).toHaveBeenCalledWith("m-assistant", expect.objectContaining({ reasoning: "想到一半" }));
     expect(chats.endReply).toHaveBeenCalled();
   });
 
@@ -246,7 +255,7 @@ describe("image chat turns", () => {
 
     expect(chatMemory.appendMemoryNotes).toHaveBeenCalledWith({ ...owner, notes: ["一律使用 16:9"] });
     expect(chats.recordMemoryNotes).toHaveBeenCalledWith("m-assistant", ["一律使用 16:9"]);
-    expect(events.map(({ event }) => event)).toEqual(["turn", "memory", "image", "done"]);
+    expect(events.map(({ event }) => event).filter((type) => type !== "steps")).toEqual(["turn", "memory", "image", "done"]);
   });
 
   it("completes a reply that only remembers a preference", async () => {
@@ -275,7 +284,8 @@ describe("image chat turns", () => {
     expect(chats.endReply).toHaveBeenCalledWith("m-assistant", expect.objectContaining({
       status: "failed", code: "memory_full",
     }));
-    expect(events.map(({ event }) => event)).toEqual(["turn", "error", "done"]);
+    expect(events.at(-3).data.steps.at(-1)).toEqual({ kind: "remember_preference", status: "failed" });
+    expect(events.slice(-2).map(({ event }) => event)).toEqual(["error", "done"]);
   });
 
   it("uses an attachment as the reference for a new image", async () => {
@@ -312,7 +322,8 @@ describe("image chat turns", () => {
     expect(chats.endReply).toHaveBeenCalledWith("m-assistant", expect.objectContaining({
       status: "failed", code: "invalid_action", content: "改好了",
     }));
-    expect(events.map(({ event }) => event)).toEqual(["turn", "delta", "error", "done"]);
+    expect(events.at(-3).data.steps.at(-1)).toEqual({ kind: "analysis", status: "failed" });
+    expect(events.slice(-2).map(({ event }) => event)).toEqual(["error", "done"]);
   });
 
   it("keeps partial text and records a stop as interrupted", async () => {
@@ -321,6 +332,7 @@ describe("image chat turns", () => {
       throw new LlmStreamError("回覆已停止", "aborted", { partial: true });
     });
     await sendTurn();
+    expect(chats.recordActivity.mock.calls[0][1].steps.at(-1)).toEqual({ kind: "analysis", status: "interrupted" });
     expect(chats.endReply).toHaveBeenCalledWith("m-assistant", {
       status: "interrupted", code: "stopped", message: "回覆已停止", content: "我先",
     });

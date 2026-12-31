@@ -11,6 +11,9 @@ import {
   MinusCircle,
 } from "@/components/icons/lucideStatus";
 import { cn } from "@/lib/utils";
+import ExecutionHistory from "@/components/chat/ExecutionHistory";
+import { searchSteps } from "@/components/chat/executionSteps";
+import { isDeckWorkActive } from "@/hooks/useDeckChat";
 import { buildTimeline } from "./deckSteps";
 
 const STATUS_ICON = {
@@ -54,54 +57,50 @@ function StepItems({ items }) {
  * 逐步展開的生成歷程。等待 5–15 分鐘時，「現在做到第幾頁、上一頁過了沒」
  * 比單一百分比更能說明進度，失敗時也能直接看出斷在哪一步。
  */
-export default function DeckTimeline({ events }) {
+export default function DeckTimeline({ turn, job, events }) {
   const [overrides, setOverrides] = useState({});
-  const steps = buildTimeline(events);
-
+  const planning = isDeckWorkActive(turn);
+  const working = isDeckWorkActive(job);
+  const steps = [
+    ...searchSteps(turn.searches),
+    {
+      id: "planning",
+      label: turn.status === "queued" ? "簡報規劃排隊中…" : planning ? "正在規劃簡報…" : "規劃簡報",
+      status: planning ? "running" : turn.status === "failed" ? "failed" : "completed",
+    },
+  ];
   const toggle = (stepId, isOpen) =>
     setOverrides((current) => ({ ...current, [stepId]: !isOpen }));
 
-  return (
-    <ol className="space-y-1.5">
-      {steps.map((step) => {
-        const hasItems = step.items.length > 0;
-        const isOpen = overrides[step.id] ?? step.status === "running";
-        const isMuted = step.status === "pending" || step.status === "skipped";
-
-        return (
-          <li key={step.id} className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <StatusIcon status={step.status} />
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate text-xs font-medium",
-                  isMuted ? "text-muted-foreground" : "text-foreground"
-                )}
-              >
-                {step.label}
-              </span>
-              {hasItems && (
-                <button
-                  type="button"
-                  onClick={() => toggle(step.id, isOpen)}
-                  aria-expanded={isOpen}
-                  className="ml-auto flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {step.items.length} 項
-                  <ChevronDown
-                    className={cn("h-3 w-3 transition-transform", isOpen && "rotate-180")}
-                    aria-hidden="true"
-                  />
-                </button>
-              )}
-            </div>
-            {step.detail && (
-              <p className="line-clamp-2 pl-5.5 text-xs text-muted-foreground">{step.detail}</p>
-            )}
-            {hasItems && isOpen && <StepItems items={step.items} />}
-          </li>
-        );
-      })}
-    </ol>
-  );
+  if (job) {
+    const timeline = buildTimeline(events ?? job.events ?? [])
+      .filter(({ status }) => status !== "pending" && (working || status !== "running"));
+    if (!timeline.length) {
+      steps.push({
+        id: "job",
+        label: job.status === "queued" ? "簡報生成排隊中…" : "製作簡報",
+        status: working ? "running" : job.status === "succeeded" ? "completed" : "failed",
+      });
+    }
+    for (const step of timeline) {
+      const isOpen = overrides[step.id] ?? step.status === "running";
+      steps.push({
+        id: step.id,
+        status: step.status === "succeeded" ? "completed" : step.status,
+        label: step.label,
+        detail: step.items.length > 0 && (
+          <button type="button" onClick={() => toggle(step.id, isOpen)} aria-expanded={isOpen}
+            className="flex items-center gap-1 rounded px-1 py-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {step.items.length} 項
+            <ChevronDown className={cn("size-3 transition-transform motion-reduce:transition-none", isOpen && "rotate-180")} aria-hidden="true" />
+          </button>
+        ),
+        extra: <>
+          {step.detail && step.detail !== step.label && <p className="line-clamp-2 pl-5.5">{step.detail}</p>}
+          {step.items.length > 0 && isOpen && <StepItems items={step.items} />}
+        </>,
+      });
+    }
+  }
+  return <ExecutionHistory steps={steps} active={planning || working} failed={job?.status === "failed"} />;
 }

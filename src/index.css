@@ -478,6 +478,28 @@
   background: hsl(var(--muted-foreground));
 }
 
+@keyframes assistant-float {
+  35% { transform: translateY(-5%) rotate(-3deg); }
+  70% { transform: translateY(-2%) rotate(2deg); }
+}
+
+@keyframes assistant-blink {
+  0%, 42%, 46%, 100% { transform: scaleY(1); }
+  44% { transform: scaleY(0.12); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="assistant-avatar"]:is([data-activity="idle"], [data-activity="completed"]) > * {
+    animation: assistant-float 4.8s ease-in-out infinite;
+  }
+
+  [data-slot="assistant-avatar"][data-activity="idle"] svg g path {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: assistant-blink 4.2s ease-in-out infinite;
+  }
+}
+
 /* Hide native number spinners when the UI provides its own −/+ steppers */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {

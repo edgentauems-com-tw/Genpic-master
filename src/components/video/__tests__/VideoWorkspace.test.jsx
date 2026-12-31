@@ -96,6 +96,23 @@ const createSessions = (initialState = null) => ({
 });
 
 describe("VideoWorkspace", () => {
+  it("keeps the history open while merging, closes it on success and distinguishes stopped drafts", () => {
+    const turn = { clientId: "one", projectId: "project", brief: "河流", status: "succeeded",
+      segments: [], needsRender: true, mergeStatus: "merging" };
+    const workspace = (value) => <VideoWorkspace layout={layout} models={[MINIMAX]} settings={{ remainingQuota: 5 }}
+      sessions={createSessions({ turns: [value], settings: {} })} />;
+    const { unmount } = render(workspace(turn));
+    expect(screen.getByText("執行中…").closest("details")).toHaveAttribute("open");
+    expect(screen.getByText("合成影片")).toBeVisible();
+    expect(screen.queryByText("生成影片片段")).toBeNull();
+    unmount();
+    const saved = render(workspace({ ...turn, mergeStatus: "merged" }));
+    expect(screen.getByText("已完成 2 個步驟").closest("details")).not.toHaveAttribute("open");
+    saved.unmount();
+    render(workspace({ clientId: "two", brief: "山林", status: "cancelled" }));
+    expect(screen.getByText("執行已停止")).toBeVisible();
+  });
+
   it("keeps uploaded frames in the storyboard message after reopening, without embedding image bytes", () => {
     const props = { layout, models: [MINIMAX], settings: { remainingQuota: 5 } };
     const settings = {

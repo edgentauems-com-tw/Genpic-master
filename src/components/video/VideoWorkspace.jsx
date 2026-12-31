@@ -44,7 +44,7 @@ import {
 } from "@/lib/videoStoryboard";
 import { cn } from "@/lib/utils";
 import MessageImage from "@/components/chat/MessageImage";
-import Reasoning from "@/components/chat/Reasoning";
+import VideoHistory from "./VideoHistory";
 import ScriptTemplateDialog from "./ScriptTemplateDialog";
 import SegmentedPlayer from "./SegmentedPlayer";
 import VideoStream from "./VideoStream";
@@ -247,7 +247,6 @@ function AgentMessage({ message, isLatest, onOpen, onQuestion }) {
     : isLatest ? "點擊查看與編輯" : "點擊開啟這個版本";
   return (
     <div className="storyboard-enter flex flex-col gap-2">
-      {message.reasoning && <Reasoning text={message.reasoning} isThinking={false} />}
       {message.text && <p className="text-sm leading-relaxed text-foreground">{message.text}</p>}
       <StoryboardSummaryCard summary={message.summary} subtitle={changed} onOpen={() => onOpen(message, isLatest)} />
       {isLatest && message.questions.length > 0 && (
@@ -637,7 +636,7 @@ export default function VideoWorkspace({
   const latest = thread.at(-1);
   const showProgress = pending && pending !== "frame";
   const activity = layout.active && videoActivity({
-    pending, latest, error: submitError, brief, source, uploading: isUploading,
+    pending, latest, progress: storyboard.progress, error: submitError, brief, source, uploading: isUploading,
   });
   const assistant = activity && <CreateAssistant mode="video" activity={activity} />;
   const hasCanvasContent = Boolean(drafting || board || videos.turns.length);
@@ -930,6 +929,9 @@ export default function VideoWorkspace({
               return (
                 <MessageScrollerItem key={item.key} messageId={item.key} scrollAnchor>
                   {item === latest && !showProgress && message?.role !== "user" && assistant}
+                  {item.turn && <VideoHistory turn={item.turn} />}
+                  {message?.trace && <StoryboardProgress progress={message.trace}
+                    status={message.kind === "error" ? "failed" : "completed"} />}
                   {item.type === "turn" ? (
                   <VideoTurn
                     turn={item.turn}

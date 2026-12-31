@@ -455,22 +455,13 @@ const recordMemoryNotes = (messageId, notes) =>
     [messageId, { memoryNotes: notes }]
   );
 
-/** Searches really ran even if the reply later failed or was stopped, so any status is kept. */
-const recordSearches = (messageId, searches) =>
+/** Retain what was shown even if the reply was stopped or a later tool failed. */
+const recordActivity = (messageId, activity) =>
   query(
     `UPDATE image_chat_messages
      SET input = input || $2, updated_at = now()
      WHERE id = $1`,
-    [messageId, { searches }]
-  );
-
-/** The summary was shown while streaming, so it is kept even if the reply later failed or was stopped. */
-const recordReasoning = (messageId, reasoning) =>
-  query(
-    `UPDATE image_chat_messages
-     SET input = input || $2, updated_at = now()
-     WHERE id = $1`,
-    [messageId, { reasoning }]
+    [messageId, activity]
   );
 
 const stopTurn = async (owner, turnId) => {
@@ -500,9 +491,8 @@ module.exports = {
   listContextMessages,
   listMessages,
   parseBefore,
+  recordActivity,
   recordMemoryNotes,
-  recordReasoning,
-  recordSearches,
   requireChat,
   requireOwnedSucceededJob,
   requireUuid,

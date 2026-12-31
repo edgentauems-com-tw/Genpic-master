@@ -71,6 +71,10 @@ const createDeckJob = async ({ tenantId, userId, chatId, proposalId, requestId, 
       throw new DeckChatError("簡報已有新狀態，請重新確認", "deck_conflict", 409);
     }
     const admitted = await admitDeckJob(client, { chat, proposal: chat.proposal, requestId });
+    await client.query(
+      "UPDATE deck_chat_turns SET job_id = $3 WHERE chat_id = $1 AND id = $2",
+      [chatId, chat.proposal.turnId, admitted.id]
+    );
     await client.query("UPDATE deck_chats SET revision = revision + 1 WHERE id = $1", [chatId]);
     return admitted;
   });
@@ -440,6 +444,7 @@ const processDeckJob = async (job) => {
     if (editing && !base?.design_system) throw new DeckChatError("找不到可編輯的基準版本");
     const designSystem = editing ? base.design_system
       : await generateDesignSystem({ outline, templateSpecs, brief: settings, llm, onProgress: report });
+    if (editing) await report({ step: "design", status: "succeeded", detail: "已載入原簡報設計" });
 
     const deck = await pptMaster.createDeck({ name: "pixora_deck" });
     try {

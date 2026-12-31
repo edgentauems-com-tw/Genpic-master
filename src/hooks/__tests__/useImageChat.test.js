@@ -103,6 +103,8 @@ describe("useImageChat", () => {
     expect(result.current.messages.map((message) => message.id)).toEqual(["u1", "a1"]);
     expect(result.current.pendingImage).toMatchObject({ content: "好的，馬上畫。", images: [{ jobId: "job-1" }] });
     expect(result.current.chats[0]).toMatchObject({ id: "c1", title: "畫一隻貓" });
+    act(() => waitForImageJob.mock.calls[0][0].onProgress({ status: "processing" }));
+    expect(result.current.pendingImage.images[0].status).toBe("processing");
 
     await act(async () => {
       resolveJob({ status: "succeeded" });
@@ -163,9 +165,11 @@ describe("useImageChat", () => {
       const turnId = body.clientMessageId;
       onEvent({ type: "turn", data: serverMessages(turnId) });
       onEvent({ type: "search", data: { id: "ws_1", status: "searching", query: "", sources: [] } });
+      onEvent({ type: "steps", data: { steps: [{ kind: "analysis", status: "running" }] } });
       onEvent({ type: "search", data: { id: "ws_2", status: "searching", query: "", sources: [] } });
       onEvent({ type: "search", data: { id: "ws_1", status: "completed", query: "燈會", sources } });
       onEvent({ type: "memory", data: { notes: ["偏好夜景"] } });
+      onEvent({ type: "steps", data: { steps: [{ kind: "analysis", status: "completed" }] } });
     });
     const { result } = renderChat();
     await waitFor(() => expect(chatApi.listChats).toHaveBeenCalled());
@@ -176,6 +180,7 @@ describe("useImageChat", () => {
 
     const assistant = result.current.messages.find((message) => message.role === "assistant");
     expect(assistant.input).toEqual({
+      steps: [{ kind: "analysis", status: "completed" }],
       searches: [
         { id: "ws_1", status: "completed", query: "燈會", sources },
         { id: "ws_2", status: "searching", query: "", sources: [] },

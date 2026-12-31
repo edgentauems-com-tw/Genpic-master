@@ -19,6 +19,7 @@ import {
   SOURCE_DOCUMENT_EXTENSIONS,
   canHaveStartFrame,
   storyboardSeconds,
+  storyboardTrace,
 } from "../lib/videoStoryboard";
 
 const INSPECT_DELAY_MS = 400;
@@ -61,7 +62,7 @@ const summarize = (storyboard, warnings) => ({
  * are uploaded here; `previews` maps their upload ids, and those of images
  * imported from a script document, to thumbnails; images without one (e.g. a
  * reopened storyboard) load from their owned upload. `progress` is the running agent job's
- * latest snapshot (steps, reasoning summary, finished shots); its reasoning is
+ * latest snapshot (steps, reasoning summary, finished shots); its trace is
  * kept on the storyboard message it produced. `pendingJob` is the running
  * agent job; a session restored with `initial.pendingAgent` waits for it again.
  * A board opened from a generated video keeps that video's `baseProjectId`
@@ -164,10 +165,10 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
 
   // Waits for one agent request; `runAgent` starts it, a restored session resumes it.
   const awaitAgent = useCallback(async (controller, { kind, request, onResult }) => {
-    let reasoning = "";
+    let trace = null;
     const onProgress = (snapshot) => {
       if (controller.signal.aborted) return;
-      reasoning = snapshot?.reasoning || reasoning;
+      trace = storyboardTrace(snapshot, trace);
       setProgress(snapshot);
     };
     const onJob = (jobId) => {
@@ -178,10 +179,10 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
       clearTimeout(inspectTimer.current);
       inspectController.current?.abort();
       setInspection({ status: "ready", error: "", config: `${latest.current.modelKey}|${latest.current.hasStartFrame}` });
-      onResult(result, reasoning);
+      onResult(result, trace);
     } catch (error) {
       if (error?.name === "AbortError") return;
-      addMessage({ role: "assistant", kind: "error", text: error.message || "分鏡 AI 暫時無法回應，請稍後重試" });
+      addMessage({ role: "assistant", kind: "error", trace, text: error.message || "分鏡 AI 暫時無法回應，請稍後重試" });
     } finally {
       if (agentController.current === controller) {
         agentController.current = null;
@@ -234,7 +235,7 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
       role: "assistant",
       kind: "storyboard",
       text: result.explanation || "",
-      reasoning: extra.reasoning || "",
+      trace: extra.trace,
       questions: result.questions || [],
       storyboard: result.storyboard,
       summary: summarize(result.storyboard, result.warnings),
@@ -243,18 +244,18 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
   }, [addMessage]);
 
   // Script imports may carry reference images; revisions keep shot notes.
-  const applyResult = useCallback((kind, result, reasoning) => {
+  const applyResult = useCallback((kind, result, trace) => {
     if (result.referencePreviews) setPreviews((current) => ({ ...current, ...result.referencePreviews }));
     if (kind.startsWith("revise")) {
-      acceptResult(result, { reasoning, changedShotIds: result.changedShotIds, keepNotes: true });
+      acceptResult(result, { trace, changedShotIds: result.changedShotIds, keepNotes: true });
     } else {
-      acceptResult(result, { reasoning });
+      acceptResult(result, { trace });
     }
   }, [acceptResult]);
 
   const startAgent = useCallback((options) => runAgent({
     ...options,
-    onResult: (result, reasoning) => applyResult(options.kind, result, reasoning),
+    onResult: (result, trace) => applyResult(options.kind, result, trace),
   }), [applyResult, runAgent]);
 
   // A new draft or script replaces the board but keeps its characters.
@@ -381,7 +382,7 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
     void awaitAgent(controller, {
       kind: resumeJob.kind,
       request: (signal, onProgress) => waitForStoryboardJob({ jobId: resumeJob.jobId, signal, onProgress }),
-      onResult: (result, reasoning) => applyResult(resumeJob.kind, result, reasoning),
+      onResult: (result, trace) => applyResult(resumeJob.kind, result, trace),
     });
     return () => controller.abort();
   }, [applyResult, awaitAgent, resumeJob]);

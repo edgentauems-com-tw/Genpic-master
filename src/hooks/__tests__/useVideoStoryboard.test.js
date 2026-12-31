@@ -121,7 +121,7 @@ describe("useVideoStoryboard", () => {
     draftVideoStoryboard.mockImplementationOnce(({ onProgress }) => new Promise((resolve) => {
       onProgress({ step: "writing", reasoning: "先決定開場", shots: [] });
       finish = () => {
-        onProgress({ step: "checking", reasoning: "", shots: [] });
+        onProgress({ steps: ["thinking", "writing", "checking"], step: "checking", reasoning: "", shots: [{ title: "開場" }] });
         resolve(agentResult());
       };
     }));
@@ -138,7 +138,11 @@ describe("useVideoStoryboard", () => {
       await drafting;
     });
     expect(result.current.progress).toBeNull();
-    expect(result.current.messages.at(-1)).toMatchObject({ kind: "storyboard", reasoning: "先決定開場" });
+    const message = result.current.messages.at(-1);
+    expect(message.trace).toMatchObject({
+      steps: ["thinking", "writing", "checking"], step: "checking", reasoning: "先決定開場", shotCount: 1,
+    });
+    expect(message.trace).not.toHaveProperty("shots");
   });
 
   it("debounces inspection after an edit and keeps the edited storyboard", async () => {

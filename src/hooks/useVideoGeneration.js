@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { storyboardTrace } from "../lib/videoStoryboard";
 import {
   cancelVideoProject, createVideoProject, draftVideoStoryboard, renderVideoProject,
   retryVideoProject, waitForVideoProject, waitForVideoRender,
@@ -110,18 +111,24 @@ export default function useVideoGeneration({ onSaved, onMerged, initialTurns = n
   }) => {
     const clientId = replace?.clientId || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     const turn = { clientId, createdAt: replace?.createdAt || Date.now(), brief, storyboard: confirmed, durationSeconds, shotCount,
-      modelKey, options, status: confirmed ? "queued" : "drafting" };
+      modelKey, options, trace: null, status: confirmed ? "queued" : "drafting" };
     if (replace) update(clientId, { status: "queued", error: null, projectId: null, segments: [] });
     else setTurns((current) => [...current, turn]);
     setActiveTurnId(clientId);
     let admitted = false;
     await run(clientId, async (signal) => {
       let storyboard = confirmed;
+      let trace = null;
       if (!storyboard) {
         drafting.current.add(clientId);
         try {
           ({ storyboard } = await draftVideoStoryboard({
             modelKey, brief, durationSeconds, shotCount, hasStartFrame: Boolean(options.sourceUploadId || options.sourceImageJobId), signal,
+            onProgress: (snapshot) => {
+              if (signal.aborted || !snapshot) return;
+              trace = storyboardTrace(snapshot, trace);
+              update(clientId, { trace });
+            },
           }));
         } finally {
           drafting.current.delete(clientId);
@@ -137,6 +144,7 @@ export default function useVideoGeneration({ onSaved, onMerged, initialTurns = n
       if (signal.aborted) return;
       const next = {
         ...turn,
+        trace,
         storyboard: finalStoryboard,
         projectId,
         segments,

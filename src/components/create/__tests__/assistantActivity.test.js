@@ -18,6 +18,13 @@ describe("creation assistant activity", () => {
     expect(activity("succeeded")).toBe("completed");
   });
 
+  it("follows tool preparation after text starts and storyboard progress before a result exists", () => {
+    const input = { steps: [{ kind: "analysis", status: "running", preparing: "generate_image" }] };
+    expect(imageActivity({ messages: [{ role: "assistant", status: "responding", input, images: [], content: "好。" }] })).toBe("working");
+    expect(videoActivity({ pending: "draft", progress: { step: "writing" } })).toBe("working");
+    expect(videoActivity({ pending: "draft", progress: { step: "checking" } })).toBe("thinking");
+  });
+
   it("distinguishes a playable segment from a finished video when a render is required", () => {
     const activity = (needsRender, mergeStatus) => videoActivity({ latest: {
       turn: { status: "succeeded", segments: [{ status: "succeeded" }], needsRender, mergeStatus },

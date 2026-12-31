@@ -60,6 +60,22 @@ describe("deck conversation workspace", () => {
   });
   afterEach(cleanup);
 
+  it("keeps a completed job's history on its own reply after a new question", async () => {
+    getCurrentDeckChat.mockResolvedValue({ chat: {
+      ...completed,
+      turns: [
+        { id: "first", status: "succeeded", text: "成本報告", reply: "好", job_id: "current" },
+        { id: "next", status: "processing", text: "什麼是成本？" },
+      ],
+      jobs: [{ ...completed.jobs[0], events: [{ step: "export", status: "succeeded" }] }],
+    } });
+    render(<Studio />);
+    const title = await screen.findByText("已完成 2 個步驟");
+    expect(screen.getByText("正在規劃簡報…").closest("details")).toHaveAttribute("open");
+    expect(screen.getByText("匯出 PowerPoint").closest("details")).toBe(title.closest("details"));
+    expect(title.closest("details")).not.toHaveAttribute("open");
+  });
+
   it.each(["pointer", "Enter", "Space"])("fills the draft via %s without sending and pulses only for a pointer", async (action) => {
     const user = userEvent.setup();
     render(<Studio />);

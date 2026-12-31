@@ -31,7 +31,7 @@ const isKnownError = (err) =>
   err instanceof ImageModelError ||
   err instanceof LlmConfigurationError;
 
-const queueImage = ({ identity, turn, upload, mask, image, position, assistantMessage, text }) => {
+const queueImage = ({ identity, turn, upload, mask, image, position, assistantMessage, text, onPrompt }) => {
   const { settings, style } = turn;
   const generate = image.action === "generate";
   const prompt = generate
@@ -52,6 +52,7 @@ const queueImage = ({ identity, turn, upload, mask, image, position, assistantMe
         masked: Boolean(mask),
       });
   const sourceJobId = generate ? null : turn.sourceJobId;
+  onPrompt();
 
   return createImageJob({
     tenantId: identity.tenantId,
@@ -152,15 +153,27 @@ const runTurn = async (context, { identity, owner, turn }) => {
   let text = "";
   let reasoning = "";
   const searches = new Map();
+  const tools = toolsFor(agentTurn);
+  let steps = [{ kind: "preferences", status: "completed" }];
+  const report = (next) => {
+    steps = next;
+    stream.send("steps", { steps });
+  };
+  const start = (kind) => report([...steps, { kind, status: "running" }]);
+  const finish = (status = "completed") => {
+    const current = steps.at(-1);
+    if (current.status === "running") report([...steps.slice(0, -1), { kind: current.kind, status }]);
+  };
 
   try {
     stream.send("turn", { chatId: owner.chatId, turnId: turn.turnId, userMessage, assistantMessage });
     try {
+      start("analysis");
       const reply = await streamResponse({
         llm,
         systemMessage: buildSystemMessage(agentTurn),
         messages: buildModelMessages(history, turn.content),
-        tools: toolsFor(agentTurn),
+        tools,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         maxWebSearches: MAX_WEB_SEARCHES_PER_TURN,
         signal: AbortSignal.any([stream.signal, stop.signal]),
@@ -176,22 +189,42 @@ const runTurn = async (context, { identity, owner, turn }) => {
           searches.set(search.id, search);
           stream.send("search", search);
         },
+        onToolStart: (name) => {
+          if (tools.some((tool) => tool.name === name)) {
+            report([...steps.slice(0, -1), { ...steps.at(-1), preparing: name }]);
+          }
+        },
       });
       searches.clear();
-      if (reply.searches.length > 0) await chats.recordSearches(assistantMessage.id, reply.searches);
-      if (reply.reasoning) await chats.recordReasoning(assistantMessage.id, reply.reasoning);
+      if (reply.searches.length || reply.reasoning) {
+        await chats.recordActivity(assistantMessage.id, {
+          ...(reply.searches.length && { searches: reply.searches }),
+          ...(reply.reasoning && { reasoning: reply.reasoning }),
+        });
+      }
       reasoning = "";
       const { images, notes } = resolveDecision(reply.toolCalls, agentTurn);
+      finish();
       if (notes.length > 0) {
+        start("remember_preference");
         await chatMemory.appendMemoryNotes({ ...identity, notes });
         await chats.recordMemoryNotes(assistantMessage.id, notes);
         stream.send("memory", { notes });
+        finish();
       }
       if (images.length === 0) {
         await chats.completeReply(assistantMessage.id, text);
       }
       for (const [position, image] of images.entries()) {
-        const job = await queueImage({ identity, turn, upload, mask, image, position, assistantMessage, text });
+        start("prompt");
+        const job = await queueImage({
+          identity, turn, upload, mask, image, position, assistantMessage, text,
+          onPrompt: () => {
+            finish();
+            start(image.action === "generate" ? "generate_image" : "refine_image");
+          },
+        });
+        finish();
         stream.send("image", {
           action: image.action,
           jobId: job.id,
@@ -201,22 +234,21 @@ const runTurn = async (context, { identity, owner, turn }) => {
         });
       }
     } catch (err) {
-      if (reasoning) await chats.recordReasoning(assistantMessage.id, reasoning);
-      if (searches.size > 0) {
-        await chats.recordSearches(
-          assistantMessage.id,
-          [...searches.values()].map((search) =>
-            search.status === "searching" ? { ...search, status: "failed" } : search
-          )
-        );
-      }
       const failure = describeFailure(err, stream.signal.aborted);
+      finish(failure.status);
       if (failure.code === "chat_failed") {
         context.log.error("Image chat turn failed:", { code: err?.code, status: err?.status });
       }
       await chats.endReply(assistantMessage.id, { ...failure, content: text });
       stream.send("error", { code: failure.code, message: failure.message });
     }
+    await chats.recordActivity(assistantMessage.id, {
+      steps,
+      ...(reasoning && { reasoning }),
+      ...(searches.size && { searches: [...searches.values()].map((search) =>
+        search.status === "searching" ? { ...search, status: "failed" } : search
+      ) }),
+    });
     stream.send("done", { message: await chats.getMessage(assistantMessage.id) });
   } catch (err) {
     context.log.error("Image chat stream could not finish:", { code: err?.code });
