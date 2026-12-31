@@ -38,6 +38,8 @@ const owner = { tenantId: randomUUID(), userId: randomUUID() };
 const stranger = { ...owner, userId: randomUUID() };
 const outline = { title: "成本報告", slides: ["期初", "人力", "設備", "結論"].map((title) => ({ title, key_points: ["已確認內容"] })) };
 const plan = { kind: "outline", reply: "請核對大綱", settings: { slideCount: 4, imageDensity: "none" }, outline };
+const CHOICE_PROMPT = "決定這份簡報的設定";
+const isChoice = ({ systemMessage }) => systemMessage.includes(CHOICE_PROMPT);
 
 describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
   let chatId;
@@ -58,6 +60,7 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
     await db.query("DELETE FROM uploads WHERE tenant_id = $1", [owner.tenantId]);
     vi.resetAllMocks();
     ({ id: chatId } = await chats.createChat(owner));
+    choice = { settings: { slideCount: 4, recipeId: "general", imageDensity: "none" }, requested: [], reason: "四頁足以說明成本" };
     models.resolveRoleModel.mockResolvedValue({});
     llm.streamResponse.mockResolvedValue({ text: "無", reasoning: "", toolCalls: [], searches: [] });
     sidecar.getCatalog.mockResolvedValue({});
@@ -76,8 +79,9 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
   });
 
   const read = () => chats.readCurrent(owner);
+  let choice;
   const turn = async (response, request = { text: "直接做四頁" }) => {
-    llm.generateJson.mockResolvedValueOnce(response);
+    llm.generateJson.mockImplementation(async (call) => (isChoice(call) ? choice : response));
     const { revision } = await read();
     await chats.enqueueTurn({ ...owner, chatId, revision, requestId: randomUUID(), request });
     expect(await chats.processNextDeckTurn()).toBe(true);
@@ -132,7 +136,7 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
     );
     await expect(confirm(approved, committedRequestId)).resolves.toMatchObject({ id: winner.id });
     await jobs.processNextDeckJob();
-    expect(llm.generateJson).toHaveBeenCalledTimes(2);
+    expect(llm.generateJson).toHaveBeenCalledTimes(3);
     expect(sidecar.exportDeck).toHaveBeenCalledTimes(1);
     expect((await read()).versionId).toBe(winner.id);
     const saved = await jobs.getDeckJobForUser({ ...owner, jobId: winner.id });
@@ -204,6 +208,19 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
     expect(prompt.text).toBe("改向採購部主管匯報");
     expect(draft.proposal.snapshot.fileName).toBe("brief.txt");
     expect(JSON.stringify(draft)).not.toContain(sourceUploadId);
+  });
+
+  it("lets the planner choose open settings once and locks only what the user stated", async () => {
+    choice = { settings: { slideCount: 4, recipeId: "general", imageDensity: "key", styleId: "unknown" },
+      requested: ["slideCount"], reason: "成本主題四頁即可" };
+    const drafted = await turn({ ...plan, settings: {} }, { text: "做四頁的成本報告" });
+    expect(drafted.proposal.snapshot).toMatchObject({
+      settings: { slideCount: 4, recipeId: "general", imageDensity: "key" }, reason: "成本主題四頁即可", lockedFields: ["slideCount"],
+    });
+    expect(drafted.proposal.snapshot.settings.styleId).toBeUndefined();
+    const renamed = await turn({ ...plan, settings: {} }, { text: "換一個標題" });
+    expect(llm.generateJson.mock.calls.filter(([call]) => isChoice(call))).toHaveLength(1);
+    expect(renamed.proposal.snapshot).toMatchObject({ reason: "成本主題四頁即可", lockedFields: ["slideCount"] });
   });
 
   it("respects explicit controls while letting a later instruction update the draft", async () => {

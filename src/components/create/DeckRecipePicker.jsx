@@ -16,7 +16,7 @@ export default function DeckRecipePicker({ value, onChange, disabled }) {
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <legend className="text-sm font-medium text-foreground">簡報用途</legend>
         <span className="text-xs text-muted-foreground">
-          決定章節順序與語調，並預填下方設定
+          決定章節順序與語調
         </span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">

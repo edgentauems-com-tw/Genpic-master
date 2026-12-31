@@ -11,7 +11,8 @@ const { DECK_CANVAS_FORMAT } = require("./deckContract");
 const { getCatalog, getTemplateSpec } = require("./pptMasterClient");
 const { createJobPoller } = require("./jobPoller");
 const { buildOutlineSystemPrompt, buildOutlineUserMessage } = require("./svgAuthoringPrompt");
-const { DeckChatError, SETTINGS, mergeSettings, buildOutlineSnapshot, buildEditSnapshot } = require("./deckChatPlan");
+const { DeckChatError, SETTINGS, CORE_SETTINGS, mergeSettings, buildOutlineSnapshot, buildEditSnapshot } = require("./deckChatPlan");
+const { chooseDeckSettings } = require("./deckSettingsChoice");
 
 const LOCK_MINUTES = 10;
 const MAX_ATTEMPTS = 2;
@@ -46,8 +47,8 @@ const readCurrent = async ({ tenantId, userId }) => {
   const { id, revision, version_id: versionId } = row;
   let proposal = null;
   if (row.proposal) {
-    const { id, baseVersionId, snapshot: { kind, outline, settings, lockedSettings, fileName, changes, before } } = row.proposal;
-    proposal = { id, baseVersionId, snapshot: { kind, outline, settings, fileName, changes, before,
+    const { id, baseVersionId, snapshot: { kind, outline, settings, lockedSettings, fileName, changes, before, reason } } = row.proposal;
+    proposal = { id, baseVersionId, snapshot: { kind, outline, settings, fileName, changes, before, reason,
       lockedFields: Object.keys(lockedSettings || {}) } };
   }
   return { id, revision, versionId, proposal, turns: row.turns || [], jobs: row.jobs || [] };
@@ -168,12 +169,13 @@ const planTurn = async (chat, turn, onSearch, research) => {
   const lastAttachment = branchHistory.find(({ request }) => request.sourceUploadId)?.request;
   const sourceUploadId = request.sourceUploadId || lastAttachment?.sourceUploadId || previous?.sourceUploadId || base?.sourceUploadId || null;
   const fileName = request.fileName || lastAttachment?.fileName || previous?.fileName || base?.fileName || null;
+  const conversation = branchHistory.slice().reverse().map(({ request, reply }) => ({ text: request.text, reply }));
   const llm = await resolveRoleModel(chat.tenant_id, "deck_authoring");
   const webResearch = research ?? (request.text?.trim()
     ? await researchDeckTurn({
       llm,
       text: request.text,
-      history: branchHistory.slice(0, 6).reverse().map(({ request, reply }) => ({ text: request.text, reply })),
+      history: conversation.slice(-6),
       onSearch,
     })
     : "");
@@ -182,7 +184,7 @@ const planTurn = async (chat, turn, onSearch, research) => {
   const recentSettings = proposalTurn === -1 ? branchHistory : branchHistory.slice(0, proposalTurn);
   const locked = Object.assign({}, base?.lockedSettings, previous?.lockedSettings,
     ...recentSettings.slice().reverse().map(({ request }) => request.settings), request.settings);
-  const settings = mergeSettings(base?.settings, previous?.settings, locked);
+  let settings = mergeSettings(base?.settings, previous?.settings, locked);
   const source = sourceUploadId && mode === "generate"
     ? await resolveOwnedDocumentUpload({ uploadId: sourceUploadId, tenantId: chat.tenant_id, userId: chat.user_id })
     : null;
@@ -196,6 +198,12 @@ const planTurn = async (chat, turn, onSearch, research) => {
     layouts: (catalog?.layout || []).filter((entry) => entry.canvas_format === DECK_CANVAS_FORMAT).map(({ id }) => id),
   };
   const outline = previous?.outline || base?.outline;
+  const choice = mode === "generate" && CORE_SETTINGS.some((key) => settings[key] == null)
+    ? await chooseDeckSettings({
+      llm, text: request.text, history: conversation.slice(-6), material: markdown, webResearch, settings, locked, templates,
+    })
+    : null;
+  if (choice) settings = choice.settings;
   const templateSpecs = mode === "generate" ? await Promise.all([
     settings.styleId && templates.styles.includes(settings.styleId) &&
       getTemplateSpec({ kind: "style", templateId: settings.styleId }),
@@ -218,9 +226,9 @@ const planTurn = async (chat, turn, onSearch, research) => {
       text: request.text, selection: request.selection, settings, locked, explicitSettings: request.settings,
       recipes: DECK_RECIPE_IDS, recipePlan: buildRecipePlan(settings.recipeId, settings.slideCount),
       templates, outline, pendingChanges: previous?.changes, webResearch: webResearch || undefined,
-      history: branchHistory.reverse().map(({ request, reply }) => ({ text: request.text, reply })),
+      history: conversation,
       material: mode === "generate" ? buildOutlineUserMessage({
-        material: markdown?.slice(0, 60000) || "", slideCount: request.settings?.slideCount, templateSpecs, brief: settings,
+        material: markdown?.slice(0, 60000) || "", slideCount: settings.slideCount, templateSpecs, brief: settings,
       }) : undefined,
     }),
   });
@@ -254,11 +262,14 @@ const planTurn = async (chat, turn, onSearch, research) => {
       (final.layoutId && !templates.layouts.includes(final.layoutId))) {
     throw new DeckChatError("選定的簡報模板已無法使用");
   }
+  const unchanged = previous && SETTINGS.every((key) => (previous.settings[key] ?? null) === (final[key] ?? null));
   return {
     reply,
     snapshot: { ...buildOutlineSnapshot({ raw: result.outline, settings: final, previous: outline, sourceUploadId, fileName }),
+      reason: choice?.reason || (unchanged ? previous.reason : null) || null,
       lockedSettings: Object.fromEntries(
-        [...new Set([...Object.keys(locked), ...SETTINGS.filter((key) => Object.hasOwn(result.settings || {}, key))])]
+        [...new Set([...Object.keys(locked), ...(choice?.requested || []),
+          ...SETTINGS.filter((key) => Object.hasOwn(result.settings || {}, key))])]
           .map((key) => [key, final[key]])
       ) },
   };

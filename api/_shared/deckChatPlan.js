@@ -5,6 +5,8 @@ const { DECK_RECIPE_IDS, buildRecipePlan } = require("./deckRecipes");
 const TEMPLATE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SETTINGS = ["slideCount", "imageDensity", "recipeId", "styleId", "layoutId", "purpose", "audience", "outcome"];
+/** Settings an outline cannot be drafted without; the planner chooses whichever the user left open. */
+const CORE_SETTINGS = ["slideCount", "imageDensity", "recipeId"];
 
 class DeckChatError extends Error {
   constructor(message, code = "invalid_deck_plan", status = 400) {
@@ -21,16 +23,17 @@ const checkCount = (count) => {
   }
 };
 
+/** Merges setting patches, later ones winning, and validates every value that is set. */
 const mergeSettings = (...patches) => {
-  const settings = { slideCount: 8, imageDensity: "key", recipeId: "general" };
+  const settings = {};
   for (const patch of patches) {
     for (const key of SETTINGS) {
       if (patch && Object.hasOwn(patch, key)) settings[key] = patch[key];
     }
   }
-  checkCount(settings.slideCount);
-  if (!["none", "key", "every"].includes(settings.imageDensity)) invalid("不支援的配圖密度");
-  if (!DECK_RECIPE_IDS.includes(settings.recipeId)) invalid("不支援的簡報用途");
+  if (settings.slideCount != null) checkCount(settings.slideCount);
+  if (settings.imageDensity != null && !["none", "key", "every"].includes(settings.imageDensity)) invalid("不支援的配圖密度");
+  if (settings.recipeId != null && !DECK_RECIPE_IDS.includes(settings.recipeId)) invalid("不支援的簡報用途");
   for (const key of ["styleId", "layoutId"]) {
     const value = settings[key];
     if (value != null && (typeof value !== "string" || !TEMPLATE_ID.test(value))) {
@@ -190,4 +193,4 @@ const buildEditSnapshot = ({ base, operations, selection, summary, referenceIds 
   };
 };
 
-module.exports = { DeckChatError, UUID, SETTINGS, mergeSettings, buildOutlineSnapshot, buildEditSnapshot };
+module.exports = { DeckChatError, UUID, SETTINGS, CORE_SETTINGS, mergeSettings, buildOutlineSnapshot, buildEditSnapshot };

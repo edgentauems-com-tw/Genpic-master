@@ -21,7 +21,7 @@ export function DeckChatWelcome({ onSuggest, disabled }) {
       <div className="space-y-2">
         <h2 className="text-xl font-semibold leading-tight tracking-tight">想做什麼簡報？</h2>
         <p className="max-w-[28ch] text-sm leading-relaxed text-muted-foreground">
-          描述主題與聽眾，或附上參考文件。先一起確認大綱，再生成 PowerPoint。
+          描述主題與聽眾，或附上參考文件。頁數、用途與風格由 AI 依內容決定，確認大綱後再生成 PowerPoint。
         </p>
       </div>
       <div role="group" aria-label="簡報起始建議"

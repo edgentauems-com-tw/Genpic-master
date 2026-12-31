@@ -38,6 +38,8 @@ const RECIPE_LIST = [
     description: "向投資人或決策者募集資源，論證機會、能力與回報",
     tone: "自信、具體、以證據說話；每一頁都要推進「為什麼是現在、為什麼是你們」。",
     defaultSlideCount: 12,
+    suggestedImageDensity: "key",
+    preferredStyleId: "investor-pitch",
     sections: [
       { role: "cover", ask: "公司或專案名稱，加一句話說清楚你在做什麼", priority: 1 },
       { role: "content", ask: "你要解決的問題有多痛、影響多少人", priority: 1 },
@@ -57,6 +59,8 @@ const RECIPE_LIST = [
     description: "向管理層回報一段期間的成果、落差與下一步",
     tone: "誠實、對稱；好消息與壞消息用同樣的篇幅與同樣的標準呈現。",
     defaultSlideCount: 12,
+    suggestedImageDensity: "none",
+    preferredStyleId: "operating-review",
     sections: [
       { role: "cover", ask: "回顧的對象與期間", priority: 1 },
       { role: "content", ask: "這段期間的總結：一句話定調", priority: 1 },
@@ -75,6 +79,8 @@ const RECIPE_LIST = [
     description: "對外發表新產品或新版本，建立期待並促成採用",
     tone: "有節奏感、以使用者為主詞；先讓人感受到問題，再讓產品登場。",
     defaultSlideCount: 12,
+    suggestedImageDensity: "key",
+    preferredStyleId: "product-launch",
     sections: [
       { role: "cover", ask: "產品名稱與一句話定位", priority: 1 },
       { role: "content", ask: "使用者今天的痛點與代價", priority: 1 },
@@ -93,6 +99,8 @@ const RECIPE_LIST = [
     description: "教會受眾一項概念或技能，並讓他們能立刻練習",
     tone: "循序漸進、由淺入深；每個抽象概念後面都要接一個具體例子。",
     defaultSlideCount: 12,
+    suggestedImageDensity: "key",
+    preferredStyleId: "workshop-teaching",
     sections: [
       { role: "cover", ask: "課程主題與對象", priority: 1 },
       { role: "toc", ask: "課程大綱", priority: 2 },
@@ -112,6 +120,8 @@ const RECIPE_LIST = [
     description: "呈現一份調查或分析的方法、發現與結論",
     tone: "嚴謹、可追溯；每個主張都要指出它建立在什麼資料上。",
     defaultSlideCount: 14,
+    suggestedImageDensity: "none",
+    preferredStyleId: "academic-research",
     sections: [
       { role: "cover", ask: "研究題目與作者", priority: 1 },
       { role: "toc", ask: "報告架構", priority: 3 },
@@ -132,6 +142,8 @@ const RECIPE_LIST = [
     description: "向內部爭取一個專案的立項、資源與授權",
     tone: "務實、可執行；重點在可行性與代價，不在願景。",
     defaultSlideCount: 12,
+    suggestedImageDensity: "none",
+    preferredStyleId: "solution-proposal",
     sections: [
       { role: "cover", ask: "專案名稱與提案人", priority: 1 },
       { role: "content", ask: "現況與問題：不做會怎樣", priority: 1 },

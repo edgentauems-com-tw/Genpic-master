@@ -155,4 +155,23 @@ describe("deck conversation workspace", () => {
     expect(createDeckJob).not.toHaveBeenCalled();
     expect(createDeckChat).not.toHaveBeenCalled();
   });
+
+  it("explains the AI-chosen settings and sends only the adjusted ones", async () => {
+    sendDeckChatMessage.mockResolvedValue({ id: "turn" });
+    getCurrentDeckChat.mockResolvedValue({ chat: { ...base, proposal: { ...proposal, snapshot: {
+      ...proposal.snapshot, settings: { slideCount: 6, imageDensity: "none", recipeId: "general" }, reason: "成本主題六頁即可",
+    } } } });
+    render(<PptMasterStudio />);
+    const card = await screen.findByRole("region", { name: "簡報大綱" });
+    expect(within(card).getByText("成本主題六頁即可")).toBeTruthy();
+    expect(within(card).queryByRole("spinbutton", { name: "頁數" })).toBeNull();
+
+    await userEvent.click(within(card).getByRole("button", { name: "調整" }));
+    const count = within(card).getByRole("spinbutton", { name: "頁數" });
+    await userEvent.clear(count);
+    await userEvent.type(count, "10");
+    await userEvent.click(within(card).getByRole("button", { name: "依設定更新大綱" }));
+    await waitFor(() => expect(sendDeckChatMessage).toHaveBeenCalledOnce());
+    expect(sendDeckChatMessage.mock.calls[0][0].settings).toEqual({ slideCount: 10 });
+  });
 });

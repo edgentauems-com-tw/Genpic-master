@@ -1,7 +1,9 @@
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Layers, Presentation } from "@/components/icons/lucideContent";
 import { describeRecipe } from "./pptRecipeCopy";
 import { describeImageDensity, describeLayout, describeStyle } from "./pptTemplateCopy";
+import DeckChatSettings from "./DeckChatSettings";
 
 const labels = { revise: "修改", redo: "重做", repaint: "重畫配圖", insert: "新增", delete: "刪除", move: "移動", reference: "連帶更新" };
 
@@ -27,8 +29,10 @@ function DeckOutlinePages({ slides, editing }) {
   );
 }
 
-export default function DeckChatProposal({ proposal, disabled, onConfirm, onCancel }) {
-  const { kind, outline, settings, changes = [], before = [] } = proposal.snapshot;
+export default function DeckChatProposal({ proposal, disabled, onConfirm, onCancel, onAdjust }) {
+  const { kind, outline, settings, reason, changes = [], before = [] } = proposal.snapshot;
+  const [adjusting, setAdjusting] = useState(false);
+  const formId = useId();
   const editing = kind === "edit";
   const from = new Map(before.map((slide, index) => [slide.slideId, { ...slide, index }]));
   const to = new Map(outline.slides.map((slide, index) => [slide.slideId, { ...slide, index }]));
@@ -46,11 +50,30 @@ export default function DeckChatProposal({ proposal, disabled, onConfirm, onCanc
         </div>
       </div>
       <div className="space-y-3 p-3.5">
-        <p className="text-xs font-medium leading-relaxed text-muted-foreground">
-          {editing
-            ? `${before.length} → ${outline.slides.length} 頁${count ? ` · 重畫 ${count} 張配圖` : ""}`
-            : `${outline.slides.length} 頁 · ${describeRecipe(settings.recipeId).name} · ${describeImageDensity(settings.imageDensity).name}`}
-        </p>
+        {editing ? (
+          <p className="text-xs font-medium leading-relaxed text-muted-foreground">
+            {`${before.length} → ${outline.slides.length} 頁${count ? ` · 重畫 ${count} 張配圖` : ""}`}
+          </p>
+        ) : (
+          <div className="space-y-1">
+            <div className="flex min-w-0 items-center justify-between gap-2">
+              <p className="min-w-0 text-xs font-medium leading-relaxed text-muted-foreground">
+                {[`${outline.slides.length} 頁`, describeRecipe(settings.recipeId).name, describeImageDensity(settings.imageDensity).name,
+                  settings.styleId && describeStyle(settings.styleId).name].filter(Boolean).join(" · ")}
+              </p>
+              <Button type="button" variant="ghost" size="sm" className="shrink-0" aria-expanded={adjusting} aria-controls={adjusting ? formId : undefined}
+                disabled={disabled} onClick={() => setAdjusting((open) => !open)}>
+                {adjusting ? "收起" : "調整"}
+              </Button>
+            </div>
+            {reason && <p className="text-xs leading-relaxed text-muted-foreground">{reason}</p>}
+            {adjusting && (
+              <div id={formId} className="rounded-lg border border-border bg-muted/30 px-3">
+                <DeckChatSettings settings={settings} disabled={disabled} onSubmit={onAdjust} />
+              </div>
+            )}
+          </div>
+        )}
         {!editing && (
           <div className="space-y-1 text-sm leading-relaxed text-muted-foreground">
             {outline.summary && <p>{outline.summary}</p>}
@@ -58,7 +81,7 @@ export default function DeckChatProposal({ proposal, disabled, onConfirm, onCanc
             {settings.purpose && <p>目的：{settings.purpose}</p>}
             {settings.audience && <p>對象：{settings.audience}</p>}
             {settings.outcome && <p>期望結果：{settings.outcome}</p>}
-            {settings.styleId && <p>設計風格：{describeStyle(settings.styleId).name}</p>}
+
             {settings.layoutId && <p>版面：{describeLayout(settings.layoutId).name}</p>}
           </div>
         )}

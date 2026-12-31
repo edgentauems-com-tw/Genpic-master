@@ -15,7 +15,6 @@ import usePptMasterDeck from "@/hooks/usePptMasterDeck";
 import DeckChatProposal from "./DeckChatProposal";
 import DeckChatComposer from "./DeckChatComposer";
 import { DeckChatTurn, DeckChatWelcome } from "./DeckChatThread";
-import DeckChatSettings from "./DeckChatSettings";
 import DeckSidebar from "./DeckSidebar";
 import DeckProgress from "./DeckProgress";
 
@@ -113,14 +112,8 @@ export default function PptMasterStudio() {
             onClick={showPreview ? closePreview : openPreview}>{showPreview ? "關閉預覽" : "開啟簡報"}</Button>
         </div>
       )}
-      {proposal && <DeckChatProposal proposal={proposal} disabled={busy} onConfirm={confirm} onCancel={cancel} />}
-      {proposal?.snapshot.kind === "generate" && (
-        <details className="rounded-lg border border-border px-3 py-2">
-          <summary className="cursor-pointer text-sm font-medium">調整簡報設定</summary>
-          <DeckChatSettings key={proposal.id} settings={proposal.snapshot.settings} lockedFields={proposal.snapshot.lockedFields} disabled={busy}
-            onSubmit={(settings) => send({ settings })} />
-        </details>
-      )}
+      {proposal && <DeckChatProposal key={proposal.id} proposal={proposal} disabled={busy} onConfirm={confirm} onCancel={cancel}
+        onAdjust={(settings) => send({ settings })} />}
       {working && tracking && <DeckProgress phase={work.job?.phase} startedAt={work.job?.startedAt}
         current={work.job?.progress?.current} total={work.job?.progress?.total} events={work.job?.events} />}
       {chat?.jobs[0]?.status === "failed" && <p role="alert" className="text-sm text-destructive">{chat.jobs[0].error_message}</p>}
