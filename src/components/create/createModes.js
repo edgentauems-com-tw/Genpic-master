@@ -2,9 +2,9 @@ import { Film, Photo, Presentation } from "@/components/icons";
 import { isDeckWorkActive } from "@/hooks/useDeckChat";
 
 export const CREATE_MODES = {
-  image: { label: "圖片", icon: Photo },
-  deck: { label: "簡報", icon: Presentation },
-  video: { label: "影片", icon: Film },
+  image: { label: "圖片", icon: Photo, tone: "var(--tone-image)", ink: "var(--tone-image-ink)" },
+  deck: { label: "簡報", icon: Presentation, tone: "var(--tone-deck)", ink: "var(--tone-deck-ink)" },
+  video: { label: "影片", icon: Film, tone: "var(--tone-video)", ink: "var(--tone-video-ink)" },
 };
 
 export const availableCreateModes = (videoEnabled) => videoEnabled ? ["image", "deck", "video"] : ["image", "deck"];

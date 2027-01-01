@@ -335,13 +335,33 @@
     --brand-secondary: 199 89% 48%;            /* Sky Blue */
     --brand-accent: 189 94% 43%;               /* Cyan */
 
-    /* ── Semantic Tokens ── */
-    --success: 142 71% 45%;               /* #16A34A */
-    --success-foreground: 138 76% 97%;    /* #F0FDF4 */
-    --warning: 48 96% 53%;                
-    --warning-foreground: 55 92% 95%;     
-    --info: 217 91% 60%;                  
-    --info-foreground: 214 100% 97%;      
+    /* ── Semantic Tokens (refined calmer emerald & warm amber) ── */
+    --success: 158 48% 36%;
+    --success-foreground: 152 60% 97%;
+    --warning: 32 76% 42%;
+    --warning-foreground: 40 90% 97%;
+    --info: 217 91% 56%;
+    --info-foreground: 214 100% 97%;
+
+    /* ── Bloub-Aligned Atmosphere Tones ── */
+    --tone-image: #99dc3290;
+    --tone-image-ink: #376707;
+    --tone-deck: oklch(84% 0.095 246);
+    --tone-deck-ink: oklch(44% 0.145 252);
+    --tone-video: oklch(86% 0.115 58);
+    --tone-video-ink: oklch(47% 0.135 46);
+    --tone-violet: oklch(84% 0.10 292);
+    --tone-violet-ink: oklch(44% 0.135 288);
+    --tone-mint: oklch(86% 0.09 164);
+    --tone-mint-ink: oklch(41% 0.11 162);
+
+    /* ── Translucent Glass Chrome Tokens ── */
+    --glass-bg: rgb(255 255 255 / 0.78);
+    --glass-border: hsl(var(--border) / 0.75);
+    --glass-highlight: rgb(255 255 255 / 0.88);
+    --glass-shadow:
+      0 2px 10px rgb(20 24 44 / 0.05),
+      inset 0 1px 0 var(--glass-highlight);
 
     /* ── Chart Colors (Blue theme compatible) ── */
     --chart-1: 221.2 83.2% 53.3%;
@@ -365,8 +385,8 @@
     --popover: 0 0% 12%;
     --popover-foreground: 0 0% 93%;
 
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 220 88% 54%;
+    --primary-foreground: 0 0% 100%;
 
     --secondary: 0 0% 15.5%;
     --secondary-foreground: 0 0% 93%;
@@ -382,21 +402,41 @@
 
     --border: 0 0% 18%;
     --input: 0 0% 18%;
-    --ring: 217.2 91.2% 59.8%;
+    --ring: 217.2 91.2% 62%;
 
     /* Brand Tokens Dark */
-    --brand-primary: 217.2 91.2% 59.8%;
-    --brand-primary-hover: 217.2 91.2% 49.8%;
+    --brand-primary: 220 88% 54%;
+    --brand-primary-hover: 220 88% 46%;
     --brand-primary-light: 0 0% 15.5%;
     --brand-secondary: 199 89% 48%;
     --brand-accent: 189 94% 43%;
 
-    --success: 142 71% 50%;
-    --success-foreground: 142 40% 12%;
-    --warning: 48 96% 58%;
-    --warning-foreground: 48 40% 12%;
+    --success: 158 46% 48%;
+    --success-foreground: 158 40% 10%;
+    --warning: 36 80% 56%;
+    --warning-foreground: 36 40% 10%;
     --info: 217 91% 65%;
     --info-foreground: 217 40% 12%;
+
+    /* ── Bloub-Aligned Atmosphere Tones Dark ── */
+    --tone-image: #99dc3270;
+    --tone-image-ink: #99dc32;
+    --tone-deck: oklch(68% 0.15 246 / 0.34);
+    --tone-deck-ink: oklch(81% 0.11 246);
+    --tone-video: oklch(72% 0.15 58 / 0.34);
+    --tone-video-ink: oklch(84% 0.11 62);
+    --tone-violet: oklch(68% 0.15 292 / 0.34);
+    --tone-violet-ink: oklch(82% 0.11 292);
+    --tone-mint: oklch(70% 0.13 164 / 0.32);
+    --tone-mint-ink: oklch(82% 0.10 164);
+
+    /* ── Translucent Glass Chrome Tokens Dark ── */
+    --glass-bg: rgb(24 24 28 / 0.78);
+    --glass-border: rgb(255 255 255 / 0.09);
+    --glass-highlight: rgb(255 255 255 / 0.08);
+    --glass-shadow:
+      0 6px 20px rgb(0 0 0 / 0.34),
+      inset 0 1px 0 var(--glass-highlight);
 
     --chart-1: 221.2 83.2% 53.3%;
     --chart-2: 212 95% 68%;
@@ -684,4 +724,112 @@ input[type="number"] {
 
 .audio-preview-progress {
   animation: audio-preview-progress var(--preview-seconds) linear both;
+}
+
+/* ── Layer 1 Material Primitives (Variant A) ── */
+@utility glass-chrome {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.45);
+  backdrop-filter: blur(18px) saturate(1.45);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    background: hsl(var(--card));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: hsl(var(--card));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (prefers-contrast: more) {
+    background: hsl(var(--card));
+    border-color: hsl(var(--border));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.dialog-backdrop {
+  background: rgb(10 12 20 / 0.45);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dialog-backdrop {
+    background: rgb(10 12 20 / 0.65);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Studio top radial glow aligned to active Bloub mode color */
+.studio-atmosphere {
+  position: relative;
+  isolation: isolate;
+}
+
+.studio-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 56% 38% at 50% -4%,
+      color-mix(in oklch, var(--studio-tone, var(--tone-image)) 32%, transparent),
+      transparent 72%
+    );
+  transition: opacity var(--motion-enter) var(--ease-emphasized);
+}
+
+.dark .studio-atmosphere::before {
+  background:
+    radial-gradient(
+      ellipse 56% 38% at 50% -4%,
+      color-mix(in oklch, var(--studio-tone, var(--tone-image)) 58%, transparent),
+      transparent 72%
+    );
+}
+
+@media (prefers-contrast: more) {
+  .studio-atmosphere::before {
+    opacity: 0;
+  }
+}
+
+/* Read-only usage metrics */
+.bento-glow-card {
+  background:
+    radial-gradient(
+      ellipse 68% 108% at 82% -14%,
+      color-mix(in oklch, var(--card-tone, var(--tone-deck)) 72%, transparent),
+      color-mix(in oklch, var(--card-tone, var(--tone-deck)) 16%, transparent) 44%,
+      transparent 78%
+    ),
+    hsl(var(--card));
+  border: 1px solid hsl(var(--border) / 0.75);
+  box-shadow:
+    0 1px 2px rgb(16 18 32 / 0.04),
+    inset 0 1px 0 rgb(255 255 255 / 0.65);
+}
+
+.dark .bento-glow-card {
+  border-color: rgb(255 255 255 / 0.08);
+  box-shadow:
+    0 2px 10px rgb(0 0 0 / 0.28),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+@media (prefers-contrast: more) {
+  .bento-glow-card,
+  .dark .bento-glow-card {
+    background: hsl(var(--card));
+    border-color: currentColor;
+    box-shadow: none;
+  }
 }

@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import ComparisonView from "@/components/history/ComparisonView";
+import AssetEmptyState from "./AssetEmptyState";
 import ImageDetailPanel from "./ImageDetailPanel";
 import { filterHistoryItems, groupByDay } from "./galleryUtils";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,7 @@ export default function ImageGallery({
   historyItems,
   savedStyles,
   searchQuery,
+  onClearSearch,
   onEdit,
   onDelete,
   onDeleteItems,
@@ -136,16 +138,9 @@ export default function ImageGallery({
 
   if (historyItems.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
-        <Photo className="size-8" aria-hidden="true" />
-        <div>
-          <p className="text-base font-medium text-foreground">還沒有生成過的圖片</p>
-          <p className="mt-1 text-balance text-sm">完成一次生成後，結果會自動保存在這裡。</p>
-        </div>
-        <Button type="button" className="min-h-11" onClick={onGoCreate}>
-          開始創作
-        </Button>
-      </div>
+      <AssetEmptyState icon={Photo} tone="image" title="還沒有生成過的圖片"
+        description="完成第一張圖片後，就能在這裡查看、比對或繼續修改。"
+        actionLabel="開始創作" onAction={onGoCreate} />
     );
   }
 
@@ -179,7 +174,8 @@ export default function ImageGallery({
       )}
 
       {filtered.length === 0 ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">找不到符合的圖片</p>
+        <AssetEmptyState filtered title="找不到符合的圖片" description="試試其他提示詞、風格或日期。"
+          actionLabel="清除搜尋" onAction={onClearSearch} />
       ) : (
         groups.map((group) => (
           <section key={group.key} aria-label={group.label}>

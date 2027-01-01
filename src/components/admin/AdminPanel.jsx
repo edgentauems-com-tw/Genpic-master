@@ -9,6 +9,7 @@ import {
   Close,
   Cpu,
   Film,
+  Library,
   Loading,
   Palette,
   Photo,
@@ -22,6 +23,7 @@ import {
 } from "@/components/icons";
 import PixoraWordmark from "@/components/icons/PixoraWordmark";
 import AccountMenu from "@/components/common/AccountMenu";
+import CommandPalette from "@/components/common/CommandPalette";
 import SegmentedTabs from "@/components/common/SegmentedTabs";
 import {
   AlertDialog,
@@ -249,14 +251,14 @@ const VideoAccessSwitch = ({ checked, label, ariaLabel, disabled, onToggle }) =>
   </label>
 );
 
-const AdminHeader = ({ user, onBack, onLogout, children }) => (
-  <header className="relative shrink-0 bg-background pt-[env(safe-area-inset-top)] text-foreground">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 lg:h-14 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-6">
+const AdminHeader = ({ user, onBack, onLogout, commands, children }) => (
+  <header className="relative shrink-0 bg-background pt-[env(safe-area-inset-top)] text-foreground lg:glass-chrome lg:border-x-0 lg:border-t-0">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 lg:h-14 lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] lg:px-6">
       <div className="flex h-12 min-w-0 items-center gap-2 lg:h-auto">
         <PixoraWordmark />
         <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
           <span aria-hidden="true">/</span>
-          <ShieldCheck className="icon-sm shrink-0 text-primary" aria-hidden="true" />
+          <ShieldCheck className="icon-sm hidden shrink-0 text-primary lg:block" aria-hidden="true" />
           <span className="truncate text-foreground">管理中心</span>
         </span>
       </div>
@@ -264,6 +266,7 @@ const AdminHeader = ({ user, onBack, onLogout, children }) => (
         {children}
       </div>
       <div className="flex min-w-0 items-center gap-2 justify-self-end lg:col-start-3 lg:row-start-1">
+        {commands}
         <Button
           type="button"
           variant="ghost"
@@ -273,7 +276,7 @@ const AdminHeader = ({ user, onBack, onLogout, children }) => (
           className="h-11 shrink-0 gap-2 rounded-lg text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground lg:h-9"
         >
           <ArrowLeft className="icon-sm" aria-hidden="true" />
-          <span className="hidden sm:inline">返回創作</span>
+          <span className="hidden xl:inline">返回創作</span>
         </Button>
         <span aria-hidden="true" className="hidden h-5 w-px bg-border sm:block" />
         <AccountMenu user={user} onLogout={onLogout} />
@@ -705,7 +708,16 @@ export default function AdminPanel() {
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-foreground">
-      <AdminHeader user={user} onBack={() => navigate("/")} onLogout={handleLogout}>
+      <AdminHeader user={user} onBack={() => navigate("/")} onLogout={handleLogout}
+        commands={<CommandPalette groups={[
+          { heading: "管理中心", items: SECTIONS.map(({ id, label, icon }) => ({
+            label, icon, active: id === activeSection, run: () => handleSectionChange(id),
+          })) },
+          { heading: "前往", items: [
+            { label: "返回創作平台", icon: ArrowLeft, run: () => navigate("/") },
+            { label: "素材中心", icon: Library, run: () => navigate("/library") },
+          ] },
+        ]} />}>
         <SegmentedTabs
           tabs={SECTIONS}
           activeTab={activeSection}

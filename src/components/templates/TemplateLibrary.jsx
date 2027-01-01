@@ -3,6 +3,7 @@ import * as M from "motion/react-m";
 import { AnimatePresence } from "motion/react";
 import { OVERLAY_EXIT } from "@/lib/motionTokens";
 import { cn } from "@/lib/utils";
+import AssetEmptyState from "../library/AssetEmptyState";
 import {
   CheckSquare,
   Clock,
@@ -471,6 +472,7 @@ export default function TemplateLibrary({
     onDeleteTemplate,
     onDeleteTemplates,
     onEditTemplate,
+    onGoCreate,
 }) {
     const [localSearchQuery, setLocalSearchQuery] = useState("");
     const [selectedTags, setSelectedTags] = useState([]);
@@ -749,28 +751,17 @@ export default function TemplateLibrary({
 
             {/* 資產瀏覽模式 */}
             {filtered.length === 0 ? (
-                <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
-                    <DocumentText className="size-8" aria-hidden="true" />
-                    <div>
-                        <p className="text-base font-medium text-foreground">
-                            {hasActiveFilters ? "找不到符合的範本" : "尚未儲存任何範本"}
-                        </p>
-                        <p className="mt-1 text-balance text-sm">
-                            {hasActiveFilters
-                                ? "嘗試調整搜尋條件或清除篩選"
-                                : "在「快速創作」展開「進階：風格」，選擇「存為範本」，下次就能重複使用。"}
-                        </p>
-                    </div>
-                    {hasActiveFilters && (
-                        <button
-                            type="button"
-                            onClick={clearFilters}
-                            className="mt-1 rounded-md px-2 py-1 text-xs text-primary transition-colors hover:text-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                        >
-                            清除所有篩選
-                        </button>
-                    )}
-                </div>
+                <AssetEmptyState
+                    icon={DocumentText}
+                    tone="violet"
+                    filtered={hasActiveFilters}
+                    title={hasActiveFilters ? "找不到符合的範本" : "尚未儲存任何範本"}
+                    description={hasActiveFilters
+                        ? "嘗試調整搜尋條件或清除篩選。"
+                        : "在「快速創作」展開「進階：風格」，選擇「存為範本」，下次就能重複使用。"}
+                    actionLabel={hasActiveFilters ? "清除所有篩選" : "前往快速創作"}
+                    onAction={hasActiveFilters ? clearFilters : onGoCreate}
+                />
             ) : viewMode === "table" ? (
                 <TemplateTable
                     templates={filtered}

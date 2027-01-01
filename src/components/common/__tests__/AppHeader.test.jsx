@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AppHeader from "../AppHeader";
 import { Library, QuickCreate, Studio } from "@/components/icons";
@@ -35,6 +35,31 @@ function renderHeader(props = {}) {
 
 describe("AppHeader", () => {
   afterEach(cleanup);
+
+  it("filters commands by permission and supports keyboard selection and dismissal", async () => {
+    const keyboard = userEvent.setup();
+    const { onTabChange } = renderHeader();
+    const trigger = screen.getByRole("button", { name: "開啟指令面板" });
+    await keyboard.click(trigger);
+    expect(screen.queryByRole("option", { name: "管理中心" })).toBeNull();
+    await keyboard.type(screen.getByRole("combobox", { name: "搜尋指令" }), "素材{Enter}");
+    expect(onTabChange).toHaveBeenCalledWith("library");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await keyboard.keyboard("{Control>}k{/Control}{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(onTabChange).toHaveBeenCalledOnce();
+  });
+
+  it("does not intercept composition or stack a palette over another dialog", async () => {
+    renderHeader();
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true, isComposing: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "開啟選單" }));
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    expect(screen.queryByRole("dialog", { name: "指令面板" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
 
   it("marks the active tab and switches tabs", async () => {
     const { onTabChange } = renderHeader();

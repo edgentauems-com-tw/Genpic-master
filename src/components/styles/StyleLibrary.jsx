@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  Check,
   CheckSquare,
   Clock,
   Close,
@@ -30,6 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import StyleCard from "./StyleCard";
 import ImageLightbox from "../common/ImageLightbox";
+import AssetEmptyState from "../library/AssetEmptyState";
 import { AnimatePresence } from "motion/react";
 import * as M from "motion/react-m";
 import { OVERLAY_EXIT } from "@/lib/motionTokens";
@@ -176,6 +178,7 @@ function StyleActionButtons({
   onUnpublish,
   onCopy,
   onEdit,
+  feedback,
   compact = false,
 }) {
   const canCopy = Boolean(onCopy);
@@ -185,6 +188,15 @@ function StyleActionButtons({
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2 max-lg:[&>button]:min-h-11 max-lg:[&>button]:min-w-11", compact && "justify-end lg:flex-nowrap")}>
+      {feedback && (
+        <span
+          role="status"
+          className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground animate-in fade-in duration-(--motion-exit) ease-emphasized motion-reduce:animate-none"
+        >
+          <Check className="icon-xs text-success" aria-hidden="true" />
+          {feedback.label}
+        </span>
+      )}
       <Button
         type="button"
         size="sm"
@@ -192,8 +204,14 @@ function StyleActionButtons({
         className="min-h-10 gap-1.5"
         aria-label={`套用風格 ${style.name}`}
       >
-        <Download className="icon-sm" aria-hidden="true" />
-        <span className={compact ? "hidden xl:inline" : ""}>套用</span>
+        {feedback?.action === "apply" ? (
+          <Check className="icon-sm" aria-hidden="true" />
+        ) : (
+          <Download className="icon-sm" aria-hidden="true" />
+        )}
+        <span className={compact ? "hidden xl:inline" : ""}>
+          {feedback?.action === "apply" ? "已套用" : "套用"}
+        </span>
       </Button>
       {canEdit && (
         <Button
@@ -217,8 +235,14 @@ function StyleActionButtons({
           className="min-h-10 gap-1.5"
           aria-label={`複製風格 ${style.name}`}
         >
-          <Copy className="icon-sm" aria-hidden="true" />
-          <span className={compact ? "hidden xl:inline" : ""}>複製</span>
+          {feedback?.action === "copy" ? (
+            <Check className="icon-sm text-success" aria-hidden="true" />
+          ) : (
+            <Copy className="icon-sm" aria-hidden="true" />
+          )}
+          <span className={compact ? "hidden xl:inline" : ""}>
+            {feedback?.action === "copy" ? "已複製" : "複製"}
+          </span>
         </Button>
       ) : canPublish ? (
         <Button
@@ -229,8 +253,14 @@ function StyleActionButtons({
           className="min-h-10 gap-1.5"
           aria-label={`共享風格 ${style.name}`}
         >
-          <Share className="icon-sm" aria-hidden="true" />
-          <span className={compact ? "hidden xl:inline" : ""}>共享</span>
+          {feedback?.action === "publish" ? (
+            <Check className="icon-sm text-success" aria-hidden="true" />
+          ) : (
+            <Share className="icon-sm" aria-hidden="true" />
+          )}
+          <span className={compact ? "hidden xl:inline" : ""}>
+            {feedback?.action === "publish" ? "已共享" : "共享"}
+          </span>
         </Button>
       ) : canUnpublish ? (
         <Button
@@ -241,8 +271,14 @@ function StyleActionButtons({
           className="min-h-10 gap-1.5"
           aria-label={`取消共享風格 ${style.name}`}
         >
-          <Lock className="icon-sm" aria-hidden="true" />
-          <span className={compact ? "hidden xl:inline" : ""}>取消共享</span>
+          {feedback?.action === "unpublish" ? (
+            <Check className="icon-sm text-success" aria-hidden="true" />
+          ) : (
+            <Lock className="icon-sm" aria-hidden="true" />
+          )}
+          <span className={compact ? "hidden xl:inline" : ""}>
+            {feedback?.action === "unpublish" ? "已取消" : "取消共享"}
+          </span>
         </Button>
       ) : null}
       {canManage && onDelete && (
@@ -271,6 +307,7 @@ function StyleListRow({
   onUnpublish,
   onCopy,
   onEdit,
+  feedback,
   selectedTags,
   onToggleTag,
   isSelectionMode,
@@ -345,6 +382,7 @@ function StyleListRow({
             onUnpublish={onUnpublish}
             onCopy={onCopy}
             onEdit={onEdit}
+            feedback={feedback}
             compact
           />
         </div>
@@ -476,6 +514,39 @@ export default function StyleLibrary({
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [previewStyle, setPreviewStyle] = useState(null);
+  const [feedbackById, setFeedbackById] = useState({});
+  const feedbackTimersRef = useRef({});
+
+  useEffect(() => {
+    const timers = feedbackTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((timerId) => clearTimeout(timerId));
+    };
+  }, []);
+
+  const showFeedback = (id, action, label) => {
+    if (feedbackTimersRef.current[id]) {
+      clearTimeout(feedbackTimersRef.current[id]);
+    }
+    setFeedbackById((prev) => ({ ...prev, [id]: { action, label } }));
+    feedbackTimersRef.current[id] = setTimeout(() => {
+      delete feedbackTimersRef.current[id];
+      setFeedbackById((prev) => {
+        if (!prev[id]) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }, 1800);
+  };
+
+  const runWithFeedback = async (id, action, label, callback) => {
+    if (!callback) return;
+    const result = await callback();
+    if (result !== false) {
+      showFeedback(id, action, label);
+    }
+  };
 
   const allTags = useMemo(() => {
     const tagCount = {};
@@ -555,7 +626,7 @@ export default function StyleLibrary({
       ? "尚未收藏任何風格"
       : "團隊尚未共享風格";
   const emptyDescription = hasActiveFilters
-        ? "嘗試調整搜尋或標籤分類。"
+    ? "嘗試調整搜尋或標籤分類。"
     : isMineScope
       ? "分析圖片風格後即可儲存到此處。"
       : "共享你的第一個風格，讓團隊成員可以一起套用。";
@@ -565,12 +636,21 @@ export default function StyleLibrary({
     return {
       style,
       canManage,
-      onApply: onApplyStyle,
+      feedback: feedbackById[style.id],
+      onApply: onApplyStyle
+        ? (item) => runWithFeedback(style.id, "apply", "已套用風格", () => onApplyStyle(item))
+        : undefined,
       onDelete: canManage ? onDeleteStyle : undefined,
       onEdit: canManage ? onEditStyle : undefined,
-      onPublish: canManage && style.visibility !== "shared" ? onPublishStyle : undefined,
-      onUnpublish: canManage && style.visibility === "shared" ? onUnpublishStyle : undefined,
-      onCopy: !canManage ? onCopyStyle : undefined,
+      onPublish: canManage && style.visibility !== "shared" && onPublishStyle
+        ? (id) => runWithFeedback(style.id, "publish", "已共享風格", () => onPublishStyle(id))
+        : undefined,
+      onUnpublish: canManage && style.visibility === "shared" && onUnpublishStyle
+        ? (id) => runWithFeedback(style.id, "unpublish", "已取消共享", () => onUnpublishStyle(id))
+        : undefined,
+      onCopy: !canManage && onCopyStyle
+        ? (id) => runWithFeedback(style.id, "copy", "已複製到我的風格", () => onCopyStyle(id))
+        : undefined,
     };
   };
 
@@ -775,28 +855,16 @@ export default function StyleLibrary({
       )}
 
       {/* ── Card Grid ── */}
-      {isLoading ? (
-        <div className="flex items-center justify-center rounded-xl border border-dashed border-border py-20 text-muted-foreground">
+      {isLoading || isSearching ? (
+        <div role="status" className="flex items-center justify-center rounded-xl border border-dashed border-border py-20 text-muted-foreground">
           <Loading className="mr-2 icon-md animate-spin motion-reduce:animate-none" aria-hidden="true" />
           載入風格中…
         </div>
-      ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
-          <Palette className="size-8" aria-hidden="true" />
-          <div>
-            <p className="text-base font-medium text-foreground">{emptyTitle}</p>
-            <p className="mt-1 text-balance text-sm">{emptyDescription}</p>
-          </div>
-          {hasActiveFilters ? (
-            <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
-              清除所有篩選
-            </Button>
-          ) : isMineScope && onGoCreate ? (
-            <Button type="button" className="min-h-11" onClick={onGoCreate}>
-              前往建立風格
-            </Button>
-          ) : null}
-        </div>
+      ) : filtered.length === 0 ? !error && (
+        <AssetEmptyState icon={Palette} tone="mint" filtered={hasActiveFilters}
+          title={emptyTitle} description={emptyDescription}
+          actionLabel={hasActiveFilters ? "清除所有篩選" : isMineScope ? "前往建立風格" : "查看我的風格"}
+          onAction={hasActiveFilters ? clearFilters : isMineScope ? onGoCreate : () => onScopeChange("mine")} />
       ) : viewMode === "table" ? (
         <StyleTable
           styles={filtered}

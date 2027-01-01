@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import CreateAssistant from "./CreateAssistant";
+import { CREATE_MODES } from "./createModes";
 
 export default function CreateStartShell({ layout, children, explore, historyLoading, historyError, tools, mobileActions, activity }) {
   const [pulsing, setPulsing] = useState(false);
   if (pulsing && !layout.active) setPulsing(false);
+  const modeTone = CREATE_MODES[layout.mode]?.tone;
 
   function handleExploreClick(event) {
     if (event.detail > 0 && event.target.closest("button[data-prompt-suggestion]:enabled")) {
@@ -13,7 +15,10 @@ export default function CreateStartShell({ layout, children, explore, historyLoa
   }
 
   return (
-    <section className="relative flex min-h-0 flex-1 flex-col [--composer-input-height:6rem]" aria-label="開始創作"
+    <section
+      className="studio-atmosphere relative flex min-h-0 flex-1 flex-col [--composer-input-height:6rem]"
+      style={modeTone ? { "--studio-tone": modeTone } : undefined}
+      aria-label="開始創作"
       data-suggestion-pulse={pulsing || undefined}
       onAnimationEnd={(event) => { if (event.animationName === "suggestion-pulse") setPulsing(false); }}>
       {layout.active && layout.isMobile && layout.mobileHeaderActions &&

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downloadVideo, downloadVideoSubtitles, getVideoPlayback } from "@/services/aiService";
 import { videoFileName } from "@/components/video/videoFileName";
+import AssetEmptyState from "./AssetEmptyState";
 
 // Signed playback URLs live for an hour; renew them five minutes early.
 const PLAYBACK_RENEW_MARGIN_MS = 5 * 60 * 1000;
@@ -225,7 +226,7 @@ function VideoPlayerDialog({ item, onClose, onDelete }) {
   );
 }
 
-export default function VideoGallery({ historyItems, searchQuery, onDelete, onGoCreate }) {
+export default function VideoGallery({ historyItems, searchQuery, onClearSearch, onDelete, onGoCreate }) {
   const [active, setActive] = useState(null);
   const filtered = useMemo(() => {
     const term = searchQuery.trim().toLocaleLowerCase("zh-TW");
@@ -238,16 +239,15 @@ export default function VideoGallery({ historyItems, searchQuery, onDelete, onGo
 
   if (historyItems.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
-        <Film className="size-8" aria-hidden="true" />
-        <p className="text-base font-medium text-foreground">還沒有生成過的影片</p>
-        <Button type="button" className="min-h-11" onClick={onGoCreate}>開始影片創作</Button>
-      </div>
+      <AssetEmptyState icon={Film} tone="video" title="還沒有生成過的影片"
+        description="完成影片後，就能在這裡播放或下載成片。"
+        actionLabel="開始影片創作" onAction={onGoCreate} />
     );
   }
 
   if (filtered.length === 0) {
-    return <p className="py-12 text-center text-sm text-muted-foreground">找不到符合的影片</p>;
+    return <AssetEmptyState filtered title="找不到符合的影片" description="試試其他影片主題或提示詞。"
+      actionLabel="清除搜尋" onAction={onClearSearch} />;
   }
 
   return (

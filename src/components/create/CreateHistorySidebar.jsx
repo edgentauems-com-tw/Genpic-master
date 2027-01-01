@@ -34,6 +34,9 @@ function HistoryContent({ sources, filter, onFilter, onNew, newDisabled, onSelec
     ...item, mode, activeId, date: new Date(item.updatedAt ?? NaN),
   }))).sort((a, b) => (b.date.getTime() || 0) - (a.date.getTime() || 0));
 
+  const filterOptions = [{ mode: "all" }, ...sources];
+  const activeFilterIndex = filterOptions.findIndex(({ mode }) => mode === filter);
+
   return (
     <>
       <div className="flex shrink-0 items-center justify-between pl-2 text-muted-foreground">
@@ -42,36 +45,79 @@ function HistoryContent({ sources, filter, onFilter, onNew, newDisabled, onSelec
           <Close className="size-4" aria-hidden="true" />
         </Button>
       </div>
-      <Button variant="outline" className="h-11 w-full shrink-0 rounded-lg border-border bg-card font-medium" onClick={onNew} disabled={newDisabled}>
+      <Button variant="default" className="h-11 w-full shrink-0 rounded-xl font-medium shadow-xs" onClick={onNew} disabled={newDisabled}>
         <Plus className="size-4" aria-hidden="true" />新創作
       </Button>
-      <div className="mb-2 mt-3 grid shrink-0 auto-cols-fr grid-flow-col gap-0.5" role="group" aria-label="篩選創作紀錄">
-        {[{ mode: "all" }, ...sources].map(({ mode }) => (
-          <Button key={mode} type="button" variant="ghost" aria-pressed={filter === mode} onClick={() => onFilter(mode)}
-            className="h-11 rounded-lg px-0 py-0 text-xs text-muted-foreground aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary/40 lg:h-8">
-            {CREATE_MODES[mode]?.label || "全部"}
-          </Button>
-        ))}
+      <div className="relative mb-2 mt-3 grid shrink-0 auto-cols-fr grid-flow-col rounded-xl bg-muted/80 p-1" role="group" aria-label="篩選創作紀錄">
+        {activeFilterIndex >= 0 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-1 left-1 rounded-lg bg-card shadow-xs ring-1 ring-black/[0.04] transition-transform duration-(--motion-enter) ease-emphasized motion-reduce:transition-none dark:ring-white/[0.08]"
+            style={{
+              width: `calc((100% - 8px) / ${filterOptions.length})`,
+              transform: `translateX(${activeFilterIndex * 100}%)`,
+            }}
+          />
+        )}
+        {filterOptions.map(({ mode }) => {
+          const active = filter === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onFilter(mode)}
+              className={cn(
+                "relative z-10 h-10 rounded-lg px-0 text-xs font-medium press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-7",
+                active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {CREATE_MODES[mode]?.label || "全部"}
+            </button>
+          );
+        })}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-[3px] custom-scrollbar">
         <ul className="space-y-1">
           {rows.map(({ id, title, date, mode, activeId, pending }) => {
-            const { icon: Icon, label } = CREATE_MODES[mode];
+            const { icon: Icon, label, tone, ink } = CREATE_MODES[mode];
             const hasDate = Number.isFinite(date.getTime());
+            const isSelected = id === activeId;
             return (
               <li key={`${mode}:${id}`}>
-                <button type="button" aria-current={id === activeId ? "true" : undefined}
+                <button
+                  type="button"
+                  aria-current={isSelected ? "true" : undefined}
                   onClick={() => onSelect(mode, id)}
-                  className="flex min-h-[52px] w-full touch-manipulation items-center gap-2 rounded-lg p-2 text-left press-feedback hover:bg-muted aria-[current=true]:bg-primary/10 aria-[current=true]:inset-ring-1 aria-[current=true]:inset-ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                  <span className="grid size-6 shrink-0 place-items-center text-muted-foreground">
-                    <Icon selected={id === activeId} className="size-4" aria-hidden="true" />
+                  className={cn(
+                    "flex min-h-[52px] w-full touch-manipulation items-center gap-2.5 rounded-xl p-2 text-left press-feedback hover:bg-muted/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    isSelected && "shadow-xs inset-ring-1 inset-ring-border/80",
+                  )}
+                  style={
+                    isSelected && tone
+                      ? { background: `color-mix(in oklch, ${tone} 14%, hsl(var(--card)))` }
+                      : undefined
+                  }
+                >
+                  <span
+                    className="grid size-7 shrink-0 place-items-center rounded-lg"
+                    style={
+                      tone
+                        ? {
+                            background: `color-mix(in oklch, ${tone} 24%, transparent)`,
+                            color: ink,
+                          }
+                        : undefined
+                    }
+                  >
+                    <Icon selected={isSelected} className="size-4" aria-hidden="true" />
                     <span className="sr-only">{label}：</span>
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium" title={title}>{title || "未命名創作"}</span>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground" title={hasDate ? dateFormat.format(date) : undefined}>
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={hasDate ? dateFormat.format(date) : undefined}>
                       {pending ? (
-                        <><span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />處理中</>
+                        <><span className="size-1.5 rounded-full" style={{ background: ink || "hsl(var(--primary))" }} aria-hidden="true" />處理中</>
                       ) : mode === "deck" ? "目前簡報" : hasDate && (
                         <time dateTime={date.toISOString()}>{historyTime(date, now)}</time>
                       )}
@@ -160,7 +206,7 @@ function FloatingHistory({ onClose, triggerRef, ...content }) {
     };
   }, [onClose, triggerRef]);
   return (
-    <M.aside ref={panel} aria-label="創作紀錄" className="absolute bottom-3 left-2 top-14 z-30 flex w-[252px] flex-col rounded-2xl border border-border bg-card p-3 shadow-md"
+    <M.aside ref={panel} aria-label="創作紀錄" className="glass-chrome absolute bottom-3 left-2 top-14 z-30 flex w-[252px] flex-col rounded-2xl p-3 shadow-lg"
       initial={{ x: reduced ? 0 : "-105%" }} animate={{ x: 0 }}
       exit={{ x: reduced ? 0 : "-105%", transition: OVERLAY_EXIT }} transition={OVERLAY_ENTER}>
       <HistoryContent {...content} closeRef={closeRef} onClose={() => { onClose(); triggerRef.current?.focus(); }} />

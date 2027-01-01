@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { LogIn, Menu, ShieldCheck } from "@/components/icons";
 import PixoraWordmark from "@/components/icons/PixoraWordmark";
 import AccountMenu from "@/components/common/AccountMenu";
+import CommandPalette from "@/components/common/CommandPalette";
 import MobileNavDrawer from "@/components/common/MobileNavDrawer";
 import SegmentedTabs from "@/components/common/SegmentedTabs";
 
@@ -19,13 +20,14 @@ export default function AppHeader({
   onLogin,
   onLogout,
   mobileActionsRef,
+  studioCommands,
 }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const activeTabInfo = tabs.find((tab) => tab.id === activeTab);
 
   return (
-    <header className="relative shrink-0 bg-background pt-[env(safe-area-inset-top)] text-foreground lg:border-b lg:border-border lg:bg-card">
-      <div className="flex h-12 min-w-0 items-center justify-between gap-1 px-1.5 sm:px-3 lg:grid lg:h-14 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-2 lg:px-8">
+    <header className="relative z-20 shrink-0 bg-background pt-[env(safe-area-inset-top)] text-foreground lg:glass-chrome lg:border-x-0 lg:border-t-0">
+      <div className="flex h-12 min-w-0 items-center justify-between gap-1 px-1.5 sm:px-3 lg:grid lg:h-14 lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] lg:gap-2 lg:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-1 justify-self-start">
           <button
             type="button"
@@ -57,6 +59,15 @@ export default function AppHeader({
 
         <div className="flex min-w-0 shrink-0 items-center gap-2 justify-self-end pr-1.5 sm:pr-0">
           <div ref={mobileActionsRef} className="-mr-1 flex items-center empty:hidden lg:hidden" />
+          {user && (
+            <CommandPalette groups={[
+              { heading: "前往", items: [
+                ...tabs.map(({ id, label, icon }) => ({ label, icon, active: id === activeTab, run: () => onTabChange(id) })),
+                ...(isAdmin ? [{ label: "管理中心", icon: ShieldCheck, run: onOpenAdmin }] : []),
+              ] },
+              ...(studioCommands ? [{ heading: "工作室", items: studioCommands }] : []),
+            ]} />
+          )}
           {isAdmin && (
             <>
               <TooltipProvider delayDuration={300}>

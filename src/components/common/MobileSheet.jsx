@@ -34,7 +34,7 @@ export default function MobileSheet({ title, onClose, children, footer }) {
         aria-label={`關閉${title}`}
       />
       <M.div
-        className="relative z-10 flex max-h-[85dvh] flex-col rounded-t-2xl bg-card text-card-foreground shadow-2xl"
+        className="relative z-10 flex max-h-[85dvh] flex-col rounded-t-2xl bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-card-foreground shadow-2xl"
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%", transition: OVERLAY_EXIT }}

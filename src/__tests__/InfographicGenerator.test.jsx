@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   imageUrlToFile: vi.fn(),
   chatArgs: null,
   chatWorkspace: null,
+  startNewChat: vi.fn(),
 }));
 
 vi.mock("../hooks/useAuth", () => ({
@@ -68,7 +70,7 @@ vi.mock("../hooks/useDeckChat", async (importOriginal) => ({
 }));
 vi.mock("../components/library/AssetCenter", () => ({ default: () => null }));
 vi.mock("../hooks/useImageChat", () => ({
-  default: (args) => { mocks.chatArgs = args; return { id: "chat-state" }; },
+  default: (args) => { mocks.chatArgs = args; return { id: "chat-state", startNewChat: mocks.startNewChat }; },
 }));
 vi.mock("../components/chat/ChatWorkspace", () => ({
   default: (props) => { mocks.chatWorkspace = props; return <div>Chat workspace</div>; },
@@ -160,6 +162,24 @@ describe("creation orchestration", () => {
     render(<MemoryRouter><InfographicGenerator initialTab="create" /></MemoryRouter>);
     expect(await screen.findByText("Chat workspace")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "影片", exact: true })).not.toBeInTheDocument();
+  });
+
+  it("switches studio modes by command without resetting drafts, and starts a new image only on request", async () => {
+    const user = userEvent.setup();
+    await mount();
+    await user.keyboard("{Control>}k{/Control}");
+    expect(screen.queryByRole("option", { name: /影片模式/ })).toBeNull();
+    await user.type(screen.getByRole("combobox", { name: "搜尋指令" }), "簡報{Enter}");
+    expect(screen.getByRole("button", { name: "工作室", pressed: true })).toBeVisible();
+    expect(localStorage.getItem("genpic_create_mode")).toBe("deck");
+    expect(mocks.startNewChat).not.toHaveBeenCalled();
+
+    await user.keyboard("{Meta>}k{/Meta}");
+    await user.click(screen.getByRole("option", { name: /新創作/ }));
+    expect(await screen.findByText("Chat workspace")).toBeVisible();
+    expect(mocks.startNewChat).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "快速創作" }));
+    expect(screen.getByRole("textbox", { name: "Script" })).toHaveValue("User scene");
   });
 
   it("falls back to the default language when the stored one is no longer offered", () => {

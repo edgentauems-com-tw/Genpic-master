@@ -28,8 +28,12 @@ export default function AssetCenter({
   initialSection = "images",
   initialViewMode = "table",
   templates = [],
+  templatesLoading,
+  templatesError,
   savedStyles = [],
   historyItems = [],
+  historyLoading,
+  historyError,
   historySearchQuery = "",
   onHistorySearchChange,
   styleSearchQuery = "",
@@ -88,16 +92,16 @@ export default function AssetCenter({
     templates: templates.length,
     styles: savedStyles.length,
   };
+  const isHistory = section === "images" || section === "videos";
+  const loading = isHistory ? historyLoading : section === "templates" && templatesLoading;
+  const loadError = isHistory ? historyError : section === "templates" && templatesError;
+  const showContent = counts[section] > 0 || (!loading && !loadError);
 
-  const activeSearchQuery =
-    section === "images" || section === "videos"
-      ? historySearchQuery
-      : section === "templates"
-        ? templateSearchQuery
-        : styleSearchQuery;
+  const activeSearchQuery = isHistory ? historySearchQuery
+    : section === "templates" ? templateSearchQuery : styleSearchQuery;
 
   const handleSearchChange = (value) => {
-    if (section === "images" || section === "videos") onHistorySearchChange?.(value);
+    if (isHistory) onHistorySearchChange?.(value);
     if (section === "templates") setTemplateSearchQuery(value);
     if (section === "styles") onStyleSearchChange?.(value);
   };
@@ -189,7 +193,7 @@ export default function AssetCenter({
             <AssetViewModeToggle value={viewMode} onChange={setViewMode} />
           )}
         </div>
-        {section === "images" && (
+        {section === "images" && (counts.images > 0 || templates.length > 0 || savedStyles.length > 0) && (
           <QuickApplyStrip
             templates={templates}
             savedStyles={savedStyles}
@@ -199,12 +203,18 @@ export default function AssetCenter({
         )}
       </div>
 
-      {section === "images" && (
+      {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
+      {loading && !counts[section] && (
+        <p role="status" className="py-12 text-center text-sm text-muted-foreground">正在載入素材…</p>
+      )}
+
+      {section === "images" && showContent && (
         <div className="animate-in fade-in duration-(--motion-enter) ease-emphasized motion-reduce:animate-none" key="images">
           <ImageGallery
             historyItems={historyItems.filter((item) => !item.videoProjectId)}
             savedStyles={savedStyles}
             searchQuery={historySearchQuery}
+            onClearSearch={() => handleSearchChange("")}
             onEdit={onLoadHistory}
             onDelete={onDeleteHistory}
             onDeleteItems={onDeleteHistoryItems}
@@ -219,16 +229,17 @@ export default function AssetCenter({
       {section === "videos" && (
         <div className="animate-in fade-in duration-(--motion-enter) ease-emphasized motion-reduce:animate-none" key="videos">
           {videoSessions && <VideoSessionList sessions={videoSessions} onOpen={onOpenVideoSession} />}
-          <VideoGallery
+          {showContent && <VideoGallery
             historyItems={historyItems.filter((item) => item.videoProjectId)}
             searchQuery={historySearchQuery}
+            onClearSearch={() => handleSearchChange("")}
             onDelete={onDeleteHistory}
-            onGoCreate={() => onGoCreate?.("video")}
-          />
+            onGoCreate={videoSessions && onGoCreate ? () => onGoCreate("video") : undefined}
+          />}
         </div>
       )}
 
-      {section === "templates" && (
+      {section === "templates" && showContent && (
         <div className="animate-in fade-in slide-in-from-bottom-2 duration-(--motion-enter) ease-emphasized motion-reduce:animate-none" key="templates">
           <TemplateLibrary
             templates={templates}
@@ -239,6 +250,7 @@ export default function AssetCenter({
             onApplyTemplate={onApplyTemplate}
             onDeleteTemplate={onDeleteTemplate}
             onDeleteTemplates={onDeleteTemplates}
+            onGoCreate={onGoCreate}
             onEditTemplate={(template) => handleEdit("template", template)}
           />
         </div>

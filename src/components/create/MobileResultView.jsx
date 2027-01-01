@@ -38,12 +38,12 @@ export default function MobileResultView({ ref, onClose, children, title = "ç”Ÿæ
       aria-labelledby={titleId}
       data-mobile-result
     >
-      <header className="flex shrink-0 items-center gap-1 border-b border-border bg-card pl-[max(0.25rem,env(safe-area-inset-left))] pr-4 pt-[env(safe-area-inset-top)]">
+      <header className="flex shrink-0 items-center gap-1 border-b border-border bg-card pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
         <button
           ref={backButtonRef}
           type="button"
           onClick={requestClose}
-          className="flex h-12 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary transition-colors duration-(--motion-hover) active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-12 touch-manipulation items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary press-feedback active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="icon-md" aria-hidden="true" />
           {backLabel}
@@ -51,7 +51,7 @@ export default function MobileResultView({ ref, onClose, children, title = "ç”Ÿæ
         <h2 id={titleId} className="flex-1 text-center text-sm font-semibold text-foreground">{title}</h2>
         <span className="w-16" aria-hidden="true" />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]">
         {children}
       </div>
     </M.div>

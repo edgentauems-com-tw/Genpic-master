@@ -15,7 +15,7 @@ export default function SegmentedTabs({ tabs, activeTab, onTabChange, renderIcon
       {activeIndex >= 0 && (
         <span
           aria-hidden="true"
-          className="absolute inset-y-[3px] left-[3px] rounded-lg bg-card shadow-sm transition-transform duration-(--motion-enter) ease-emphasized motion-reduce:transition-none dark:bg-foreground/10 dark:shadow-none"
+          className="pointer-events-none absolute inset-y-[3px] left-[3px] rounded-lg bg-card shadow-xs ring-1 ring-black/[0.04] transition-transform duration-(--motion-enter) ease-emphasized motion-reduce:transition-none dark:bg-foreground/12 dark:shadow-none dark:ring-white/[0.08]"
           style={{
             width: `calc((100% - 6px) / ${tabs.length})`,
             transform: `translateX(${activeIndex * 100}%)`,
@@ -31,9 +31,9 @@ export default function SegmentedTabs({ tabs, activeTab, onTabChange, renderIcon
             onClick={() => onTabChange(tab.id)}
             aria-pressed={isActive}
             className={cn(
-              "relative flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-colors duration-(--motion-hover) ease-emphasized focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "relative flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-sm font-medium press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isActive
-                ? "text-primary dark:text-foreground"
+                ? "font-semibold text-primary dark:text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >

@@ -3,7 +3,7 @@ import { Command as CommandPrimitive } from "cmdk"
 import { Search } from "@/components/icons"
 
 import { cn } from "@/lib/utils"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 const Command = React.forwardRef(({ className, ...props }, ref) => (
   <CommandPrimitive
@@ -17,14 +17,20 @@ const Command = React.forwardRef(({ className, ...props }, ref) => (
 Command.displayName = CommandPrimitive.displayName
 
 const CommandDialog = ({
+  title,
+  inputLabel,
+  trigger,
+  onCloseAutoFocus,
   children,
   ...props
 }) => {
   return (
     <Dialog {...props}>
-      <DialogContent className="overflow-hidden p-0 shadow-lg">
-        <Command
-          className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent instant onCloseAutoFocus={onCloseAutoFocus} aria-describedby={undefined}
+        className="top-[max(1rem,env(safe-area-inset-top))] w-[min(32rem,100%-2rem)] translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 shadow-xl lg:top-[max(1rem,50dvh-19rem)]">
+        <DialogTitle className="sr-only">{title}</DialogTitle>
+        <Command label={inputLabel} loop className="rounded-none [&_[cmdk-input-wrapper]]:px-4">
           {children}
         </Command>
       </DialogContent>

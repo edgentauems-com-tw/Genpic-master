@@ -3,6 +3,7 @@ import { ConvertToVideo, Download, Expand, Paintbrush, Photo } from "@/component
 import { Button } from "@/components/ui/button";
 import { getImageOutputLabel } from "@/lib/imageOutput";
 import { cn } from "@/lib/utils";
+import EmptyArtwork from "../common/EmptyArtwork";
 import ShareToLineButton from "../share/ShareToLineButton";
 import ImageGeneratingState from "./ImageGeneratingState";
 import RefineForm from "./RefineForm";
@@ -61,19 +62,11 @@ export default function ImagePreview({
   // 狀態 2：空白初始畫面
   const renderEmptyState = () => (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-      <div
-        className={cn(
-          "flex items-center justify-center rounded-xl border border-dashed border-muted-foreground/30 bg-card",
-          getEmptyFrameClass(aspectRatio)
-        )}
-        aria-hidden="true"
-      >
-        <Photo className="h-8 w-8 text-muted-foreground/60" aria-hidden="true" />
-      </div>
+      <EmptyArtwork icon={Photo} tone="image" className={cn("mb-3", getEmptyFrameClass(aspectRatio))} />
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">預覽區已準備好</p>
         <p className="text-xs text-balance text-muted-foreground">
-          目前比例為 {aspectRatio}。完成內容與風格設定後，生成結果會出現在這裡。
+          目前比例為 {aspectRatio}。輸入描述並生成圖片，結果就會出現在這裡。
         </p>
       </div>
     </div>

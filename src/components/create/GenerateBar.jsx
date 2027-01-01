@@ -27,8 +27,8 @@ function GenerationProgress({ generationStatus, compact = false }) {
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                 <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                    style={{ width: `${generationStatus.progress}%` }}
+                    className="h-full origin-left rounded-full bg-primary transition-transform duration-(--motion-enter) ease-emphasized motion-reduce:transition-none"
+                    style={{ transform: `scaleX(${generationStatus.progress / 100})` }}
                 />
             </div>
             {!compact && (
@@ -160,8 +160,8 @@ export default function GenerateBar({
             onVariantCountChange && variantCount > 1 && `×${variantCount}`,
         ].filter(Boolean).join(" · ");
 
-        return (
-            <div className="shrink-0 space-y-2 border-t border-border bg-card px-3 py-2 shadow-[0_-10px_24px_hsl(var(--foreground)/0.08)]">
+        const bar = (
+            <div role="group" aria-label="圖片生成操作" className="glass-chrome mx-3 mb-3 shrink-0 space-y-2 rounded-[1.375rem] p-2">
                 {setupError && <p role="alert" className="text-xs text-destructive">{setupError}</p>}
                 {refineHint}
                 <div className="flex items-center gap-2">
@@ -170,7 +170,7 @@ export default function GenerateBar({
                             type="button"
                             onClick={onOpenResult}
                             aria-label="查看生成結果"
-                            className="size-11 shrink-0 overflow-hidden rounded-lg border border-border bg-muted press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="size-11 shrink-0 touch-manipulation overflow-hidden rounded-xl border border-border bg-muted press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             <img src={resultImage} alt="" className="size-full object-cover" decoding="async" />
                         </button>
@@ -182,16 +182,22 @@ export default function GenerateBar({
                             type="button"
                             onClick={() => setSettingsOpen(true)}
                             aria-haspopup="dialog"
+                            aria-expanded={settingsOpen}
                             aria-label={`輸出設定：${summary}`}
-                            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border/70 bg-muted/70 px-3 text-left text-xs text-foreground press-feedback active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="flex min-h-11 min-w-0 flex-1 touch-manipulation select-none items-center gap-2 rounded-xl bg-muted/70 px-3 text-left text-xs text-foreground press-feedback active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             <Adjustments className="icon-sm shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span className="truncate">{summary}</span>
                         </button>
                     )}
-                    {isGenerating ? cancelButton : generateButton("生成", "shrink-0 px-5")}
+                    {isGenerating ? cancelButton : generateButton("生成", "shrink-0 rounded-xl px-5")}
                 </div>
+            </div>
+        );
 
+        return (
+            <>
+                {bar}
                 <AnimatePresence>
                     {settingsOpen && (
                         <MobileSheet
@@ -213,7 +219,7 @@ export default function GenerateBar({
                         </MobileSheet>
                     )}
                 </AnimatePresence>
-            </div>
+            </>
         );
     }
 

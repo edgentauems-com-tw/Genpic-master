@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from "motion/react";
-import { AlertCircle, GenerateImage, Library, Loading, QuickCreate, RefineImage, Studio } from "@/components/icons";
+import { AlertCircle, GenerateImage, Library, Loading, Plus, QuickCreate, RefineImage, Studio } from "@/components/icons";
 import useAuth from './hooks/useAuth';
 import useStyles from './hooks/useStyles';
 import useHistory from './hooks/useHistory';
@@ -27,6 +27,7 @@ import ScriptEditor from './components/create/ScriptEditor';
 import ImagePreview from './components/create/ImagePreview';
 import PptMasterStudio from './components/create/PptMasterStudio';
 import UnifiedCreate from './components/create/UnifiedCreate';
+import { availableCreateModes, CREATE_MODES } from './components/create/createModes';
 import useDeckChat from './hooks/useDeckChat';
 import GenerateBar from './components/create/GenerateBar';
 import ExpandedCanvas from './components/create/ExpandedCanvas';
@@ -110,8 +111,8 @@ export default function InfographicGenerator({
         setPreferredCreateMode(mode);
         localStorage.setItem(CREATE_MODE_KEY, mode);
     };
-    const openVideo = () => {
-        changeCreateMode('video');
+    const openStudio = (mode) => {
+        changeCreateMode(mode);
         setActiveTab('create');
     };
     const newVideo = (source = null) => {
@@ -119,7 +120,7 @@ export default function InfographicGenerator({
         videoSessions.startNew();
     };
     const openVideoSession = (id) => {
-        openVideo();
+        openStudio('video');
         void videoSessions.open(id);
     };
     // Preload so a deployment that replaces these chunks cannot break the tabs mid-session.
@@ -203,6 +204,8 @@ export default function InfographicGenerator({
     } = useHistory({ user, view: historyView });
     const {
         templates,
+        isLoading: templatesLoading,
+        loadError: templatesError,
         saveTemplate,
         updateTemplate,
         removeTemplate,
@@ -366,28 +369,33 @@ export default function InfographicGenerator({
     const handlePublishStyle = async (id) => {
         try {
             await publishStyle(id);
+            return true;
         } catch (err) {
             console.error("Publish style failed:", err);
             setErrorMsg(err.message || "共享風格失敗");
+            return false;
         }
     };
 
     const handleUnpublishStyle = async (id) => {
         try {
             await unpublishStyle(id);
+            return true;
         } catch (err) {
             console.error("Unpublish style failed:", err);
             setErrorMsg(err.message || "取消共享風格失敗");
+            return false;
         }
     };
 
     const handleCopyStyle = async (id) => {
         try {
             await copyStyle(id);
-            alert("已複製到我的風格庫");
+            return true;
         } catch (err) {
             console.error("Copy style failed:", err);
             setErrorMsg(err.message || "複製風格失敗");
+            return false;
         }
     };
 
@@ -500,7 +508,7 @@ export default function InfographicGenerator({
             previewUrl: generatedImage,
             name: activeVersion.instruction || "目前圖片",
         });
-        openVideo();
+        openStudio('video');
     };
     const handleMobileConvertToVideo = () => {
         mobileResult.current?.closeThen(handleConvertToVideo);
@@ -549,6 +557,25 @@ export default function InfographicGenerator({
         { id: 'create', label: '工作室', icon: Studio },
         { id: 'library', label: '素材中心', icon: Library },
     ];
+    const studioCommands = [
+        ...availableCreateModes(videoEnabled).map((mode) => ({
+            ...CREATE_MODES[mode],
+            label: `切換至${CREATE_MODES[mode].label}模式`,
+            keywords: [mode, '工作室'],
+            active: createOpen && createMode === mode,
+            run: () => openStudio(mode),
+        })),
+        {
+            label: '新創作（圖片）',
+            icon: Plus,
+            disabled: Boolean(imageChat.sending || imageChat.isLoadingChat || imageChat.attachment ||
+                (!imageChat.chat && (imageChat.draft || imageChat.style)) || imageChat.saveStatus === 'error'),
+            run: () => {
+                openStudio('image');
+                void imageChat.startNewChat();
+            },
+        },
+    ];
     // --- Render ---
     return (
         <div className="h-[100dvh] flex flex-col bg-background text-foreground font-sans overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]">
@@ -565,6 +592,7 @@ export default function InfographicGenerator({
                 onLogin={() => navigate("/login")}
                 onLogout={handleLogout}
                 mobileActionsRef={setMobileHeaderActions}
+                studioCommands={studioCommands}
             />
 
             {/* ═══════════ Main Content Area ═══════════ */}
@@ -763,13 +791,16 @@ export default function InfographicGenerator({
                 {/* ─── Unified Asset Center ─── */}
                 {activeTab === 'library' && (
                     <div className="flex-1 overflow-y-auto px-4 py-6 custom-scrollbar lg:px-8 2xl:px-12">
-                        {historyError && <p role="alert" className="mb-3 text-sm text-destructive">{historyError}</p>}
                         <AssetCenter
                             initialSection={initialLibrarySection}
                             initialViewMode={initialLibraryViewMode}
                             templates={templates}
+                            templatesLoading={templatesLoading}
+                            templatesError={templatesError}
                             savedStyles={savedStyles}
                             historyItems={historyItems}
+                            historyLoading={historyLoading}
+                            historyError={historyError}
                             historySearchQuery={searchQuery}
                             onHistorySearchChange={setSearchQuery}
                             styleSearchQuery={styleSearchQuery}
@@ -800,7 +831,7 @@ export default function InfographicGenerator({
                             onLoadHistory={loadFromHistory}
                             onDeleteHistory={deleteHistoryItem}
                             onDeleteHistoryItems={deleteHistoryItems}
-                            onGoCreate={(target) => target === 'video' && videoEnabled ? openVideo() : setActiveTab('general')}
+                            onGoCreate={(target) => target === 'video' && videoEnabled ? openStudio('video') : setActiveTab('general')}
                             videoSessions={profile?.videoEnabled ? videoSessions : null}
                             onOpenVideoSession={openVideoSession}
                             onConvertToVideo={(item) => {
@@ -810,7 +841,7 @@ export default function InfographicGenerator({
                                     previewUrl: item.imageUrl,
                                     name: item.userScript || "素材圖片",
                                 });
-                                openVideo();
+                                openStudio('video');
                             }}
                         />
                     </div>

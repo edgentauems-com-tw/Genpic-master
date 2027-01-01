@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import * as M from "motion/react-m";
 import {
+  Check,
   Copy,
   Download,
   Eye,
@@ -36,6 +37,7 @@ export default function StyleCard({
   onUnpublish,
   onCopy,
   onEdit,
+  feedback,
   selectedTags,
   onToggleTag,
   isSelectionMode,
@@ -90,14 +92,23 @@ export default function StyleCard({
       onClick={handleSelectionClick}
       onKeyDown={handleSelectionKeyDown}
       className={cn(
-        "rounded-lg border bg-card text-card-foreground shadow-sm",
-        "group relative flex flex-col overflow-hidden transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "rounded-xl border bg-card text-card-foreground shadow-sm",
+        "group relative flex flex-col overflow-hidden transition-[border-color,box-shadow] duration-(--motion-hover) ease-emphasized focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         isSelected
           ? "border-primary ring-2 ring-primary/20 shadow-md"
           : "hover:border-primary/30 hover:shadow-lg",
         isSelectionMode && "cursor-pointer",
       )}
     >
+      {feedback && (
+        <div
+          role="status"
+          className="pointer-events-none absolute right-2.5 top-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-zinc-900/92 px-2.5 py-1 text-xs font-medium text-white shadow-lg animate-in fade-in zoom-in-95 duration-(--motion-exit) ease-emphasized motion-reduce:animate-none dark:bg-zinc-100 dark:text-zinc-950"
+        >
+          <Check className="icon-xs" aria-hidden="true" />
+          {feedback.label}
+        </div>
+      )}
       <div className="relative aspect-[16/9] overflow-hidden bg-muted">
         {hasPreview ? (
           onPreview && !isSelectionMode ? (
@@ -147,14 +158,16 @@ export default function StyleCard({
 
         <div className="absolute left-2 top-2 flex flex-wrap gap-1.5">
           {primaryTag && (
-            <Badge variant="secondary" className="bg-background/90 text-xs shadow-sm backdrop-blur">
+            <Badge variant="secondary" className="bg-white/90 text-xs text-zinc-900 shadow-sm backdrop-blur-md dark:bg-zinc-950/78 dark:text-zinc-100">
               #{primaryTag}
             </Badge>
           )}
           <Badge
             variant="outline"
-            className={`border-background/60 bg-background/90 text-xs shadow-sm backdrop-blur ${isShared ? "text-primary" : "text-muted-foreground"
-              }`}
+            className={cn(
+              "border-white/50 bg-white/88 text-xs shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/78",
+              isShared ? "text-primary dark:text-sky-300" : "text-zinc-700 dark:text-zinc-200",
+            )}
           >
             {isShared ? (
               <Users className="mr-1 icon-xs" aria-hidden="true" />
@@ -255,10 +268,14 @@ export default function StyleCard({
             type="button"
             size="sm"
             onClick={() => onApply(style)}
-            className="min-h-10 w-full gap-2"
+            className="min-h-10 w-full gap-2 rounded-lg"
           >
-            <Download className="icon-sm" aria-hidden="true" />
-            套用風格
+            {feedback?.action === "apply" ? (
+              <Check className="icon-sm" aria-hidden="true" />
+            ) : (
+              <Download className="icon-sm" aria-hidden="true" />
+            )}
+            {feedback?.action === "apply" ? "已套用" : "套用風格"}
           </Button>
           {(canCopy || canPublish || canUnpublish || canEdit || onDelete) && (
             <div className={`grid w-full ${secondaryActionColumns} gap-1.5`}>
@@ -284,8 +301,12 @@ export default function StyleCard({
                   className="min-w-0 min-h-10 gap-1 px-1.5 text-[11px]"
                   title={`複製風格 ${style.name}`}
                 >
-                  <Copy className="icon-sm" aria-hidden="true" />
-                  <span className="min-w-0 truncate">複製</span>
+                  {feedback?.action === "copy" ? (
+                    <Check className="icon-sm text-success" aria-hidden="true" />
+                  ) : (
+                    <Copy className="icon-sm" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0 truncate">{feedback?.action === "copy" ? "已複製" : "複製"}</span>
                 </Button>
               ) : canPublish ? (
                 <Button
@@ -296,8 +317,12 @@ export default function StyleCard({
                   className="min-w-0 min-h-10 gap-1 px-1.5 text-[11px]"
                   title={`共享風格 ${style.name}`}
                 >
-                  <Share className="icon-sm" aria-hidden="true" />
-                  <span className="min-w-0 truncate">共享</span>
+                  {feedback?.action === "publish" ? (
+                    <Check className="icon-sm text-success" aria-hidden="true" />
+                  ) : (
+                    <Share className="icon-sm" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0 truncate">{feedback?.action === "publish" ? "已共享" : "共享"}</span>
                 </Button>
               ) : canUnpublish ? (
                 <Button
@@ -308,8 +333,12 @@ export default function StyleCard({
                   className="min-w-0 min-h-10 gap-1 px-1.5 text-[11px]"
                   title={`取消共享風格 ${style.name}`}
                 >
-                  <Lock className="icon-sm" aria-hidden="true" />
-                  <span className="min-w-0 truncate">取消共享</span>
+                  {feedback?.action === "unpublish" ? (
+                    <Check className="icon-sm text-success" aria-hidden="true" />
+                  ) : (
+                    <Lock className="icon-sm" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0 truncate">{feedback?.action === "unpublish" ? "已取消" : "取消共享"}</span>
                 </Button>
               ) : null}
               {onDelete && (

@@ -22,14 +22,26 @@ function CopyReply({ text }) {
       setResult("複製失敗，請手動複製。");
     }
   };
-  const Icon = result === "已複製" ? Check : Copy;
+  const isCopied = result === "已複製";
+  const Icon = isCopied ? Check : Copy;
   return (
-    <>
+    <span className="inline-flex items-center gap-1">
       <Button type="button" variant="ghost" size="icon" className={ACTION} aria-label="複製回覆" title="複製回覆" onClick={copy}>
-        <Icon className="size-3.5" aria-hidden="true" />
+        <Icon className={isCopied ? "size-3.5 text-success" : "size-3.5"} aria-hidden="true" />
       </Button>
-      <span role="status" className={result === "已複製" ? "sr-only" : "text-destructive"}>{result}</span>
-    </>
+      {result && (
+        <span
+          role="status"
+          className={
+            isCopied
+              ? "rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground animate-in fade-in duration-(--motion-exit) ease-emphasized motion-reduce:animate-none"
+              : "text-xs text-destructive"
+          }
+        >
+          {result}
+        </span>
+      )}
+    </span>
   );
 }
 

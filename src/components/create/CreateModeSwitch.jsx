@@ -3,22 +3,51 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { availableCreateModes, CREATE_MODES } from "./createModes";
 
 export default function CreateModeSwitch({ mode, onChange, videoEnabled, chips = false }) {
   const modes = availableCreateModes(videoEnabled);
-  const { label, icon: Icon } = CREATE_MODES[mode];
+  const activeMode = CREATE_MODES[mode];
+  const { label, icon: Icon } = activeMode;
+  const activeIndex = modes.indexOf(mode);
 
   if (chips) return (
-    <div className="inline-flex max-w-full items-center gap-1 rounded-xl border border-border bg-card p-1" role="group" aria-label="創作模式">
+    <div
+      className="glass-chrome relative grid max-w-full grid-flow-col auto-cols-fr rounded-2xl p-1"
+      role="group"
+      aria-label="創作模式"
+    >
+      {activeIndex >= 0 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-1 left-1 rounded-xl shadow-xs transition-[transform,background-color] duration-(--motion-enter) ease-emphasized motion-reduce:transition-none"
+          style={{
+            width: `calc((100% - 8px) / ${modes.length})`,
+            transform: `translateX(${activeIndex * 100}%)`,
+            background: `color-mix(in oklch, ${activeMode.tone} 34%, hsl(var(--card)))`,
+            boxShadow: "0 1px 4px rgb(18 22 44 / 0.08), inset 0 1px 0 var(--glass-highlight)",
+          }}
+        />
+      )}
       {modes.map((id) => {
-        const { label, icon: ModeIcon } = CREATE_MODES[id];
+        const { label: modeLabel, icon: ModeIcon, ink } = CREATE_MODES[id];
+        const active = mode === id;
         return (
-          <Button key={id} variant="ghost" size="sm" aria-pressed={mode === id}
-            className="h-11 gap-2 rounded-lg px-3 text-muted-foreground aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary/40 lg:h-9"
-            onClick={() => onChange(id)}>
-            <ModeIcon selected={mode === id} className="size-4" aria-hidden="true" />{label}
-          </Button>
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(id)}
+            className={cn(
+              "relative z-10 flex h-11 min-w-[84px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-medium press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-9",
+              active ? "font-semibold" : "text-muted-foreground hover:text-foreground",
+            )}
+            style={active ? { color: ink } : undefined}
+          >
+            <ModeIcon selected={active} className="size-4" aria-hidden="true" />
+            {modeLabel}
+          </button>
         );
       })}
     </div>

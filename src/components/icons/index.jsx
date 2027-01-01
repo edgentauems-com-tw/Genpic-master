@@ -26,6 +26,7 @@ import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockC
 import { CloudCheckIcon } from "@phosphor-icons/react/dist/csr/CloudCheck";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { CpuIcon } from "@phosphor-icons/react/dist/csr/Cpu";
+import { CurrencyDollarIcon } from "@phosphor-icons/react/dist/csr/CurrencyDollar";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { EraserIcon } from "@phosphor-icons/react/dist/csr/Eraser";
@@ -134,6 +135,7 @@ export const Compare = icon(ArrowsLeftRightIcon);
 export const Connect = icon(PlugsConnectedIcon);
 export const ConvertToVideo = icon(VideoCameraIcon);
 export const Copy = icon(CopyIcon);
+export const Cost = icon(CurrencyDollarIcon);
 export const Cpu = icon(CpuIcon);
 export const DocumentText = icon(FileTextIcon);
 export const Download = icon(DownloadSimpleIcon);

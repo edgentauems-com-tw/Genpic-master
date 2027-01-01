@@ -8,10 +8,12 @@ const play = vi.fn();
 const renderer = vi.fn();
 vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({ ...await importOriginal(), useMediaQuery: vi.fn() }));
 vi.mock("@meowsora/bloub-react", () => ({
-  BloubBot({ ref, expression, paused, onRenderStatus, view }) {
+  defineColor: (palette) => palette,
+  BloubBot({ ref, color, expression, paused, onRenderStatus, view }) {
     renderer(onRenderStatus, view);
     useImperativeHandle(ref, () => ({ play }));
-    return <canvas data-testid="bot" data-expression={expression} data-paused={paused} />;
+    return <canvas data-testid="bot" data-expression={expression} data-paused={paused}
+      data-body={color.body} data-eyes={color.eyes} />;
   },
 }));
 
@@ -66,6 +68,8 @@ it("shows a portrait until the first frame and restores it when the renderer los
   const report = (status) => act(() => renderer.mock.lastCall[0](status));
   const bot = await screen.findByTestId("bot");
   expect(portrait()).toBeVisible();
+  expect(bot).toHaveAttribute("data-body", portrait().querySelector("path").getAttribute("fill"));
+  expect(bot).toHaveAttribute("data-eyes", portrait().querySelector("g path").getAttribute("stroke"));
   report("ready");
   expect(portrait()).toBeNull();
   report("lost");

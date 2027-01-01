@@ -46,7 +46,7 @@ export default function AccountMenu({ user, onLogout }) {
         className="group flex h-9 min-w-0 items-center gap-2 rounded-full border border-border bg-card p-0.5 text-sm font-medium text-foreground press-feedback hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=open]:bg-muted lg:pr-2.5"
       >
         <UserAvatar user={user} className="size-8 text-xs" />
-        <span className="hidden max-w-32 truncate lg:inline">{user.displayName}</span>
+        <span className="hidden max-w-16 truncate lg:inline xl:max-w-32">{user.displayName}</span>
         <ChevronDown
           className="hidden icon-sm text-muted-foreground transition-transform duration-(--motion-enter) ease-emphasized group-data-[state=open]:rotate-180 lg:block"
           aria-hidden="true"

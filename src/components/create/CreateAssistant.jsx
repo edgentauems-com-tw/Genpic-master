@@ -4,12 +4,17 @@ import useTheme from "@/hooks/useTheme";
 import { MessageHeader } from "@/components/ui/message";
 import { CREATE_MODES } from "./createModes";
 
-const BloubBot = lazy(() => import("@meowsora/bloub-react").then(({ BloubBot }) => ({ default: BloubBot })));
+const LIME = { body: "#99dc32", eyes: "#142112" };
+const BloubBot = lazy(async () => {
+  const { BloubBot: Bot, defineColor } = await import("@meowsora/bloub-react");
+  const lime = defineColor(LIME);
+  return { default: ({ color, ...props }) => <Bot {...props} color={color === "lime" ? lime : color} /> };
+});
 
 const CHARACTERS = {
   image: {
-    shape: "flower", color: "pink",
-    body: <path fill="#f93498" d="M50 14C63 14 58 31 72 31C88 30 92 44 80 53C69 61 84 72 72 81C62 89 57 76 50 76C43 76 38 89 28 81C16 72 31 61 20 53C8 44 12 30 28 31C42 31 37 14 50 14Z" />,
+    shape: "flower", color: "lime", eyes: LIME.eyes,
+    body: <path fill={LIME.body} d="M50 14C63 14 58 31 72 31C88 30 92 44 80 53C69 61 84 72 72 81C62 89 57 76 50 76C43 76 38 89 28 81C16 72 31 61 20 53C8 44 12 30 28 31C42 31 37 14 50 14Z" />,
   },
   video: {
     shape: "circle", color: "orange",
@@ -96,7 +101,7 @@ function Avatar({ mode, activity, size }) {
   const view = useAssistantView(avatar, reduced);
   const { theme } = useTheme();
   const [status, setStatus] = useState(null);
-  const { shape, color, body } = CHARACTERS[mode];
+  const { shape, color, body, eyes = "white" } = CHARACTERS[mode];
   const { state, expression } = ACTIVITIES[activity];
   const canRender = typeof WebGL2RenderingContext !== "undefined" && status !== "unavailable" && status !== "error";
 
@@ -115,7 +120,7 @@ function Avatar({ mode, activity, size }) {
         <svg viewBox="0 0 100 100" className="absolute inset-0 size-full">
           {body}
           <g transform={view && `translate(${view.yaw * 0.35} ${-view.pitch * 0.4})`} className="motion-safe:transition-transform">
-            <path d={PORTRAIT_EYES[expression]} fill="none" stroke="white" strokeWidth="6" strokeLinecap="round" />
+            <path d={PORTRAIT_EYES[expression]} fill="none" stroke={eyes} strokeWidth="6" strokeLinecap="round" />
           </g>
         </svg>
       )}

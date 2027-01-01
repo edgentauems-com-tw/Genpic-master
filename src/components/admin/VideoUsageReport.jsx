@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Clock, Cost, Film, Microphone } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,12 +23,16 @@ const columns = [
   { label: "每秒單價", align: "right" }, { label: "估算成本", align: "right" },
 ];
 
-function Metric({ label, value, note }) {
+function Metric({ label, value, note, icon: Icon, tone }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground lg:text-sm">{label}</dt>
-      <dd className="mt-1 wrap-anywhere text-[clamp(1.125rem,2vw,1.625rem)] font-semibold tabular-nums">{value}</dd>
-      <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>
+    <div className="bento-glow-card flex min-w-0 flex-col rounded-2xl p-3 lg:p-5"
+      style={{ "--card-tone": `var(--tone-${tone})` }}>
+      <dt className="flex items-center justify-between gap-1 text-xs font-medium lg:text-sm">
+        {label}
+        <Icon className="size-5 shrink-0" style={{ color: `var(--tone-${tone}-ink)` }} aria-hidden="true" />
+      </dt>
+      <dd className="mt-4 wrap-anywhere text-[clamp(1.125rem,2.2vw,2rem)] font-semibold leading-tight tracking-tight tabular-nums">{value}</dd>
+      <dd className="mt-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums">{note}</dd>
     </div>
   );
 }
@@ -85,14 +90,15 @@ export default function VideoUsageReport({ users, models, loadingUsers }) {
       {result?.filters !== filters ? <p role="status">正在載入影片用量…</p> :
         result.error ? <p role="alert" className="text-sm text-destructive">{result.error}</p> : (
         <>
-          <dl className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4 lg:grid-cols-4 lg:gap-6">
-            <Metric label="成功生成" value={`${number.format(report.generatedSeconds)} 秒`} note="僅計實際生成，不含沿用分段" />
-            <Metric label={report.unpricedSeconds ? "已定價部分估算" : "生成成本估算"}
+          <dl aria-label="影片用量摘要" className="grid grid-cols-2 gap-3 lg:grid-cols-[1fr_1.2fr_1fr_1fr] lg:gap-4">
+            <Metric icon={Clock} tone="deck" label="成功生成" value={`${number.format(report.generatedSeconds)} 秒`} note="僅計實際生成，不含沿用分段" />
+            <Metric icon={Cost} tone="mint" label={report.unpricedSeconds ? "已定價部分估算" : "生成成本估算"}
               value={report.knownCostUsd == null ? "未定價" : usd.format(report.knownCostUsd)}
               note={report.unpricedSeconds ? `另有 ${number.format(report.unpricedSeconds)} 秒未定價，未計入成本` : "美元（USD）"} />
-            <Metric label="組合輸出" value={report.knownOutputMinutes == null ? "未記錄時長" : `${number.format(report.knownOutputMinutes)} 分鐘`}
+            <Metric icon={Film} tone="video" label="組合輸出" value={report.knownOutputMinutes == null ? "未記錄時長" : `${number.format(report.knownOutputMinutes)} 分鐘`}
               note={`成功組合 ${number.format(report.renderCount)} 支${report.unknownDurationCount ? `，其中 ${report.unknownDurationCount} 支時長未記錄` : ""}`} />
             <Metric
+              icon={Microphone} tone="violet"
               label="旁白合成字數"
               value={`${number.format(report.narrationCharacters ?? 0)} 字`}
               note={report.narrationCharacters ? "來自已完成的合成成片" : "篩選範圍內尚無旁白合成"}
