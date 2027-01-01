@@ -247,7 +247,7 @@ const planTurn = async (chat, turn, onSearch, priorResearch) => {
       history: conversation.slice(-6),
       onSearch,
     })
-    : { notes: "", sourceUrls: [] });
+    : { notes: "", imageUrls: [] });
   const webResearch = research.notes;
   const mode = request.regenerate || request.sourceUploadId || previous?.kind === "generate" || !base ? "generate" : "edit";
   const proposalTurn = branchHistory.findIndex(({ id }) => id === chat.proposal?.turnId);
@@ -290,14 +290,14 @@ const planTurn = async (chat, turn, onSearch, priorResearch) => {
       '缺關鍵資料或頁面不明時回傳 JSON {"reply":"一個具體問題","kind":"question"}。',
       mode === "generate"
         ? `${buildOutlineSystemPrompt(settings)}\n把上例的大綱包進 {"kind":"outline","reply":"摘要","settings":{},"outline":{...}}。settings 只列本次文字明確新增或修改的設定；其餘維持有效設定。explicitSettings 是使用者從介面剛送出的值，必須優先採用。slides 數量必須等於有效 slideCount。修訂既有頁時保留其 slideId，新頁省略。`
-        : '回傳 {"kind":"edit","reply":"摘要","operations":[{"type":"revise|redo|repaint|insert|delete|move","page":1,"afterPage":2,"instruction":"具體要求","content":{"title":"","page_role":"content","key_points":[],"needs_image":false,"image_prompt":"","image_reference_url":"","image_reference_use":"original"}}]}。page 和 afterPage 是原版頁碼，afterPage 0 表示最前面；「這頁」若未明示頁碼則省略 page。有待確認操作時，根據變更要求回傳完整替代操作。明確重畫才用 repaint。新增頁要呈現 webSources 查到的特定品牌標誌、產品、地點或圖式時，把該來源網址原樣填入 image_reference_url，只能使用 webSources 的網址；真實存在的產品、地點、建築、作品或標誌用 image_reference_use "original"（直接放原圖並標註來源），只有虛構角色或插畫才用 "redraw"（以參考圖重新繪製）。整份重做回傳 {"kind":"regenerate","reply":"摘要"}。',
+        : '回傳 {"kind":"edit","reply":"摘要","operations":[{"type":"revise|redo|repaint|insert|delete|move","page":1,"afterPage":2,"instruction":"具體要求","content":{"title":"","page_role":"content","key_points":[],"needs_image":false,"image_prompt":"","image_reference_url":"","image_reference_use":"original"}}]}。page 和 afterPage 是原版頁碼，afterPage 0 表示最前面；「這頁」若未明示頁碼則省略 page。有待確認操作時，根據變更要求回傳完整替代操作。明確重畫才用 repaint。新增頁要呈現 imageSources 中查到的特定品牌標誌、產品、地點或圖式時，把該來源網址原樣填入 image_reference_url，只能使用 imageSources 的網址（這些網址已確認抓得到代表圖）；真實存在的產品、地點、建築、作品或標誌用 image_reference_use "original"（直接放原圖並標註來源），只有虛構角色或插畫才用 "redraw"（以參考圖重新繪製）。整份重做回傳 {"kind":"regenerate","reply":"摘要"}。',
       "不可替使用者確認。結構變更若影響目錄、頁碼或跨頁參照，列為需一併更新的頁面。",
     ].join("\n"),
     userMessage: JSON.stringify({
       text: request.text, selection: request.selection, settings, locked, explicitSettings: request.settings,
       recipes: DECK_RECIPE_IDS, recipePlan: buildRecipePlan(settings.recipeId, settings.slideCount),
       templates, outline, pendingChanges: previous?.changes, webResearch: webResearch || undefined,
-      webSources: research.sourceUrls.length ? research.sourceUrls : undefined,
+      imageSources: research.imageUrls.length ? research.imageUrls : undefined,
       history: conversation,
       material: mode === "generate" ? buildOutlineUserMessage({
         material: markdown?.slice(0, 60000) || "", slideCount: settings.slideCount, templateSpecs, brief: settings,
@@ -311,7 +311,7 @@ const planTurn = async (chat, turn, onSearch, priorResearch) => {
     return planTurn(chat, { ...turn, request: { ...request, regenerate: true } }, onSearch, research);
   }
   const referenceUrls = new Set([
-    ...research.sourceUrls,
+    ...research.imageUrls,
     ...(outline?.slides || []).map((slide) => slide.image_reference_url).filter(Boolean),
   ]);
   if (mode === "edit" && result.kind === "edit") {

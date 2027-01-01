@@ -1,6 +1,10 @@
 const { streamResponse } = require("./llmRuntime");
+const { mapWithConcurrency } = require("./concurrency");
+const { fetchWebReferenceImage } = require("./webReferenceImage");
 
 const MAX_WEB_SEARCHES_PER_TURN = 3;
+/** Each probe has its own 8-second deadline, so this bounds the added wait. */
+const PROBE_CONCURRENCY = 6;
 const NO_RESEARCH = "無";
 const NO_RESEARCH_REPLY = /^無[。.]?$/;
 // The deck worker runs outside a request, so research may outlast the chat stream deadline.
@@ -17,8 +21,10 @@ const SYSTEM_MESSAGE = [
 
 /**
  * Searches the web for what a deck chat turn needs and returns
- * `{ notes, sourceUrls }`: the findings, empty when the model decided no web
- * information was needed, and the sources of the searches that completed.
+ * `{ notes, imageUrls }`: the findings, empty when the model decided no web
+ * information was needed, and the completed searches' sources whose
+ * representative image can be fetched right now. Sources that are down or
+ * carry no usable image are never offered to the outline as a picture.
  * Each search progress update goes to `onSearch`, so a failed call still
  * leaves the searches that ran; on success every search is reported once
  * more with the titles the notes cited.
@@ -42,11 +48,18 @@ const researchDeckTurn = async ({ llm, text, history, onSearch }) => {
   });
   for (const search of reply.searches) onSearch(search);
   const notes = reply.text.trim();
-  if (NO_RESEARCH_REPLY.test(notes)) return { notes: "", sourceUrls: [] };
+  if (NO_RESEARCH_REPLY.test(notes)) return { notes: "", imageUrls: [] };
   const sourceUrls = [...new Set(reply.searches
     .filter((search) => search.status === "completed")
     .flatMap((search) => search.sources.map((source) => source.url)))];
-  return { notes: notes.slice(0, MAX_NOTES_CHARS), sourceUrls };
+  const reachable = [];
+  await mapWithConcurrency(sourceUrls, PROBE_CONCURRENCY, async (pageUrl, index) => {
+    reachable[index] = await fetchWebReferenceImage({ pageUrl }).then(() => true, () => false);
+  });
+  return {
+    notes: notes.slice(0, MAX_NOTES_CHARS),
+    imageUrls: sourceUrls.filter((_, index) => reachable[index]),
+  };
 };
 
 module.exports = { researchDeckTurn };
