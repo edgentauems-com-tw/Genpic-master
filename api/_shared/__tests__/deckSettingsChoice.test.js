@@ -45,4 +45,18 @@ describe("chooseDeckSettings", () => {
     llmRuntime.generateJson.mockResolvedValue({ settings: { slideCount: 40, recipeId: "general", imageDensity: "key" } });
     await expect(choose()).rejects.toThrow("AI 選擇的簡報設定無效");
   });
+
+  it("instructs the planner not to compress short pure-topic prompts into thin 4-6 slide decks", async () => {
+    llmRuntime.generateJson.mockResolvedValue({
+      settings: { slideCount: 8, recipeId: "general", imageDensity: "key", styleId: "investor-pitch" },
+      requested: [],
+      reason: "純主題介紹需完整起承轉合",
+    });
+
+    await choose({ text: "做一個簡報介紹皮卡丘" });
+
+    const { systemMessage } = llmRuntime.generateJson.mock.calls[0][0];
+    expect(systemMessage).toContain("壓成 4–6 頁");
+    expect(systemMessage).toContain("8–10 頁");
+  });
 });

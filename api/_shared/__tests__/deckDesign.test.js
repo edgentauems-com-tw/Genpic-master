@@ -4,6 +4,7 @@ import {
   DEFAULT_DESIGN_SYSTEM,
   MIN_CONTRAST_RATIO,
   buildDesignSystemPrompt,
+  buildDesignSystemUserMessage,
   contrastRatio,
   describeDesignSystem,
   normalizeDesignSystem,
@@ -161,5 +162,22 @@ describe("buildDesignSystemPrompt", () => {
 
     expect(prompt).toContain("沉穩編輯風");
     expect(prompt).toContain("grid");
+  });
+});
+
+describe("buildDesignSystemUserMessage", () => {
+  it("passes per-slide visual_plan to the art director when present", () => {
+    const message = buildDesignSystemUserMessage({
+      deckTitle: "認識皮卡丘",
+      summary: "從角色本質到全球文化影響力",
+      slides: [
+        { slide_number: 1, page_role: "cover", title: "認識皮卡丘", visual_plan: "黃黑撞色放電特寫" },
+        { slide_number: 2, page_role: "content", title: "生態與進化", visual_plan: "" },
+      ],
+    });
+
+    expect(message).toContain("1. [cover] 認識皮卡丘 — 視覺：黃黑撞色放電特寫");
+    expect(message).toContain("2. [content] 生態與進化");
+    expect(message).not.toContain("2. [content] 生態與進化 — 視覺");
   });
 });

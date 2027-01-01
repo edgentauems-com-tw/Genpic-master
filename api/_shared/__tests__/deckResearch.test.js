@@ -59,4 +59,14 @@ describe("researchDeckTurn", () => {
     await expect(researchDeckTurn({ llm, text: "把第三頁移到最前面", history: [], onSearch: vi.fn() }))
       .resolves.toEqual({ notes: "", imageUrls: [] });
   });
+
+  it("guides active research for concrete-entity topics and notes attached documents when hasDocument is true", async () => {
+    llmRuntime.streamResponse.mockResolvedValue({ text: "無", reasoning: "", toolCalls: [], searches: [] });
+
+    await researchDeckTurn({ llm, text: "整理這份檔案", history: [], hasDocument: true, onSearch: vi.fn() });
+
+    const call = llmRuntime.streamResponse.mock.calls[0][0];
+    expect(call.systemMessage).toContain("具體實體");
+    expect(call.messages[0].content).toContain("使用者已附參考文件");
+  });
 });

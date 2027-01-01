@@ -203,6 +203,7 @@ const normalizeOutlineSlide = (slide, index, total, forcedRole) => {
       title: toText(raw.title) || `投影片 ${index + 1}`,
       subtitle: toText(raw.subtitle),
       key_points: normalizeTextArray(raw.key_points ?? raw.keyPoints),
+      visual_plan: toText(raw.visual_plan ?? raw.visualPlan),
       speaker_notes: toText(raw.speaker_notes ?? raw.speakerNotes),
       table: normalizeSlideTable(raw.table),
       chart: normalizeSlideChart(raw.chart),
@@ -281,7 +282,7 @@ const imageCandidateRank = (slide) => {
  * back unillustrated in the first place.
  */
 const synthesizeImagePrompt = (deckTitle, slide) => {
-  const parts = [deckTitle, slide.title, ...slide.key_points.slice(0, 2)]
+  const parts = [deckTitle, slide.title, slide.visual_plan, ...slide.key_points.slice(0, 2)]
     .map((part) => toText(part))
     .filter(Boolean);
   return `Visualize the central idea of this presentation page with one clear subject and a concrete, easy-to-read visual metaphor. Base the content only on: ${parts.join(" — ")}. Do not add text, numbers, logos, or unsupported factual details.`;

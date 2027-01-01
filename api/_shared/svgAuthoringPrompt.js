@@ -191,18 +191,29 @@ const buildOutlineSystemPrompt = ({ imageDensity, recipeId, slideCount } = {}) =
   const density = normalizeImageDensity(imageDensity);
   const spine = describeRecipeSpine(recipeId, slideCount);
 
-  return `你是簡報策略顧問。請把輸入素材規劃成一份結構清楚、論點分明的簡報大綱。
-規則：
+  return `你是資深簡報策略顧問與內容企劃總監。請把輸入主題或素材規劃成一份敘事完整、觀點鮮明、細節紮實的簡報大綱。
+基本結構：
 - 第一頁是封面（page_role = cover），最後一頁是結尾（page_role = ending）。
 - 中間頁使用 content，必要時可用 section 當作章節轉場。
-- 每條 key_points 40 字以內，必須具體、有資訊量，不要空話；條數依所選骨架的容納量。
 - 全份簡報最多 ${DECK_MAX_SLIDES} 頁。
-- 使用與輸入素材相同的語言撰寫，但 image_prompt 一律使用英文。
+- 使用與輸入主題或素材相同的語言撰寫，但 image_prompt 一律使用英文。
 ${spine ? `\n${spine}\n` : ""}
+# 內容企劃品質（避免陽春大綱）
+- 敘事脈絡：未套用固定用途結構時，請從主題本質設計有起承轉合的敘事軸線（例如：破題定位 → 核心設定／本質 → 關鍵機制或能力亮點 → 設計巧思或歷史轉折 → 延伸文化／應用影響力 → 昇華結語），讓前後頁有因果推進，不要寫成「基本介紹 → 特色 → 結語」的平鋪直敘。
+- summary（2 到 3 句）：先說明這份簡報的切入視角、整體推進脈絡與收尾重點。
+- title（頁面標題）：每頁標題必須點出觀點或具體焦點（例如「視覺設計的成功密碼」「命運的轉折：為何成為品牌門面？」），禁用「基本介紹」「特色說明」「總結」等空洞標題。
+- subtitle（每頁必填，25 字以內）：封面放副標題與講題定位；內容頁與結尾頁放本頁一句話核心洞察或展開角度。
+- key_points（投影片核心重點）：
+  - 每條 15 到 45 字，必須包含具體事實、專有名詞、運作機制、對比或事例，禁止只寫空泛標籤或口號。
+  - 條數必須落在所選骨架的容納範圍內（超出的部分會被截掉），內容頁請盡量寫到該骨架的合理密度（例如 3 到 4 條），不要偷懶只寫 1 條。
+  - 有附檔素材或 webResearch 時忠實萃取，不可捏造未提供的統計數字或引述；沒有附檔、純主題發想時，主動運用你的領域知識與 webResearch 展開具體設定、案例與脈絡，但仍不可憑空編造精確統計數據或虛構來源。
+- visual_plan（每頁必填，20 到 60 字繁體中文）：具體描述本頁的視覺建議、配圖主體或版面呈現手法（例如剪影對比、演化鏈圖解、黃黑撞色主視覺、情境拼貼、或資料圖表重點）。needs_image 為 true 時，visual_plan 必須與英文 image_prompt 的畫面主體一致；needs_image 為 false 時，聚焦在純版面視覺結構（如雙欄對照、時間軸、圖表或留白層級），不要承諾生成插畫。
+- speaker_notes（每頁必填，30 到 80 字繁體中文）：補充不適合塞進投影片但能大幅提升簡報深度的企劃內容——如延伸亮點、情感核心、背後典故、口說轉場，或現場互動建議（例如播放片段讓聽眾猜測、提問破冰）。
+
 ${describeFrameCatalog()}
 
 選擇骨架的規則：
-- 先想清楚這一頁的內容是什麼結構（比較、流程、指標、時序、主張），再挑對應的骨架。
+- 先想清楚這一頁的內容是什麼結構（比較、流程、指標、時序、主張、圖文分工），再挑對應的骨架。
 - 不要連續兩頁使用同一個骨架；整份簡報也不要只用 content-bullets。
 - 內容條數必須落在該骨架的容納範圍內，超出的部分會被截掉，請改選容量更大的骨架或拆成兩頁。
 
@@ -226,7 +237,7 @@ ${IMAGE_DENSITY_GUIDANCE[density]}
 - 圖片在版面上的角色由骨架決定，你只需要決定哪幾頁值得配圖。
 
 請只回傳 JSON（chart 與 table 為選填，沒有數據就整個省略）：
-{"title":"簡報標題","summary":"一句話摘要","slides":[{"page_role":"cover","frame":"cover-bleed","title":"","subtitle":"","key_points":[],"speaker_notes":"","needs_image":true,"image_prompt":"Wide abstract composition of layered translucent planes, low contrast, generous empty space"},{"page_role":"content","frame":"chart-bars","title":"各季營收","subtitle":"","key_points":["成長主要來自雲端方案"],"speaker_notes":"","needs_image":false,"image_prompt":"","chart":{"type":"column","title":"各季營收（百萬）","categories":["Q1","Q2","Q3"],"series":[{"name":"雲端","values":[12,15,19]}]}}]}`;
+{"title":"簡報主標題：帶觀點與張力","summary":"說明本簡報從何切入、依序拆解哪些層次，以及最後如何收束核心價值。","slides":[{"page_role":"cover","frame":"cover-bleed","title":"主標題：從起源到代表性符號","subtitle":"一句話點出簡報定位與核心命題","key_points":[],"visual_plan":"以高辨識度主體置於右側、搭配簡潔撞色背景，左側留白承接主副標題","speaker_notes":"開場用一個具體提問帶入聽眾共鳴，點出本場簡報將拆解的三個觀察層次。","needs_image":true,"image_prompt":"Wide composition with a dynamic central focal subject framed to the right against a clean high-contrast backdrop, leaving generous open space on the left"},{"page_role":"content","frame":"chart-bars","title":"雲端方案帶動三季連續成長","subtitle":"高毛利訂閱營收已取代傳統授權成為主力","key_points":["Q1 至 Q3 雲端營收由 1200 萬攀升至 1900 萬，累計增幅達 58%","企業續約率維持高檔，縮小淡旺季波動並拉高現金流可預測性"],"visual_plan":"左側以直條圖呈現 Q1–Q3 成長曲線，右側歸納兩項關鍵驅動因子","speaker_notes":"補充亮點：可對比去年同期同季表現，並邀請與會者思考 Q4 擴張重點。","needs_image":false,"image_prompt":"","chart":{"type":"column","title":"各季營收（百萬）","categories":["Q1","Q2","Q3"],"series":[{"name":"雲端","values":[12,15,19]}]}}]}`;
 };
 
 const buildOutlineUserMessage = ({ material, slideCount, templateSpecs, brief }) => {
@@ -303,6 +314,7 @@ const buildSlideUserMessage = ({
     `頁面標題：${slide.title}`,
     `副標題：${slide.subtitle || "（無）"}`,
     `重點：\n${points}${images}`,
+    slide.visual_plan ? `視覺構想：${slide.visual_plan}` : "",
     describeSlideData(slide),
     frameGeometry ? describeFrameGeometry(slide.frame) : describeFrameIntent(slide.frame),
     '請輸出這一頁的 SVG。只回傳 JSON：{"svg":"<svg ...>...</svg>"}',

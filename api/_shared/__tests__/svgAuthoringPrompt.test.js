@@ -53,6 +53,12 @@ describe("buildOutlineSystemPrompt", () => {
     expect(prompt).toContain('"chart"');
     expect(prompt).toContain("不要把數字寫成條列");
   });
+
+  it("requires rich presentation planning fields including visual_plan and substantive speaker notes", () => {
+    expect(prompt).toContain("內容企劃品質");
+    expect(prompt).toContain('"visual_plan"');
+    expect(prompt).toContain('"speaker_notes"');
+  });
 });
 
 describe("buildOutlineSystemPrompt with a recipe", () => {
@@ -244,6 +250,18 @@ describe("buildSlideUserMessage", () => {
     });
 
     expect(message).not.toContain("本頁資料");
+    expect(message).not.toContain("視覺構想");
+  });
+
+  it("includes visual_plan in the slide authoring brief when provided", () => {
+    const message = buildSlideUserMessage({
+      deckTitle: "皮卡丘完整介紹",
+      slide: slideOf({ visual_plan: "左側生態數據、右側放電插畫留白" }),
+      totalSlides: 8,
+      availableImages: [],
+    });
+
+    expect(message).toContain("視覺構想：左側生態數據、右側放電插畫留白");
   });
 });
 

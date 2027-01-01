@@ -72,6 +72,36 @@ describe("normalizeOutline", () => {
     expect(outline.slides[0].title).toBe("投影片 1");
     expect(outline.slides[0].page_role).toBe("cover");
   });
+
+  it("preserves visual_plan from snake_case or camelCase and feeds it into synthesized image prompts", () => {
+    const outline = normalizeOutline({
+      title: "皮卡丘完整介紹",
+      slides: [
+        {
+          title: "封面",
+          page_role: "cover",
+          frame: "cover-bleed",
+          visualPlan: "黃黑撞色背景搭配放電特寫",
+        },
+        {
+          title: "生態機制",
+          page_role: "content",
+          frame: "text-image-split",
+          key_points: ["臉頰電氣囊蓄電"],
+          visual_plan: "皮丘到雷丘三階段進化圖解",
+          needs_image: true,
+        },
+      ],
+    });
+
+    expect(outline.slides[0].visual_plan).toBe("黃黑撞色背景搭配放電特寫");
+    expect(outline.slides[1].visual_plan).toBe("皮丘到雷丘三階段進化圖解");
+
+    const decided = applyImagePolicy({ outline, density: "every" });
+    expect(decided.synthesizedPrompts).toEqual([1, 2]);
+    expect(decided.outline.slides[0].image_prompt).toContain("黃黑撞色背景搭配放電特寫");
+    expect(decided.outline.slides[1].image_prompt).toContain("皮丘到雷丘三階段進化圖解");
+  });
 });
 
 describe("inspectSlideSvg", () => {

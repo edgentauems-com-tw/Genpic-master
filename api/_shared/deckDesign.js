@@ -330,7 +330,7 @@ const buildDesignSystemPrompt = ({ templateSpecs } = {}) => {
 const buildDesignSystemUserMessage = ({ deckTitle, summary, slides = [], brief } = {}) => {
   const roster = slides
     .slice(0, 24)
-    .map((slide) => `${slide.slide_number}. [${slide.page_role}] ${slide.title}`)
+    .map((slide) => `${slide.slide_number}. [${slide.page_role}] ${slide.title}${slide.visual_plan ? ` — 視覺：${slide.visual_plan}` : ""}`)
     .join("\n");
   const task = [
     brief?.purpose ? `簡報目的：${brief.purpose}` : "",

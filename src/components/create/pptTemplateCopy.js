@@ -114,13 +114,17 @@ const LAYOUT_COPY = {
   },
 };
 
+const toOption = (option) =>
+  typeof option === "string" ? { id: option } : option || { id: "" };
+
 const fallbackCopy = (option) => ({
-  name: option.id,
+  name: option.id || "",
   description: option.summary || "",
   tags: (option.keywords || []).slice(0, 3),
 });
 
-const describe = (map) => (option) => {
+const describe = (map) => (input) => {
+  const option = toOption(input);
   const copy = map[option.id];
   if (!copy) return fallbackCopy(option);
   return {
@@ -132,7 +136,8 @@ const describe = (map) => (option) => {
 
 export const describeStyle = describe(STYLE_COPY);
 
-export const describeLayout = (option) => {
+export const describeLayout = (input) => {
+  const option = toOption(input);
   const copy = describe(LAYOUT_COPY)(option);
   if (!option.pageCount) return copy;
   return { ...copy, meta: `${option.pageCount} 種頁面版型` };
