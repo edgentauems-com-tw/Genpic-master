@@ -11,6 +11,7 @@ const llmModels = require("../../_shared/llmModels");
 const llmRuntime = require("../../_shared/llmRuntime");
 const chats = require("../../_shared/imageChats");
 const chatMemory = require("../../_shared/imageChatMemory");
+const webReference = require("../../_shared/webReferenceImage");
 
 auth.requireAuth = vi.fn();
 identity.resolveIdentity = vi.fn();
@@ -19,6 +20,7 @@ imageJobs.createImageJob = vi.fn();
 imageUploads.resolveOwnedImageUpload = vi.fn();
 llmModels.resolveRoleModel = vi.fn();
 llmRuntime.streamResponse = vi.fn();
+webReference.storeWebReferenceImage = vi.fn();
 [
   "attachImageJob", "beginTurn", "completeReply", "createChat", "deleteChat", "endReply",
   "getMessage", "getTurnMessages", "listChats", "listContextMessages", "listMessages",
@@ -297,6 +299,46 @@ describe("image chat turns", () => {
     expect(imageJobs.createImageJob).toHaveBeenCalledWith(expect.objectContaining({
       operation: "edit", sourceUploadId: uploadId, sourceJobId: null,
     }));
+  });
+
+  it("uses a searched source's image as the reference for new images", async () => {
+    const source = "https://example.com/character";
+    webReference.storeWebReferenceImage.mockResolvedValue({ id: uploadId });
+    llmRuntime.streamResponse.mockResolvedValue({
+      searches: [{ id: "ws_1", status: "completed", query: "角色", sources: [{ url: source, title: "角色" }] }],
+      text: "",
+      toolCalls: ["站著", "坐著"].map((prompt) => ({ name: "generate_image", arguments: { prompt, reference_url: source } })),
+    });
+
+    const { events } = await sendTurn();
+
+    expect(webReference.storeWebReferenceImage).toHaveBeenCalledTimes(1);
+    expect(webReference.storeWebReferenceImage).toHaveBeenCalledWith(expect.objectContaining({ pageUrl: source, ...owner }));
+    expect(imageJobs.createImageJob.mock.calls.map(([request]) => request)).toEqual([0, 1].map(() =>
+      expect.objectContaining({ operation: "edit", sourceUploadId: uploadId, sourceJobId: null })));
+    expect(imageJobs.createImageJob.mock.calls[0][0].prompt).toContain("Reference image");
+    expect(events.filter(({ event }) => event === "steps").at(-1).data.steps.map(({ kind }) => kind))
+      .toEqual(["preferences", "analysis", "reference", "prompt", "generate_image", "prompt", "generate_image"]);
+  });
+
+  it("fails the turn without queuing when the source has no usable image", async () => {
+    const source = "https://example.com/page";
+    webReference.storeWebReferenceImage.mockRejectedValue(
+      new webReference.WebReferenceImageError("無法從 example.com 取得參考圖片：網頁沒有代表圖")
+    );
+    llmRuntime.streamResponse.mockResolvedValue({
+      searches: [{ id: "ws_1", status: "completed", query: "q", sources: [{ url: source, title: "" }] }],
+      text: "",
+      toolCalls: [{ name: "generate_image", arguments: { prompt: "logo", reference_url: source } }],
+    });
+
+    const { events } = await sendTurn();
+
+    expect(imageJobs.createImageJob).not.toHaveBeenCalled();
+    expect(chats.endReply).toHaveBeenCalledWith("m-assistant", expect.objectContaining({
+      status: "failed", code: "reference_image_unavailable",
+    }));
+    expect(events.at(-3).data.steps.at(-1)).toEqual({ kind: "reference", status: "failed" });
   });
 
   it("refines the selected version only when one is selected", async () => {

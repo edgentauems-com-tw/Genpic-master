@@ -6,17 +6,20 @@ const imageModels = require("../imageModels");
 const imageProviders = require("../imageProviders");
 const blobStorage = require("../blobStorage");
 const pptMaster = require("../pptMasterClient");
+const webReference = require("../webReferenceImage");
 const { ImageModelError } = require("../imageModelConfig");
 imageModels.resolveImageModel = vi.fn();
 imageProviders.renderImage = vi.fn();
 blobStorage.uploadGeneratedBlob = vi.fn();
 pptMaster.writeImage = vi.fn();
+webReference.fetchWebReferenceImage = vi.fn();
 
 const {
   buildIllustrationPrompt,
   deckImageBlobName,
   generateDeckImages,
 } = require("../deckImages");
+const { DeckChatError } = require("../deckChatPlan");
 
 const CONFIG = {
   modelKey: "gpt-image-2.5-flare",
@@ -77,6 +80,17 @@ describe("buildIllustrationPrompt", () => {
 
     expect(prompt).toContain("safe margins");
     expect(prompt).toContain("Do not include text");
+    expect(prompt).toContain("logos");
+    expect(prompt).not.toContain("Reference image");
+  });
+
+  it("redraws only a fictional reference and allows its mark", () => {
+    const prompt = buildIllustrationPrompt({
+      slide: slide({ image_reference_url: "https://example.com/mascot", image_reference_use: "redraw" }),
+    });
+
+    expect(prompt).toContain("Reference image: Treat input image 1");
+    expect(prompt).toContain("except a logo or mark that appears in the reference image");
   });
 });
 
@@ -220,5 +234,74 @@ describe("generateDeckImages", () => {
     expect(imageModels.resolveImageModel).toHaveBeenCalledTimes(1);
     expect(imageProviders.renderImage).toHaveBeenCalledTimes(2);
     expect(JSON.stringify([events, console.warn.mock.calls])).not.toContain("test-only-secret");
+  });
+
+  it("redraws a fictional reference from its source image and reports an unusable source", async () => {
+    const reference = Buffer.from("reference");
+    webReference.fetchWebReferenceImage
+      .mockResolvedValueOnce(reference)
+      .mockRejectedValueOnce(new webReference.WebReferenceImageError("無法從 example.org 取得參考圖片：網頁沒有代表圖"));
+    const events = [];
+    const images = await generate({
+      deckId: "deck", jobId: "job", tenantId: "tenant", modelKey: CONFIG.modelKey,
+      outline: outlineOf([
+        slide({ image_reference_url: "https://example.com/mascot", image_reference_use: "redraw" }),
+        slide({ slide_number: 2, image_reference_url: "https://example.org/page", image_reference_use: "redraw" }),
+        slide({ slide_number: 3 }),
+      ]),
+      onProgress: async (event) => events.push(event),
+    });
+
+    expect(images).toEqual({ 1: ["slide_01.png"], 3: ["slide_03.png"] });
+    expect(webReference.fetchWebReferenceImage.mock.calls.map(([request]) => request.pageUrl))
+      .toEqual(["https://example.com/mascot", "https://example.org/page"]);
+    const requests = imageProviders.renderImage.mock.calls.map(([request]) => request);
+    expect(requests.map((request) => request.referenceImage)).toEqual([reference, undefined]);
+    expect(events).toContainEqual(expect.objectContaining({
+      status: "failed", slideNumber: 2,
+      detail: "第 2 頁無法從 example.org 取得參考圖片：網頁沒有代表圖，改以純版面呈現",
+    }));
+  });
+
+  it("places a real subject's original image with its credit and a document picture as-is", async () => {
+    const original = Buffer.from("original");
+    webReference.fetchWebReferenceImage.mockResolvedValueOnce(original);
+    const loadSourceImages = vi.fn().mockResolvedValue(new Map([
+      ["source-01.jpg", { buffer: Buffer.from("document"), contentType: "image/jpeg" }],
+    ]));
+    const images = await generate({
+      deckId: "deck", jobId: "job", tenantId: "tenant", modelKey: CONFIG.modelKey, loadSourceImages,
+      outline: outlineOf([
+        slide({ image_reference_url: "https://www.example.com/product", image_reference_use: "original" }),
+        slide({ slide_number: 2, source_image: "source-01.jpg" }),
+      ]),
+    });
+
+    expect(images).toEqual({ 1: ["slide_01.webp"], 2: ["slide_02.jpg"] });
+    expect(imageProviders.renderImage).not.toHaveBeenCalled();
+    expect(imageModels.resolveImageModel).not.toHaveBeenCalled();
+    expect(loadSourceImages).toHaveBeenCalledTimes(1);
+    expect(pptMaster.writeImage).toHaveBeenCalledWith(expect.objectContaining({
+      name: "slide_01.webp", buffer: original, credit: "example.com", sourceUrl: "https://www.example.com/product",
+    }));
+    expect(pptMaster.writeImage).toHaveBeenCalledWith(expect.objectContaining({
+      name: "slide_02.jpg", contentType: "image/jpeg", credit: "",
+    }));
+  });
+
+  it("reports a document picture that can no longer be loaded", async () => {
+    const events = [];
+    const images = await generate({
+      deckId: "deck", jobId: "job", tenantId: "tenant", modelKey: CONFIG.modelKey,
+      loadSourceImages: vi.fn().mockRejectedValue(new DeckChatError("參考文件已過期，無法放入文件中的圖片")),
+      outline: outlineOf([slide({ source_image: "source-01.png" })]),
+      onProgress: async (event) => events.push(event),
+    });
+
+    expect(images).toEqual({});
+    expect(events).toContainEqual(expect.objectContaining({
+      status: "failed", slideNumber: 1,
+      detail: "第 1 頁參考文件已過期，無法放入文件中的圖片，改以純版面呈現",
+    }));
   });
 });

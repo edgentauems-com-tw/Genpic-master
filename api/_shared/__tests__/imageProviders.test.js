@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const gptImage = require("../gptImage");
 const blobStorage = require("../blobStorage");
 gptImage.generateGptImage = vi.fn();
+gptImage.editGptImage = vi.fn();
 blobStorage.fetchImageSource = vi.fn();
 const { renderImage } = require("../imageProviders");
 
@@ -54,6 +55,18 @@ describe("renderImage", () => {
       config, prompt: "x", aspectRatio: undefined, quality: undefined,
     });
     expect(blobStorage.fetchImageSource).not.toHaveBeenCalled();
+  });
+
+  it("draws from reference image bytes through the edit endpoint", async () => {
+    const config = { modelKey: "gpt-image-2" };
+    gptImage.editGptImage.mockResolvedValue({ imageUrl: "data:image/png;base64,aQ==" });
+
+    await renderImage({ config, prompt: "mascot", aspectRatio: "16:9", referenceImage: Buffer.from("ref") });
+
+    expect(gptImage.editGptImage).toHaveBeenCalledExactlyOnceWith({
+      config, imageBase64: Buffer.from("ref").toString("base64"), prompt: "mascot", aspectRatio: "16:9", quality: undefined,
+    });
+    expect(gptImage.generateGptImage).not.toHaveBeenCalled();
   });
 
   it("propagates image download failures", async () => {

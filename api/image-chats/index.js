@@ -6,6 +6,7 @@ const { ImageModelError } = require("../_shared/imageModelConfig");
 const { createImageJob } = require("../_shared/imageJobs");
 const { buildImagePrompt, buildTransformPrompt } = require("../_shared/imagePrompt");
 const { resolveOwnedImageUpload } = require("../_shared/imageUploads");
+const { WebReferenceImageError, storeWebReferenceImage } = require("../_shared/webReferenceImage");
 const { LlmConfigurationError, resolveRoleModel } = require("../_shared/llmModels");
 const { LlmStreamError, streamResponse } = require("../_shared/llmRuntime");
 const {
@@ -29,9 +30,10 @@ const activeTurns = new Map();
 const isKnownError = (err) =>
   err instanceof ImageChatRequestError ||
   err instanceof ImageModelError ||
-  err instanceof LlmConfigurationError;
+  err instanceof LlmConfigurationError ||
+  err instanceof WebReferenceImageError;
 
-const queueImage = ({ identity, turn, upload, mask, image, position, assistantMessage, text, onPrompt }) => {
+const queueImage = ({ identity, turn, reference, mask, image, position, assistantMessage, text, onPrompt }) => {
   const { settings, style } = turn;
   const generate = image.action === "generate";
   const prompt = generate
@@ -42,7 +44,7 @@ const queueImage = ({ identity, turn, upload, mask, image, position, assistantMe
         purpose: image.purpose,
         imageLanguage: settings.imageLanguage,
         aspectRatio: settings.aspectRatio,
-        hasReferenceImage: Boolean(upload),
+        hasReferenceImage: Boolean(reference),
       })
     : buildTransformPrompt({
         mode: "refine",
@@ -60,8 +62,8 @@ const queueImage = ({ identity, turn, upload, mask, image, position, assistantMe
     prompt,
     aspectRatio: settings.aspectRatio,
     quality: settings.quality ?? undefined,
-    operation: generate && !upload ? "generate" : "edit",
-    sourceUploadId: generate && upload ? upload.id : null,
+    operation: generate && !reference ? "generate" : "edit",
+    sourceUploadId: generate && reference ? reference.id : null,
     sourceJobId,
     maskUploadId: generate ? null : mask?.id ?? null,
     transparentBackground: image.transparentBackground,
@@ -78,9 +80,12 @@ const queueImage = ({ identity, turn, upload, mask, image, position, assistantMe
   });
 };
 
-const describeFailure = (err, disconnected) => {
+const describeFailure = (err, { disconnected, stopped }) => {
   if (disconnected) {
     return { status: "interrupted", code: "client_disconnected", message: "連線中斷，回覆未完成" };
+  }
+  if (stopped) {
+    return { status: "interrupted", code: "stopped", message: "回覆已停止" };
   }
   if (err instanceof LlmStreamError) {
     return {
@@ -203,7 +208,7 @@ const runTurn = async (context, { identity, owner, turn }) => {
         });
       }
       reasoning = "";
-      const { images, notes } = resolveDecision(reply.toolCalls, agentTurn);
+      const { images, notes } = resolveDecision(reply.toolCalls, agentTurn, reply.searches);
       finish();
       if (notes.length > 0) {
         start("remember_preference");
@@ -212,13 +217,24 @@ const runTurn = async (context, { identity, owner, turn }) => {
         stream.send("memory", { notes });
         finish();
       }
+      const referenceUrls = [...new Set(images.map((image) => image.referenceUrl).filter(Boolean))];
+      const references = new Map();
+      if (referenceUrls.length > 0) {
+        start("reference");
+        const signal = AbortSignal.any([stream.signal, stop.signal]);
+        const uploads = await Promise.all(referenceUrls.map((pageUrl) =>
+          storeWebReferenceImage({ pageUrl, ...identity, signal })));
+        referenceUrls.forEach((pageUrl, index) => references.set(pageUrl, uploads[index]));
+        finish();
+      }
       if (images.length === 0) {
         await chats.completeReply(assistantMessage.id, text);
       }
       for (const [position, image] of images.entries()) {
         start("prompt");
         const job = await queueImage({
-          identity, turn, upload, mask, image, position, assistantMessage, text,
+          identity, turn, mask, image, position, assistantMessage, text,
+          reference: image.referenceUrl ? references.get(image.referenceUrl) : upload,
           onPrompt: () => {
             finish();
             start(image.action === "generate" ? "generate_image" : "refine_image");
@@ -234,7 +250,7 @@ const runTurn = async (context, { identity, owner, turn }) => {
         });
       }
     } catch (err) {
-      const failure = describeFailure(err, stream.signal.aborted);
+      const failure = describeFailure(err, { disconnected: stream.signal.aborted, stopped: stop.signal.aborted });
       finish(failure.status);
       if (failure.code === "chat_failed") {
         context.log.error("Image chat turn failed:", { code: err?.code, status: err?.status });

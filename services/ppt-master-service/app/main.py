@@ -7,9 +7,9 @@ the deterministic Python half of the ppt-master pipeline.
 from __future__ import annotations
 
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import Body, Depends, FastAPI, File, Header, HTTPException, Response, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from . import config, deck_template, skill
@@ -73,6 +73,7 @@ class WriteSlideRequest(BaseModel):
 
 class ExportDeckRequest(BaseModel):
     fileStem: str = Field(default="deck", max_length=60)
+    motion: Literal["entrance", "transition"]
     roles: list[str] | None = Field(default=None, min_length=1, max_length=20)
     colors: dict[str, dict[str, str]] = Field(default_factory=dict)
 
@@ -120,10 +121,9 @@ def template_spec(kind: str, template_id: str, _: Authenticated) -> dict:
 async def convert_source(_: Authenticated, file: UploadFile = File(...)) -> dict:
     payload = await read_upload(file)
     try:
-        markdown = skill.convert_source(file.filename or "source.pdf", payload)
+        return skill.convert_source(file.filename or "source.pdf", payload)
     except skill.SkillError as error:
         raise skill_failure(error) from error
-    return {"markdown": markdown}
 
 
 @app.post("/decks", status_code=201)
@@ -168,20 +168,25 @@ def delete_slide(deck_id: str, name: str, _: Authenticated) -> Response:
 
 @app.put("/decks/{deck_id}/images/{name}")
 async def write_image(
-    deck_id: str, name: str, _: Authenticated, file: UploadFile = File(...)
+    deck_id: str,
+    name: str,
+    _: Authenticated,
+    file: UploadFile = File(...),
+    credit: Annotated[str | None, Form(max_length=120)] = None,
+    sourceUrl: Annotated[str | None, Form(max_length=2048)] = None,
 ) -> dict:
     payload = await read_upload(file)
     try:
-        target = skill.write_image(deck_id, name, payload)
+        target = skill.write_image(deck_id, name, payload, credit=credit, source_url=sourceUrl)
     except skill.SkillError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return {"file": target.name, "bytes": len(payload)}
 
 
 @app.post("/decks/{deck_id}/check")
-def check_deck(deck_id: str, _: Authenticated) -> dict:
+def check_deck(deck_id: str, _: Authenticated, stage: Literal["early", "final"] = "final") -> dict:
     try:
-        return skill.check_deck(deck_id)
+        return skill.check_deck(deck_id, stage=stage)
     except skill.SkillError as error:
         raise skill_failure(error) from error
 
@@ -201,7 +206,7 @@ def set_template(
 @app.post("/decks/{deck_id}/export")
 def export_deck(deck_id: str, body: ExportDeckRequest, _: Authenticated) -> Response:
     try:
-        payload = skill.export_deck(deck_id, file_stem=body.fileStem)
+        payload = skill.export_deck(deck_id, motion=body.motion)
         if body.roles:
             return Response(
                 content=deck_template.export_bundle(skill.deck_root(deck_id), payload, body.roles, body.colors),

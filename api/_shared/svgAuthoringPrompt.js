@@ -4,6 +4,7 @@ const {
   DECK_CHART_TYPES,
   DECK_MAX_SLIDES,
   DECK_TABLE_SCHEMA,
+  imageCredit,
   normalizeImageDensity,
 } = require("./deckContract");
 const { describeDesignSystem } = require("./deckDesign");
@@ -214,7 +215,12 @@ ${describeFrameCatalog()}
 ${IMAGE_DENSITY_GUIDANCE[density]}
 - image_prompt 是簡潔、自然的英文 Content brief。用完整句子描述一個清楚主體、可見動作或狀態、場景及必要構圖意圖；不要輸出逗號分隔的關鍵字串或 8K、masterpiece、best quality 等空泛品質詞。
 - image_prompt 只負責每頁獨有的畫面內容，不要加入全份簡報的藝術風格、圖片在頁面上的尺寸或位置；系統會從設計系統與骨架另行加入，避免重複或衝突。
-- image_prompt 不得自行捏造素材沒有的人物、事件、產品、統計或引用，也不要出現任何文字、字母、數字、圖表、標誌或浮水印。
+- image_prompt 不得自行捏造素材沒有的人物、事件、產品、統計或引用，也不要出現任何文字、字母、數字、圖表、標誌或浮水印（以 redraw 參考圖重繪的頁面可以畫出參考圖中的標誌）。
+- 素材中的 ![說明](source-01.png) 是使用者文件內的圖片。某頁最適合直接使用文件中的照片、截圖或圖表時，把該檔名原樣填入 source_image 並將 needs_image 設為 true；系統會直接放入原圖，不會重畫。只能使用素材中出現的檔名。
+- 某頁要呈現 webSources 中查到的特定品牌標誌、產品、地點或圖式時，把最能呈現它外觀的那個來源網址原樣填入 image_reference_url，並設定 image_reference_use：
+  - 真實存在的產品、地點、建築、作品或品牌標誌用 "original"：系統會直接放入該網頁的代表圖片，並要求頁面標註圖片來源；不可讓 AI 重畫真實事物。
+  - 只有虛構角色、吉祥物或插畫用 "redraw"：系統以該圖為參考重新繪製。
+  只能使用 webSources 列出的網址，其他頁面省略這兩個欄位。不要用真實人物的照片。
 - 圖片在版面上的角色由骨架決定，你只需要決定哪幾頁值得配圖。
 
 請只回傳 JSON（chart 與 table 為選填，沒有數據就整個省略）：
@@ -278,11 +284,14 @@ const buildSlideUserMessage = ({
     slide.key_points.length > 0
       ? slide.key_points.map((point, index) => `${index + 1}. ${point}`).join("\n")
       : "（無條列重點，請用一段精煉敘述呈現）";
+  const credit = imageCredit(slide);
   const images =
     Array.isArray(availableImages) && availableImages.length > 0
       ? `\n可用圖片（僅能使用這些檔名）：\n${availableImages
           .map((name) => `- ../images/${name}`)
-          .join("\n")}`
+          .join("\n")}${credit
+          ? `\n這張圖片是 ${credit} 的原圖：放在圖片旁，以可讀的小字標註「圖片來源：${credit}」，不可省略。`
+          : ""}`
       : "\n本頁沒有可用圖片。";
 
   return [

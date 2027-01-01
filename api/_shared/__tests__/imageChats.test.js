@@ -49,7 +49,7 @@ describe("image chat agent contract", () => {
   it("resolves images and memory notes from the tool calls", () => {
     expect(agent.resolveDecision([], turn)).toEqual({ images: [], notes: [] });
     expect(agent.resolveDecision([{ name: "generate_image", arguments: { prompt: " 貓 " } }], turn))
-      .toEqual({ images: [{ action: "generate", prompt: "貓", purpose: "infographic", transparentBackground: false }], notes: [] });
+      .toEqual({ images: [{ action: "generate", prompt: "貓", purpose: "infographic", referenceUrl: null, transparentBackground: false }], notes: [] });
     expect(agent.resolveDecision(
       [{ name: "generate_image", arguments: { prompt: "貓", purpose: "freeform" } }], turn
     ).images[0]).toMatchObject({ purpose: "freeform" });
@@ -66,11 +66,39 @@ describe("image chat agent contract", () => {
       { name: "generate_image", arguments: { prompt: "秋" } },
     ], turn)).toEqual({
       images: [
-        { action: "generate", prompt: "春", purpose: "infographic", transparentBackground: false },
-        { action: "generate", prompt: "秋", purpose: "infographic", transparentBackground: false },
+        { action: "generate", prompt: "春", purpose: "infographic", referenceUrl: null, transparentBackground: false },
+        { action: "generate", prompt: "秋", purpose: "infographic", referenceUrl: null, transparentBackground: false },
       ],
       notes: ["一律 16:9"],
     });
+  });
+
+  it("takes a reference image only from this turn's completed search sources", () => {
+    const source = "https://example.com/character";
+    const searches = [
+      { id: "ws_1", status: "completed", query: "角色", sources: [{ url: source, title: "角色" }] },
+      { id: "ws_2", status: "failed", query: "", sources: [{ url: "https://failed.example/", title: "" }] },
+    ];
+    const withReference = (url) => [{ name: "generate_image", arguments: { prompt: "角色", reference_url: url } }];
+    const generate = agent.toolsFor(turn)[0];
+    expect(generate.parameters.properties).toHaveProperty("reference_url");
+
+    expect(agent.resolveDecision(withReference(` ${source} `), turn, searches).images[0])
+      .toMatchObject({ referenceUrl: source });
+    expect(() => agent.resolveDecision(withReference("https://failed.example/"), turn, searches))
+      .toThrow(agent.ImageChatDecisionError);
+    expect(() => agent.resolveDecision(withReference("https://made-up.example/"), turn, searches))
+      .toThrow(agent.ImageChatDecisionError);
+  });
+
+  it("keeps the user's attachment as the only reference", () => {
+    const attached = { ...turn, hasAttachment: true };
+    const searches = [{ id: "ws_1", status: "completed", query: "q", sources: [{ url: "https://example.com/", title: "" }] }];
+    expect(agent.toolsFor(attached)[0].parameters.properties).not.toHaveProperty("reference_url");
+    expect(agent.buildSystemMessage(attached)).not.toContain("reference_url");
+    expect(() => agent.resolveDecision(
+      [{ name: "generate_image", arguments: { prompt: "a", reference_url: "https://example.com/" } }], attached, searches
+    )).toThrow(agent.ImageChatDecisionError);
   });
 
   const call = (prompt) => ({ name: "generate_image", arguments: { prompt } });

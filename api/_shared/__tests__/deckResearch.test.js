@@ -25,7 +25,7 @@ describe("researchDeckTurn", () => {
     });
     const onSearch = vi.fn();
 
-    const notes = await researchDeckTurn({
+    const { notes, sourceUrls } = await researchDeckTurn({
       llm,
       text: "參考 https://www.edgentauems.com.tw/ 做公司介紹",
       history: [{ text: "想做公司簡報", reply: "請問是哪家公司？" }],
@@ -33,6 +33,7 @@ describe("researchDeckTurn", () => {
     });
 
     expect(notes).toContain("設施管理");
+    expect(sourceUrls).toEqual(["https://www.edgentauems.com.tw/"]);
     expect(onSearch.mock.calls.map(([search]) => search)).toEqual([progress, cited]);
     const call = llmRuntime.streamResponse.mock.calls[0][0];
     expect(call).toMatchObject({ llm, tools: [], maxWebSearches: 3 });
@@ -46,6 +47,7 @@ describe("researchDeckTurn", () => {
 
   it("returns no notes when the model decides the request needs no web information", async () => {
     llmRuntime.streamResponse.mockResolvedValue({ text: "無。", reasoning: "", toolCalls: [], searches: [] });
-    await expect(researchDeckTurn({ llm, text: "把第三頁移到最前面", history: [], onSearch: vi.fn() })).resolves.toBe("");
+    await expect(researchDeckTurn({ llm, text: "把第三頁移到最前面", history: [], onSearch: vi.fn() }))
+      .resolves.toEqual({ notes: "", sourceUrls: [] });
   });
 });

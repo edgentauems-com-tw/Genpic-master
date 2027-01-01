@@ -8,6 +8,7 @@ const labels = {
   preferences: "取得偏好設定",
   analysis: "分析創作需求",
   remember_preference: "儲存偏好設定",
+  reference: "取得參考圖片",
   prompt: "組合圖片提示詞",
   generate_image: "呼叫圖片生成工具",
   refine_image: "呼叫圖片修改工具",

@@ -50,7 +50,22 @@ const mergeSettings = (...patches) => {
   return settings;
 };
 
-const buildOutlineSnapshot = ({ raw, settings, previous, sourceUploadId, fileName }) => {
+/**
+ * The outline model may only reference pages the research actually found, or
+ * keep a reference an existing page already had, and only pictures the source
+ * document actually contains. Anything else is model invention and is
+ * dropped, so the page is illustrated from its brief alone.
+ */
+const keepKnownImages = (slide, referenceUrls, sourceImages = new Set()) => ({
+  ...slide,
+  ...(slide.image_reference_url && !referenceUrls.has(slide.image_reference_url) &&
+    { image_reference_url: "", image_reference_use: "" }),
+  ...(slide.source_image && !sourceImages.has(slide.source_image) && { source_image: "" }),
+});
+
+const buildOutlineSnapshot = ({
+  raw, settings, previous, sourceUploadId, fileName, referenceUrls = new Set(), sourceImages = new Set(),
+}) => {
   if (typeof raw?.title !== "string" || !raw.title.trim() || raw.title.length > 200 ||
       !Array.isArray(raw.slides) || raw.slides.length !== settings.slideCount ||
       raw.slides.some((slide) => typeof slide?.title !== "string" || !slide.title.trim())) {
@@ -67,12 +82,12 @@ const buildOutlineSnapshot = ({ raw, settings, previous, sourceUploadId, fileNam
     const candidate = raw.slides[index].slideId;
     const slideId = allowed.has(candidate) && !used.has(candidate) ? candidate : randomUUID();
     used.add(slideId);
-    return { ...slide, slideId };
+    return { ...keepKnownImages(slide, referenceUrls, sourceImages), slideId };
   });
   return { kind: "generate", outline, settings, sourceUploadId, fileName };
 };
 
-const buildEditSnapshot = ({ base, operations, selection, summary, referenceIds = [] }) => {
+const buildEditSnapshot = ({ base, operations, selection, summary, referenceIds = [], referenceUrls = new Set() }) => {
   if (!Array.isArray(operations) || !operations.length || operations.length > DECK_MAX_SLIDES) {
     invalid("請指定要修改的頁面與內容");
   }
@@ -110,7 +125,7 @@ const buildEditSnapshot = ({ base, operations, selection, summary, referenceIds 
       const density = base.settings.imageDensity === "every" || (base.settings.imageDensity === "key" && content.needs_image)
         ? "every" : "none";
       const [slide] = applyImagePolicy({ outline: added, density }).outline.slides;
-      byId.set(slideId, { ...slide, slideId });
+      byId.set(slideId, { ...keepKnownImages(slide, referenceUrls), slideId });
       placements.set(slideId, anchor);
       actions.push({ slideId, type, anchor });
       continue;
@@ -133,6 +148,14 @@ const buildEditSnapshot = ({ base, operations, selection, summary, referenceIds 
       if (type === "repaint") {
         if (repaints.has(slideId)) invalid("同一頁只能指定一次重畫");
         repaints.add(slideId);
+        /**
+         * A repaint is an AI drawing. It cannot reuse a document picture, and
+         * redrawing a real product or place from its photo is what the original
+         * image is for, so both sources give way to the instruction.
+         */
+        const slide = byId.get(slideId);
+        byId.set(slideId, { ...slide, source_image: "",
+          ...(slide.image_reference_use === "original" && { image_reference_url: "", image_reference_use: "" }) });
       } else {
         if (revisions.has(slideId)) invalid("同一頁的修改請合併描述");
         revisions.set(slideId, instruction.trim());
@@ -140,7 +163,9 @@ const buildEditSnapshot = ({ base, operations, selection, summary, referenceIds 
           const slide = byId.get(slideId);
           const [updated] = normalizeOutline({ slides: [{ ...slide, ...content,
             title: typeof content.title === "string" && content.title.trim() ? content.title : slide.title,
-            page_role: slide.page_role, needs_image: slide.needs_image, image_prompt: slide.image_prompt }] }).slides;
+            page_role: slide.page_role, needs_image: slide.needs_image, image_prompt: slide.image_prompt,
+            image_reference_url: slide.image_reference_url, image_reference_use: slide.image_reference_use,
+            source_image: slide.source_image }] }).slides;
           byId.set(slideId, { ...updated, slideId });
         }
       }

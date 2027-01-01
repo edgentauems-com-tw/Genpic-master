@@ -21,6 +21,30 @@ const {
 /** Pages share only the design system, so they can be authored side by side. */
 const SLIDE_CONCURRENCY = 3;
 
+/** ppt-master checks P01–P05 before authoring P06 on decks of 7+ pages. */
+const EARLY_GATE_MIN_SLIDES = 7;
+const EARLY_GATE_PAGES = 5;
+
+/**
+ * Gate messages that recur on two or more pages. Numbers are masked so the
+ * same rule reported with page-specific measurements counts as one problem.
+ */
+const sharedProblems = (report) => {
+  const counts = new Map();
+  for (const file of report?.files || []) {
+    const seen = new Set();
+    for (const message of [...(file.errors || []), ...(file.warnings || [])]) {
+      const key = String(message).replace(/\d+(?:\.\d+)?/g, "#");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const entry = counts.get(key) || { message: String(message), pages: 0 };
+      entry.pages += 1;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()].filter(({ pages }) => pages >= 2).map(({ message }) => message).slice(0, 8);
+};
+
 /** Azure rate limits reset every minute; a background job can wait that out. */
 const RATE_LIMIT_WAIT_MS = 60_000;
 
@@ -149,6 +173,11 @@ const authorSlideWithRepair = async ({
 /**
  * Author every slide, then repair rejected slides using the Python quality
  * gate's own error strings until the whole roster passes.
+ *
+ * Decks of EARLY_GATE_MIN_SLIDES or more follow ppt-master's early gate: the
+ * first EARLY_GATE_PAGES pages are written and checked on their own, and the
+ * problems they share are handed to the remaining pages so a systematic
+ * mistake is fixed once instead of repeated across the deck.
  */
 const authorDeck = async ({
   deckId,
@@ -172,7 +201,7 @@ const authorDeck = async ({
     total: totalSlides,
   });
 
-  await mapWithConcurrency(outline.slides, SLIDE_CONCURRENCY, async (slide, index) => {
+  const authorSlide = (pageSystemMessage) => async (slide, index) => {
     await onProgress?.({
       step: "slides",
       slideNumber: slide.slide_number,
@@ -191,7 +220,7 @@ const authorDeck = async ({
     const availableImages = imagesBySlide[slide.slide_number] || [];
     const edit = edits[slide.slideId];
     let { svg, attempts, problems } = await authorSlideWithRepair({
-      systemMessage,
+      systemMessage: pageSystemMessage,
       llm,
       deckTitle: outline.title,
       slide,
@@ -218,7 +247,7 @@ const authorDeck = async ({
       });
 
       const fallback = await authorSlideWithRepair({
-        systemMessage,
+        systemMessage: pageSystemMessage,
         llm,
         deckTitle: outline.title,
         slide,
@@ -244,7 +273,7 @@ const authorDeck = async ({
     }
 
     await pptMaster.writeSlide({ deckId, name: fileName, content: svg });
-    authored[index] = { slide, fileName, svg, retreated };
+    authored[index] = { slide, fileName, svg, retreated, systemMessage: pageSystemMessage };
     await onSlidePreview?.({
       slideNumber: slide.slide_number,
       title: slide.title,
@@ -264,7 +293,86 @@ const authorDeck = async ({
       current: completed,
       total: totalSlides,
     });
-  });
+  };
+
+  /** Repair the pages the gate rejected until it passes or the rounds run out. */
+  const repairUntilPassing = async (stage, initial) => {
+    let report = initial ?? await pptMaster.checkDeck({ deckId, stage });
+    for (let round = 1; round <= DECK_MAX_REPAIR_ROUNDS && !report.passed; round += 1) {
+      const failing = authored.filter(
+        (item) => item && !item.retained && collectSlideProblems(report, item.fileName).length > 0
+      );
+      if (failing.length === 0) break;
+
+      await onProgress?.({
+        step: "quality",
+        detail: `修正 ${failing.length} 頁（第 ${round} 輪）`,
+        current: totalSlides,
+        total: totalSlides,
+      });
+
+      await mapWithConcurrency(failing, SLIDE_CONCURRENCY, async (item) => {
+        const problems = collectSlideProblems(report, item.fileName);
+        const repaired = await authorSlideSvg({
+          systemMessage: item.systemMessage,
+          llm,
+          userMessage: buildRepairUserMessage({
+            slide: item.slide,
+            previousSvg: item.svg,
+            problems,
+            frameGeometry: item.retreated,
+          }),
+        });
+        item.svg = repaired;
+        await pptMaster.writeSlide({ deckId, name: item.fileName, content: repaired });
+        await onSlidePreview?.({
+          slideNumber: item.slide.slide_number,
+          title: item.slide.title,
+          svg: repaired,
+        });
+        await onProgress?.({
+          step: "quality",
+          status: "succeeded",
+          slideNumber: item.slide.slide_number,
+          detail: `第 ${item.slide.slide_number} 頁已修正（第 ${round} 輪）`,
+        });
+      });
+
+      report = await pptMaster.checkDeck({ deckId, stage });
+    }
+    return report;
+  };
+
+  const earlyCount = totalSlides >= EARLY_GATE_MIN_SLIDES ? EARLY_GATE_PAGES : 0;
+  let restSystemMessage = systemMessage;
+  if (earlyCount) {
+    await mapWithConcurrency(outline.slides.slice(0, earlyCount), SLIDE_CONCURRENCY, authorSlide(systemMessage));
+    await onProgress?.({
+      step: "quality",
+      detail: `前 ${earlyCount} 頁早期檢查`,
+      current: completed,
+      total: totalSlides,
+    });
+    const early = await pptMaster.checkDeck({ deckId, stage: "early" });
+    const lessons = sharedProblems(early);
+    await repairUntilPassing("early", early);
+    if (lessons.length) {
+      restSystemMessage = `${systemMessage}\n\n# 前 ${earlyCount} 頁檢查發現的共通問題\n以下問題在多頁重複出現，其餘頁面從一開始就要避免：\n${lessons.map((lesson) => `- ${lesson}`).join("\n")}`;
+    }
+    await onProgress?.({
+      step: "quality",
+      status: "succeeded",
+      detail: lessons.length
+        ? `早期檢查完成，${lessons.length} 項共通問題已帶入其餘頁面`
+        : "早期檢查完成",
+      current: completed,
+      total: totalSlides,
+    });
+  }
+  const rest = outline.slides.slice(earlyCount);
+  await mapWithConcurrency(rest, SLIDE_CONCURRENCY, (slide, index) =>
+    authorSlide(restSystemMessage)(slide, earlyCount + index)
+  );
 
   const retreatedCount = authored.filter((item) => item.retreated).length;
   await onProgress?.({
@@ -285,49 +393,7 @@ const authorDeck = async ({
     total: totalSlides,
   });
 
-  let report = await pptMaster.checkDeck({ deckId });
-  for (let round = 1; round <= DECK_MAX_REPAIR_ROUNDS && !report.passed; round += 1) {
-    const failing = authored.filter(
-      (item) => !item.retained && collectSlideProblems(report, item.fileName).length > 0
-    );
-    if (failing.length === 0) break;
-
-    await onProgress?.({
-      step: "quality",
-      detail: `修正 ${failing.length} 頁（第 ${round} 輪）`,
-      current: totalSlides,
-      total: totalSlides,
-    });
-
-    await mapWithConcurrency(failing, SLIDE_CONCURRENCY, async (item) => {
-      const problems = collectSlideProblems(report, item.fileName);
-      const repaired = await authorSlideSvg({
-        systemMessage,
-        llm,
-        userMessage: buildRepairUserMessage({
-          slide: item.slide,
-          previousSvg: item.svg,
-          problems,
-          frameGeometry: item.retreated,
-        }),
-      });
-      item.svg = repaired;
-      await pptMaster.writeSlide({ deckId, name: item.fileName, content: repaired });
-      await onSlidePreview?.({
-        slideNumber: item.slide.slide_number,
-        title: item.slide.title,
-        svg: repaired,
-      });
-      await onProgress?.({
-        step: "quality",
-        status: "succeeded",
-        slideNumber: item.slide.slide_number,
-        detail: `第 ${item.slide.slide_number} 頁已修正（第 ${round} 輪）`,
-      });
-    });
-
-    report = await pptMaster.checkDeck({ deckId });
-  }
+  const report = await repairUntilPassing("final");
 
   if (!report.passed) {
     const details = [

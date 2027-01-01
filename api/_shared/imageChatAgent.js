@@ -34,28 +34,41 @@ const TRANSPARENT_BACKGROUND_PARAM = Object.freeze({
     "Set true only when the user asks for a transparent background or to remove/cut out the background (去背). The result is then a real transparent PNG; never describe a checkerboard or transparency in the prompt text.",
 });
 
-const GENERATE_TOOL = Object.freeze({
+const GENERATE_PROPERTIES = Object.freeze({
+  prompt: {
+    type: "string",
+    description:
+      "Self-contained description of the image content: subject, scene, composition, and any exact on-image text. Merge every requirement still in force from the conversation.           Do not restate the applied style, aspect ratio, or text-language settings; they are applied automatically. Exception: when the content includes children and no style is applied, state a non-photorealistic illustration style (for example flat children's-book cartoon illustration, not photorealistic) inside this description.",
+  },
+  purpose: {
+    type: "string",
+    enum: [...IMAGE_PURPOSES],
+    description: "infographic or freeform image. Omit to keep the current setting.",
+  },
+  transparent_background: TRANSPARENT_BACKGROUND_PARAM,
+});
+
+const REFERENCE_URL_PARAM = Object.freeze({
+  type: "string",
+  description:
+    "Exact URL of one web_search source from this turn whose main image shows the character, brand, logo, product, or diagram to match. Its representative image becomes the visual reference. Omit when no searched source shows it.",
+});
+
+const generateTool = (withReference) => Object.freeze({
   name: "generate_image",
   description:
     `Create one brand-new image. Call only when the request has enough detail to draw. Call once per distinct image when the user asks for several (at most ${MAX_IMAGES_PER_TURN} images per turn). Do not call it to ask questions.`,
   parameters: {
     type: "object",
-    properties: {
-      prompt: {
-        type: "string",
-        description:
-          "Self-contained description of the image content: subject, scene, composition, and any exact on-image text. Merge every requirement still in force from the conversation.           Do not restate the applied style, aspect ratio, or text-language settings; they are applied automatically. Exception: when the content includes children and no style is applied, state a non-photorealistic illustration style (for example flat children's-book cartoon illustration, not photorealistic) inside this description.",
-      },
-      purpose: {
-        type: "string",
-        enum: [...IMAGE_PURPOSES],
-        description: "infographic or freeform image. Omit to keep the current setting.",
-      },
-      transparent_background: TRANSPARENT_BACKGROUND_PARAM,
-    },
+    properties: withReference
+      ? { ...GENERATE_PROPERTIES, reference_url: REFERENCE_URL_PARAM }
+      : GENERATE_PROPERTIES,
     required: ["prompt"],
   },
 });
+
+const GENERATE_TOOL = generateTool(true);
+const GENERATE_WITH_ATTACHMENT_TOOL = generateTool(false);
 
 const REFINE_TOOL = Object.freeze({
   name: "refine_image",
@@ -111,8 +124,11 @@ const buildSystemMessage = (turn) => `你是 Pixora 的對話式生圖助理，�
 何時搜尋網路：
 - 要搜尋：近期事件、節慶、賽事或展覽；品牌、產品、包裝、標誌或店家；真實地點、建築或地標；特定人物、角色、作品、在地用語或流行語；要畫進圖裡的數據、日期、規格或價格。
 - 不要搜尋：純創意或虛構的畫面；修改目前圖片或調整風格、構圖、顏色；使用者已經提供的資訊；常識、閒聊或你要追問使用者的時候。
-- 不要為了取得真實人物的長相而搜尋。
-- 生圖模型看不到搜尋結果，必須把查到的關鍵事實（外觀、顏色、文字、數據）寫進 generate_image 的描述。
+- 不要為了取得真實人物的長相而搜尋，也不要用真實人物的照片當參考圖。
+- 生圖模型看不到搜尋到的文字，必須把查到的關鍵事實（外觀、顏色、文字、數據）寫進 generate_image 的描述。
+${turn.hasAttachment
+    ? "- 使用者已附上參考圖，生成新圖時以附圖為參考，不要另外指定搜尋來源的圖片。"
+    : "- 要畫出搜尋到的特定角色、品牌標誌、產品、包裝或圖式的樣子時，把最能呈現它外觀的那個搜尋來源網址原樣填入 generate_image 的 reference_url，系統會抓取該網頁的代表圖片當作參考圖；只能填本輪搜尋結果中的網址，同時仍要把關鍵外觀寫進描述。"}
 - 暱稱、迷因、網路用語或角色別名：第一次搜尋不明確時，換個寫法再搜一次（例如加上「梗」「迷因」「角色」「出處」，或改用簡體、英文）。
 - 搜尋結果中有一個明顯最知名的對象（例如熱門角色或迷因），就直接採用並在回覆中用一句話說明你理解的是誰；只有多個對象同樣可能時才追問。
 - 查不到可靠資料時，直接告訴使用者並詢問細節，不要自行編造。
@@ -172,7 +188,7 @@ const buildModelMessages = (history, content) => {
 };
 
 const toolsFor = (turn) => turn.hasMask ? [REFINE_TOOL] : [
-  GENERATE_TOOL,
+  turn.hasAttachment ? GENERATE_WITH_ATTACHMENT_TOOL : GENERATE_TOOL,
   ...(turn.hasSelectedImage ? [REFINE_TOOL] : []),
   REMEMBER_TOOL,
 ];
@@ -201,7 +217,16 @@ const resolveTransparentBackground = (value) => {
   return value === true;
 };
 
-const resolveImageCall = (call, turn) => {
+const resolveReferenceUrl = (value, turn, sourceUrls) => {
+  if (value === undefined || value === null || value === "") return null;
+  const url = typeof value === "string" ? value.trim() : "";
+  if (turn.hasAttachment || !sourceUrls.has(url)) {
+    throw new ImageChatDecisionError("對話模型指定的參考圖片來源不在本輪搜尋結果中，未建立圖片工作");
+  }
+  return url;
+};
+
+const resolveImageCall = (call, turn, sourceUrls) => {
   if (call.name === GENERATE_TOOL.name && !turn.hasMask) {
     const purpose = call.arguments.purpose;
     if (purpose !== undefined && !IMAGE_PURPOSES.includes(purpose)) {
@@ -211,6 +236,7 @@ const resolveImageCall = (call, turn) => {
       action: "generate",
       prompt: requireToolText(call.arguments.prompt, "生圖描述"),
       purpose: purpose || turn.settings.purpose,
+      referenceUrl: resolveReferenceUrl(call.arguments.reference_url, turn, sourceUrls),
       transparentBackground: resolveTransparentBackground(call.arguments.transparent_background),
     };
   }
@@ -226,18 +252,22 @@ const resolveImageCall = (call, turn) => {
 
 /**
  * Turns the completed reply's tool calls into one decision:
- * `{ images: [{ action: "generate", prompt, purpose } | { action: "refine", prompt }], notes: string[] }`.
- * Both lists are empty for a plain reply. Anything invalid fails the whole
- * turn without queuing work.
+ * `{ images: [{ action: "generate", prompt, purpose, referenceUrl } | { action: "refine", prompt }], notes: string[] }`.
+ * Both lists are empty for a plain reply. A `referenceUrl` must be a source
+ * of a completed search in `searches`. Anything invalid fails the whole turn
+ * without queuing work.
  */
-const resolveDecision = (toolCalls, turn) => {
+const resolveDecision = (toolCalls, turn, searches = []) => {
+  const sourceUrls = new Set(searches
+    .filter((search) => search.status === "completed")
+    .flatMap((search) => search.sources.map((source) => source.url)));
   const images = [];
   const notes = [];
   for (const call of toolCalls) {
     if (call.name === REMEMBER_TOOL.name && !turn.hasMask) {
       notes.push(resolveMemoryNote(call.arguments.note));
     } else {
-      images.push(resolveImageCall(call, turn));
+      images.push(resolveImageCall(call, turn, sourceUrls));
     }
   }
   if (images.length > MAX_IMAGES_PER_TURN) {

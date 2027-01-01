@@ -131,27 +131,32 @@ const writeSlide = ({ deckId, name, content }) =>
     { method: "PUT", body: { content } }
   );
 
-const writeImage = async ({ deckId, name, buffer, contentType }) => {
+const writeImage = async ({ deckId, name, buffer, contentType, credit, sourceUrl }) => {
   const form = new FormData();
   form.append("file", new Blob([buffer], { type: contentType || "image/png" }), name);
+  if (credit) {
+    form.append("credit", credit);
+    form.append("sourceUrl", sourceUrl || "");
+  }
   return request(
     `/decks/${encodeURIComponent(deckId)}/images/${encodeURIComponent(name)}`,
     { method: "PUT", body: form }
   );
 };
 
-const checkDeck = ({ deckId }) =>
-  request(`/decks/${encodeURIComponent(deckId)}/check`, { method: "POST" });
+/** `early` checks only the pages written so far; `final` gates the export. */
+const checkDeck = ({ deckId, stage = "final" }) =>
+  request(`/decks/${encodeURIComponent(deckId)}/check?stage=${stage}`, { method: "POST" });
 
 const setDeckTemplate = ({ deckId, buffer, saved }) =>
   request(`/decks/${encodeURIComponent(deckId)}/template?saved=${saved}`, {
     method: "PUT", body: buffer, headers: { "Content-Type": PPTX_CONTENT_TYPE },
   });
 
-const exportDeck = ({ deckId, fileStem, roles, colors }) =>
+const exportDeck = ({ deckId, fileStem, motion, roles, colors }) =>
   request(`/decks/${encodeURIComponent(deckId)}/export`, {
     method: "POST",
-    body: { fileStem: fileStem || "deck", roles, colors },
+    body: { fileStem: fileStem || "deck", motion, roles, colors },
     expect: "buffer",
   });
 

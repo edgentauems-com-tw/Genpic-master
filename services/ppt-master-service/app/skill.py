@@ -7,15 +7,18 @@ gate files, `LICENSE`, or `SKILL.md` metadata are modified.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote
 
 from . import config
 
@@ -35,6 +38,19 @@ TEMPLATE_KINDS = {
     "layout": "layouts",
     "deck": "decks",
 }
+CHECK_REPORTS = {
+    "early": "svg_quality_early_report.json",
+    "final": "svg_quality_report.json",
+}
+MOTIONS = frozenset({"entrance", "transition"})
+SOURCE_IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+# Smaller images are bullets, icons and rules rather than pictures worth a slide.
+SOURCE_IMAGE_MIN_SIDE = 200
+SOURCE_IMAGE_LIMIT = 24
+MARKDOWN_IMAGE = re.compile(r"!\[([^\]]*)\]\(<?([^)>\s]+)>?(?:\s+\"[^\"]*\")?\)")
+PUBLISHED_PPTX = re.compile(r"^\[PPTX\] (.+\.pptx)$", re.M)
+
+_MANIFEST_LOCK = threading.Lock()
 
 
 class SkillError(RuntimeError):
@@ -156,11 +172,41 @@ def delete_slide(deck_id: str, name: str) -> None:
     (project_path(deck_id) / "svg_output" / file_name).unlink(missing_ok=True)
 
 
-def write_image(deck_id: str, name: str, payload: bytes) -> Path:
+def _record_image_source(images: Path, file_name: str, credit: str | None, source_url: str | None) -> None:
+    """Keep images/image_sources.json in step with the image files.
+
+    A credited entry makes the quality gate require visible text naming the
+    credit on every slide that uses the image (image-searcher.md §7).
+    """
+    manifest = images / "image_sources.json"
+    with _MANIFEST_LOCK:
+        items = []
+        if manifest.is_file():
+            items = json.loads(manifest.read_text(encoding="utf-8")).get("items") or []
+        items = [item for item in items if item.get("filename") != file_name]
+        if credit:
+            items.append({
+                "filename": file_name,
+                "provider": "web",
+                "source_url": source_url or "",
+                "license_tier": "attribution-required",
+                "attribution_required": True,
+                "license_name": "Source credit",
+                "author": credit,
+                "attribution_text": f"圖片來源：{credit}",
+            })
+        if items or manifest.is_file():
+            manifest.write_text(json.dumps({"items": items}, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def write_image(
+    deck_id: str, name: str, payload: bytes, *, credit: str | None = None, source_url: str | None = None,
+) -> Path:
     file_name = _safe_name(name, IMAGE_SUFFIXES)
     target = project_path(deck_id) / "images" / file_name
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(payload)
+    _record_image_source(target.parent, file_name, credit, source_url)
     return target
 
 
@@ -201,11 +247,15 @@ def _blocking_project_issues(report: dict) -> list[str]:
     ]
 
 
-def check_deck(deck_id: str, *, canvas_format: str | None = None) -> dict:
+def check_deck(deck_id: str, *, stage: str = "final", canvas_format: str | None = None) -> dict:
     """Run the quality gate and return its structured report.
 
+    `early` checks the pages written so far without whole-deck rules, so
+    systematic problems surface before the rest of the deck repeats them.
     Errors block the export; warnings are advisory and never block.
     """
+    if stage not in CHECK_REPORTS:
+        raise SkillError(f"unknown check stage: {stage!r}")
     project = project_path(deck_id)
     stamp_errors = _stamp_native_fallbacks(project)
     result = run_script(
@@ -217,12 +267,12 @@ def check_deck(deck_id: str, *, canvas_format: str | None = None) -> dict:
             "--format",
             canvas_format or config.CANVAS_FORMAT,
             "--stage",
-            "final",
+            stage,
             "--json",
         ],
     )
 
-    report_path = project / "validation" / "svg_quality_report.json"
+    report_path = project / "validation" / CHECK_REPORTS[stage]
     if not report_path.is_file():
         raise SkillError(
             "svg_quality_checker.py produced no report",
@@ -253,26 +303,97 @@ def check_deck(deck_id: str, *, canvas_format: str | None = None) -> dict:
     }
 
 
-def export_deck(deck_id: str, *, file_stem: str = "deck") -> bytes:
-    """Compile svg_output/ into a native PPTX and return its bytes."""
+def _script_failure(message: str, result: CommandResult) -> SkillError:
+    return SkillError(message, stdout=result.stdout, stderr=result.stderr, code=result.code)
+
+
+def export_deck(deck_id: str, *, motion: str) -> bytes:
+    """Verify and publish svg_output/ as a native PPTX, returning its bytes.
+
+    Follows the Quick Mode delivery path: `quick-verify` runs the final gate,
+    a draft export with native charts and tables, the LibreOffice preview and
+    the delivery check; `--publish-draft` then promotes that exact draft.
+    `entrance` scaffolds conservative fade-in builds; `transition` keeps
+    page transitions only, as upstream recommends for dense reading decks.
+    """
+    if motion not in MOTIONS:
+        raise SkillError(f"unknown motion: {motion!r}")
     project = project_path(deck_id)
-    output = deck_root(deck_id) / f"{_safe_name(f'{file_stem}.pptx', frozenset({'.pptx'}))}"
-    result = run_script(
-        "svg_to_pptx.py",
-        [str(project), "--quick-generate", "-o", str(output)],
+    if motion == "entrance":
+        scaffold = run_script("animation_config.py", ["scaffold", str(project), "--auto-plan"])
+        if scaffold.code != 0:
+            raise _script_failure("animation_config.py scaffold failed", scaffold)
+        motion_flags = ["--with-animations"]
+    else:
+        motion_flags = ["-a", "none"]
+
+    verify = run_script(
+        "project_manager.py",
+        ["quick-verify", str(project), "--native-charts-and-tables", "--no-notes", *motion_flags, "--json"],
     )
-    if result.code != 0 or not output.is_file():
-        raise SkillError(
-            "svg_to_pptx.py export failed",
-            stdout=result.stdout,
-            stderr=result.stderr,
-            code=result.code,
+    try:
+        receipt = json.loads(verify.stdout)
+    except json.JSONDecodeError as error:
+        raise _script_failure("quick-verify returned no receipt", verify) from error
+    if receipt.get("status") != "passed":
+        raise _script_failure(
+            f"quick-verify failed at {receipt.get('failed_step')}: {receipt.get('error')}", verify
         )
-    return output.read_bytes()
+
+    published = run_script("svg_to_pptx.py", [str(project), "--publish-draft"])
+    match = PUBLISHED_PPTX.search(published.stdout)
+    if published.code != 0 or not match:
+        raise _script_failure("svg_to_pptx.py --publish-draft failed", published)
+    return Path(match.group(1)).read_bytes()
 
 
-def convert_source(name: str, payload: bytes) -> str:
-    """Convert an uploaded document into Markdown via source_to_md.py."""
+def _collect_source_images(markdown: str, output: Path) -> tuple[str, list[dict]]:
+    """Give each extracted picture a stable name the outline can choose.
+
+    References to decorative or unsupported assets keep only their alt text,
+    so the outline never sees an image it cannot place.
+    """
+    from PIL import Image
+
+    root = output.parent.resolve()
+    images: list[dict] = []
+    names: dict[Path, str | None] = {}
+
+    def keep(path: Path) -> str | None:
+        content_type = SOURCE_IMAGE_TYPES.get(path.suffix.lower())
+        if content_type is None or len(images) >= SOURCE_IMAGE_LIMIT:
+            return None
+        with Image.open(path) as picture:
+            width, height = picture.size
+        if min(width, height) < SOURCE_IMAGE_MIN_SIDE:
+            return None
+        name = f"source-{len(images) + 1:02d}{path.suffix.lower()}"
+        images.append({
+            "name": name,
+            "contentType": content_type,
+            "width": width,
+            "height": height,
+            "data": base64.b64encode(path.read_bytes()).decode("ascii"),
+        })
+        return name
+
+    def replace(match: re.Match) -> str:
+        alt, target = match.group(1), unquote(match.group(2))
+        if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I):
+            return match.group(0)
+        path = (root / target).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            return alt
+        if path not in names:
+            names[path] = keep(path)
+        name = names[path]
+        return f"![{alt}]({name})" if name else alt
+
+    return MARKDOWN_IMAGE.sub(replace, markdown), images
+
+
+def convert_source(name: str, payload: bytes) -> dict:
+    """Convert an uploaded document into Markdown plus its embedded pictures."""
     file_name = _safe_name(name, SOURCE_SUFFIXES)
     staging = config.WORKDIR / "sources" / uuid.uuid4().hex
     staging.mkdir(parents=True, exist_ok=True)
@@ -288,7 +409,8 @@ def convert_source(name: str, payload: bytes) -> str:
                 stderr=result.stderr,
                 code=result.code,
             )
-        return output.read_text(encoding="utf-8", errors="replace")
+        markdown, images = _collect_source_images(output.read_text(encoding="utf-8", errors="replace"), output)
+        return {"markdown": markdown, "images": images}
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 

@@ -1,7 +1,7 @@
 # ppt-master sidecar service
 
 FastAPI wrapper around the [ppt-master](https://github.com/hugohe3/ppt-master) skill
-(MIT, Copyright (c) 2025-2026 Hugo He), pinned to release `v8.1.0`.
+(MIT, Copyright (c) 2025-2026 Hugo He), pinned to release `v8.5.2`.
 
 Pixora's Node backend owns the LLM work; this service owns everything that must run
 in Python: project scaffolding, source conversion, SVG quality validation and the
@@ -32,13 +32,22 @@ All endpoints except `/health` require the `X-Pixora-Service-Key` header.
 | `GET` | `/fonts` | Font families actually installed in the container |
 | `GET` | `/catalog` | brand / style / layout / deck template indexes |
 | `GET` | `/catalog/{kind}/{template_id}/spec` | Raw `design_spec.md` for prompt injection |
-| `POST` | `/sources/convert` | Upload a document, get Markdown back |
+| `POST` | `/sources/convert` | Upload a document, get Markdown plus its embedded pictures back |
 | `POST` | `/decks` | Create a quick-generate project |
 | `PUT` | `/decks/{deck_id}/svg/{name}` | Write one authored slide SVG |
-| `PUT` | `/decks/{deck_id}/images/{name}` | Write one image into `images/` |
-| `POST` | `/decks/{deck_id}/check` | Run the SVG quality gate, return structured errors |
-| `POST` | `/decks/{deck_id}/export` | Compile and return the `.pptx` |
+| `PUT` | `/decks/{deck_id}/images/{name}` | Write one image into `images/`; optional `credit` and `sourceUrl` form fields record a sourced image |
+| `POST` | `/decks/{deck_id}/check?stage=early\|final` | Run the SVG quality gate, return structured errors |
+| `POST` | `/decks/{deck_id}/export` | Verify, publish and return the `.pptx` (`motion`: `entrance` or `transition`) |
 | `DELETE` | `/decks/{deck_id}` | Delete the working directory |
+
+## Source conversion
+
+`/sources/convert` runs `source_to_md.py` and returns `{ markdown, images }`.
+Extracted PNG, JPEG and WebP pictures whose shorter side is at least 200px (at
+most 24) are renamed `source-01.png`, `source-02.jpg`, … and the Markdown
+references them by that name; references to smaller or unsupported assets keep
+only their alt text. Each image carries `name`, `contentType`, `width`, `height`
+and base64 `data`.
 
 ## Quality gate
 
@@ -49,7 +58,24 @@ table marker's JSON to the artwork currently in the slide. A marker with an inva
 payload stays unstamped; the service puts the stamper's reason first in that slide's
 `errors`, ahead of the checker's generic missing-hash error.
 
+`stage=early` checks only the pages written so far. Pixora runs it after the first
+five pages of a deck with seven or more pages, as upstream Quick Mode does.
+
+An image written with a `credit` is recorded in `images/image_sources.json` as
+`attribution-required`, so the checker fails every slide that shows it without
+visible text containing the credit.
+
 Rewriting a slide invalidates the report; run `/check` again before exporting.
+
+## Export
+
+`/export` follows upstream Quick Mode delivery. `motion: "entrance"` first runs
+`animation_config.py scaffold --auto-plan` (fade transitions plus fade-in builds);
+`motion: "transition"` keeps page transitions only (`-a none`). It then runs
+`project_manager.py quick-verify --native-charts-and-tables --no-notes --json`
+(final gate, draft export with native charts and tables, LibreOffice preview and
+delivery check) and promotes that exact draft with `svg_to_pptx.py --publish-draft`.
+A failed step is reported as a 502 with the receipt's failed step and error.
 
 ## Environment variables
 
@@ -74,9 +100,11 @@ curl.exe http://localhost:8080/health
 
 ## Smoke test
 
-`smoke.py` reproduces the upstream zero-AI pipeline check: it writes a minimal SVG
-roster including a chart marker, runs the quality checker, exports a deck and asserts the resulting package
-contains real slide XML.
+`smoke.py` reproduces the upstream zero-AI pipeline check: it converts a PPTX with an
+embedded picture, writes a minimal SVG roster including a chart marker and a credited
+photo, runs the early and final quality gates, exports with entrance motion and asserts
+the package carries native slide XML, a native chart and animation timing, also after
+applying an imported template.
 
 ```powershell
 docker run --rm -e PPT_MASTER_SERVICE_KEY=dev-secret pixora-ppt-master python smoke.py

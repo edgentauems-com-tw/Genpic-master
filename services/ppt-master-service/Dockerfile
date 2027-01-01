@@ -19,8 +19,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Pinned upstream release. The skill-only archive avoids the ~780MB main repo.
-ARG PPT_MASTER_VERSION=v8.1.0
-ARG PPT_MASTER_SHA256=9b54ca63685e5346b0f29a0b6ff6fcaff8db4a58000a78b28a90ed93c944b584
+ARG PPT_MASTER_VERSION=v8.5.2
+ARG PPT_MASTER_SHA256=52344964149daf2bcfdf524b1f21e59371d511f88284ad5d1b9230332674d287
 
 # The skill must stay byte-identical: attribution_guard.py AST-checks 9 gate
 # files, SHA-256 checks LICENSE and regex-checks SKILL.md frontmatter, exiting

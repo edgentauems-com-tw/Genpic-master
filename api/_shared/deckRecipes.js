@@ -23,6 +23,7 @@
 
 const recipe = (definition) =>
   Object.freeze({
+    motion: "entrance",
     ...definition,
     sections: Object.freeze(
       definition.sections.map((section) =>
@@ -55,6 +56,7 @@ const RECIPE_LIST = [
   }),
   recipe({
     id: "business-review",
+    motion: "transition",
     label: "營運回顧",
     description: "向管理層回報一段期間的成果、落差與下一步",
     tone: "誠實、對稱；好消息與壞消息用同樣的篇幅與同樣的標準呈現。",
@@ -116,6 +118,7 @@ const RECIPE_LIST = [
   }),
   recipe({
     id: "research-report",
+    motion: "transition",
     label: "研究分析",
     description: "呈現一份調查或分析的方法、發現與結論",
     tone: "嚴謹、可追溯；每個主張都要指出它建立在什麼資料上。",
@@ -138,6 +141,7 @@ const RECIPE_LIST = [
   }),
   recipe({
     id: "project-proposal",
+    motion: "transition",
     label: "專案提案",
     description: "向內部爭取一個專案的立項、資源與授權",
     tone: "務實、可執行；重點在可行性與代價，不在願景。",
@@ -179,6 +183,13 @@ const normalizeRecipeId = (value) => {
 };
 
 const getRecipe = (id) => DECK_RECIPES[normalizeRecipeId(id)] || null;
+
+/**
+ * Export motion for a deck. ppt-master keeps dense reading and discussion
+ * decks to page transitions and gives talks conservative entrance builds, so
+ * a recipe without a reading purpose, and the general deck, animate.
+ */
+const deckMotion = (recipeId) => getRecipe(recipeId)?.motion || "entrance";
 
 /** A page the deck needs but the recipe did not name, inserted before the end. */
 const SUPPLEMENTARY_SECTION = Object.freeze({
@@ -257,6 +268,7 @@ module.exports = {
   DECK_RECIPE_IDS,
   DEFAULT_RECIPE_ID,
   buildRecipePlan,
+  deckMotion,
   describeRecipeSpine,
   getRecipe,
   normalizeRecipeId,

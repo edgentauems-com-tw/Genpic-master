@@ -19,10 +19,12 @@
     "express": "^5.1.0",
     "fast-xml-parser": "^5.12.1",
     "google-auth-library": "^10.9.1",
+    "htmlparser2": "^12.0.0",
     "jszip": "^3.10.2",
     "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
     "partial-json": "^0.1.7",
     "pg": "^8.13.3",
+    "request-filtering-agent": "^3.3.2",
     "sharp": "^0.35.5",
     "unpdf": "^2.2.3"
   }

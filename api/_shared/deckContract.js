@@ -194,6 +194,8 @@ const normalizeOutlineSlide = (slide, index, total, forcedRole) => {
   const raw = slide && typeof slide === "object" && !Array.isArray(slide) ? slide : {};
   const pageRole =
     forcedRole || normalizePageRole(raw.page_role ?? raw.pageRole, index, total);
+  const sourceImage = toText(raw.source_image ?? raw.sourceImage);
+  const referenceUrl = sourceImage ? "" : toText(raw.image_reference_url ?? raw.imageReferenceUrl);
   return withFrame(
     {
       slide_number: index + 1,
@@ -206,9 +208,32 @@ const normalizeOutlineSlide = (slide, index, total, forcedRole) => {
       chart: normalizeSlideChart(raw.chart),
       needs_image: Boolean(raw.needs_image ?? raw.needsImage),
       image_prompt: toText(raw.image_prompt ?? raw.imagePrompt),
+      image_reference_url: referenceUrl,
+      image_reference_use: referenceUrl
+        ? (toText(raw.image_reference_use ?? raw.imageReferenceUse) === "redraw" ? "redraw" : "original")
+        : "",
+      source_image: sourceImage,
     },
     normalizeFrameId(raw.frame, pageRole)
   );
+};
+
+/** Image fields a page gives up when it carries no picture. */
+const WITHOUT_IMAGE = Object.freeze({
+  needs_image: false, image_prompt: "", image_reference_url: "", image_reference_use: "", source_image: "",
+});
+
+/**
+ * The visible credit a page owes for its picture. Only an original web image
+ * placed as-is needs one; a document's own picture and an AI drawing do not.
+ */
+const imageCredit = (slide) => {
+  if (slide?.image_reference_use !== "original" || !slide.image_reference_url) return "";
+  try {
+    return new URL(slide.image_reference_url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 };
 
 /**
@@ -319,7 +344,7 @@ const applyImagePolicy = ({ outline, density }) => {
     const reframed = reconcileFrameWithImage(slide, wanted);
 
     if (!wanted || !reframed) {
-      return { ...(reframed || slide), needs_image: false, image_prompt: "" };
+      return { ...(reframed || slide), ...WITHOUT_IMAGE };
     }
 
     let prompt = reframed.image_prompt;
@@ -604,6 +629,7 @@ module.exports = {
   MIN_MODULE_WIDTH,
   PAGE_ROLES,
   applyImagePolicy,
+  imageCredit,
   inspectSlideSvg,
   keyDensityTarget,
   normalizeImageDensity,

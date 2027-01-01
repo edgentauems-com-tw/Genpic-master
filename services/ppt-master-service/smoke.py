@@ -55,6 +55,41 @@ CHART_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" la
 """
 
 
+PHOTO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 720" lang="en-US" data-pptx-page-role="content">
+  <rect x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <g id="photo-heading" data-pptx-bounds="96 88 1088 72">
+    <text x="96" y="140" font-family="DejaVu Sans, sans-serif" font-size="40" font-weight="700" fill="#1E293B">Sourced photo</text>
+  </g>
+  <g id="photo-picture" data-pptx-bounds="96 200 640 360">
+    <image href="../images/photo.png" x="96" y="200" width="640" height="360" preserveAspectRatio="xMidYMid slice"/>
+  </g>
+  {credit}
+</svg>
+"""
+
+PHOTO_CREDIT = """<g id="photo-credit" data-pptx-bounds="96 580 640 32">
+    <text x="96" y="604" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#475569">Source: example.com</text>
+  </g>"""
+
+
+def png(width: int, height: int) -> bytes:
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", (width, height), (47, 111, 235)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def pptx_with_picture() -> bytes:
+    source = Presentation()
+    slide = source.slides.add_slide(source.slide_layouts[5])
+    slide.shapes.title.text = "Embedded picture"
+    slide.shapes.add_picture(BytesIO(png(640, 400)), 0, 1500000)
+    buffer = BytesIO()
+    source.save(buffer)
+    return buffer.getvalue()
+
+
 def main() -> int:
     integrity = skill.check_integrity()
     if integrity.code != 0:
@@ -66,10 +101,15 @@ def main() -> int:
         "pixora_smoke.txt",
         b"Pixora source conversion smoke test",
     )
-    if converted.strip() != "Pixora source conversion smoke test":
-        print(f"[FAIL] source conversion returned unexpected Markdown: {converted!r}")
+    if converted["markdown"].strip() != "Pixora source conversion smoke test" or converted["images"]:
+        print(f"[FAIL] source conversion returned unexpected output: {converted!r}")
         return 1
-    print("[OK] source conversion passed")
+    with_picture = skill.convert_source("pixora_smoke.pptx", pptx_with_picture())
+    names = [image["name"] for image in with_picture["images"]]
+    if names != ["source-01.png"] or "](source-01.png)" not in with_picture["markdown"]:
+        print(f"[FAIL] embedded picture was not kept: {names} {with_picture['markdown']!r}")
+        return 1
+    print("[OK] source conversion kept the embedded picture")
 
     deck = skill.create_deck(name="pixora_smoke")
     deck_id = deck["deckId"]
@@ -78,7 +118,21 @@ def main() -> int:
     try:
         skill.write_slide(deck_id, "01_cover.svg", COVER_SVG)
         skill.write_slide(deck_id, "02_content.svg", CONTENT_SVG)
+        if not skill.check_deck(deck_id, stage="early")["passed"]:
+            print("[FAIL] early gate rejected the first pages")
+            return 1
+        print("[OK] early gate passed")
         skill.write_slide(deck_id, "03_chart.svg", CHART_SVG)
+        skill.write_image(deck_id, "photo.png", png(1280, 720), credit="example.com", source_url="https://example.com/")
+        skill.write_slide(deck_id, "04_photo.svg", PHOTO_SVG.format(credit=""))
+
+        report = skill.check_deck(deck_id)
+        photo_errors = next(entry["errors"] for entry in report["files"] if entry["file"] == "04_photo.svg")
+        if report["passed"] or not any("example.com" in error for error in photo_errors):
+            print(f"[FAIL] an uncredited sourced photo passed the gate: {report}")
+            return 1
+        print("[OK] quality gate requires the photo credit")
+        skill.write_slide(deck_id, "04_photo.svg", PHOTO_SVG.format(credit=PHOTO_CREDIT))
 
         report = skill.check_deck(deck_id)
         if not report["passed"]:
@@ -87,16 +141,24 @@ def main() -> int:
         print(f"[OK] quality gate passed for {len(report['files'])} slide(s)")
 
         try:
-            payload = skill.export_deck(deck_id, file_stem="pixora_smoke")
+            payload = skill.export_deck(deck_id, motion="entrance")
         except skill.SkillError as error:
             print(
                 f"[FAIL] export failed with exit={error.code}\n"
-                f"stdout:\n{error.stdout}\nstderr:\n{error.stderr}"
+                f"{error}\nstdout:\n{error.stdout}\nstderr:\n{error.stderr}"
             )
             return 1
         with zipfile.ZipFile(BytesIO(payload)) as archive:
             names = set(archive.namelist())
             slide_xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+            content_xml = archive.read("ppt/slides/slide2.xml").decode("utf-8")
+        if not any(name.startswith("ppt/charts/chart") for name in names):
+            print("[FAIL] the chart marker was not exported as a native chart")
+            return 1
+        if "<p:timing" not in content_xml:
+            print("[FAIL] the content slide carries no entrance animation")
+            return 1
+        print("[OK] native chart and entrance animation exported")
         root = skill.deck_root(deck_id)
         template = Presentation()
         standard = BytesIO()
@@ -131,21 +193,22 @@ def main() -> int:
         profile = deck_template.prepare(root, potx.getvalue(), saved=False)
         assert profile["backgrounds"]["cover"] == "#141E28"
         assert profile["backgrounds"]["content"] == "#F2F4FF"
-        bundle = deck_template.export_bundle(root, payload, ["cover", "content", "content"], {
+        bundle = deck_template.export_bundle(root, payload, ["cover", "content", "content", "content"], {
             "cover": {"1E293B": "FFFFFF"}, "content": {"1E293B": "902080"},
         })
         with zipfile.ZipFile(BytesIO(bundle)) as archive:
-            assert archive.read("preview-3.jpg").startswith(b"\xff\xd8")
+            assert archive.read("preview-4.jpg").startswith(b"\xff\xd8")
             assert not Presentation(BytesIO(archive.read("template.pptx"))).slides
             styled = Presentation(BytesIO(archive.read("presentation.pptx")))
-            assert len(styled.slides) == 3
+            assert len(styled.slides) == 4
             assert styled.slides[1].slide_layout.name == "Company content"
             assert "FFFFFF" in styled.slides[0]._element.xml
             assert "902080" in styled.slides[1]._element.xml
             assert styled.slides[1].shapes[0].top < 3000000
             assert "Pixora Smoke Deck" in styled.slides[0]._element.xml
             assert "Excluded sample" not in styled.slides[0]._element.xml
-            assert "Q1" in styled.slides[2]._element.xml
+            assert "<p:timing" in styled.slides[1]._element.xml
+            assert any(shape.has_chart for shape in styled.slides[2].shapes)
         print("[OK] imported template, native content and slide previews")
     finally:
         skill.delete_deck(deck_id)

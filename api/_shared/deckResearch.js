@@ -16,8 +16,9 @@ const SYSTEM_MESSAGE = [
 ].join("\n");
 
 /**
- * Searches the web for what a deck chat turn needs and returns the findings
- * as notes, empty when the model decided no web information was needed.
+ * Searches the web for what a deck chat turn needs and returns
+ * `{ notes, sourceUrls }`: the findings, empty when the model decided no web
+ * information was needed, and the sources of the searches that completed.
  * Each search progress update goes to `onSearch`, so a failed call still
  * leaves the searches that ran; on success every search is reported once
  * more with the titles the notes cited.
@@ -41,7 +42,11 @@ const researchDeckTurn = async ({ llm, text, history, onSearch }) => {
   });
   for (const search of reply.searches) onSearch(search);
   const notes = reply.text.trim();
-  return NO_RESEARCH_REPLY.test(notes) ? "" : notes.slice(0, MAX_NOTES_CHARS);
+  if (NO_RESEARCH_REPLY.test(notes)) return { notes: "", sourceUrls: [] };
+  const sourceUrls = [...new Set(reply.searches
+    .filter((search) => search.status === "completed")
+    .flatMap((search) => search.sources.map((source) => source.url)))];
+  return { notes: notes.slice(0, MAX_NOTES_CHARS), sourceUrls };
 };
 
 module.exports = { researchDeckTurn };

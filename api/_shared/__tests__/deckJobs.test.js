@@ -11,7 +11,7 @@ parser.parseDocumentBuffer = vi.fn();
 pptMaster.convertSource = vi.fn();
 policy.ensureModelPolicy = vi.fn();
 
-const { admitDeckJob, extractSourceMarkdown } = require("../deckJobs");
+const { admitDeckJob, extractSource } = require("../deckJobs");
 const sourceUpload = { original_file_name: "brief.pdf", content_type: "application/pdf", blob_name: "owned-blob" };
 const chat = { id: "chat", tenant_id: "tenant", user_id: "user", version_id: null };
 const query = vi.fn();
@@ -57,12 +57,24 @@ describe("deck job input", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("extracts the bytes and metadata from the resolved owned upload", async () => {
-    parser.parseDocumentBuffer.mockResolvedValue({ kind: "text", text: "trusted markdown" });
-    await expect(extractSourceMarkdown({ sourceUpload })).resolves.toBe("trusted markdown");
+  it("converts picture-bearing documents with ppt-master so their pictures stay available", async () => {
+    const images = [{ name: "source-01.png", contentType: "image/png", width: 640, height: 400, data: "AA==" }];
+    pptMaster.convertSource.mockResolvedValue({ markdown: "![圖](source-01.png)", images });
+    await expect(extractSource({ sourceUpload })).resolves.toEqual({ markdown: "![圖](source-01.png)", images });
     expect(storage.downloadUploadBuffer).toHaveBeenCalledExactlyOnceWith(sourceUpload);
+    expect(pptMaster.convertSource).toHaveBeenCalledExactlyOnceWith({
+      fileName: "brief.pdf", buffer: Buffer.from("document"), contentType: "application/pdf",
+    });
+    expect(parser.parseDocumentBuffer).not.toHaveBeenCalled();
+  });
+
+  it("reads picture-free formats with AnyDoc", async () => {
+    const sheet = { original_file_name: "data.xlsx", content_type: "", blob_name: "owned-blob" };
+    parser.parseDocumentBuffer.mockResolvedValue({ kind: "text", text: "trusted markdown" });
+    await expect(extractSource({ sourceUpload: sheet })).resolves.toEqual({ markdown: "trusted markdown", images: [] });
     expect(parser.parseDocumentBuffer).toHaveBeenCalledExactlyOnceWith({
-      buffer: Buffer.from("document"), fileName: "brief.pdf", mimeType: "application/pdf",
+      buffer: Buffer.from("document"), fileName: "data.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
     expect(pptMaster.convertSource).not.toHaveBeenCalled();
   });

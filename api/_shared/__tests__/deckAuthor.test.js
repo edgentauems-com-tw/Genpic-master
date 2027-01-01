@@ -69,6 +69,51 @@ describe("authorDeck parallel authoring", () => {
   });
 });
 
+describe("authorDeck early gate", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pptMaster.writeSlide.mockResolvedValue({});
+  });
+
+  it("checks the first five pages of a long deck and hands their shared problems to the rest", async () => {
+    const writesAtEarlyCheck = [];
+    pptMaster.checkDeck.mockImplementation(async ({ stage }) => {
+      if (stage !== "early") return { passed: true, files: [], projectIssues: [] };
+      writesAtEarlyCheck.push(pptMaster.writeSlide.mock.calls.length);
+      return {
+        passed: true,
+        projectIssues: [],
+        files: [
+          { file: "01.svg", errors: [], warnings: ["body text 14px below 16px floor"] },
+          { file: "02.svg", errors: [], warnings: ["body text 12px below 16px floor", "one-off note"] },
+        ],
+      };
+    });
+    llmRuntime.generateJson.mockImplementation(async ({ userMessage }) => ({
+      svg: svg.replace("標題", userMessage.match(/頁面\d/)[0]),
+    }));
+
+    await authorDeck({ deckId: "deck", outline: deckOf(7), systemMessage: "規範", llm: {} });
+
+    expect(writesAtEarlyCheck).toEqual([5]);
+    expect(pptMaster.checkDeck.mock.calls.map(([request]) => request.stage)).toEqual(["early", "final"]);
+    const systemFor = (page) => llmRuntime.generateJson.mock.calls
+      .find(([request]) => request.userMessage.includes(`頁面${page}`))[0].systemMessage;
+    expect(systemFor(5)).toBe("規範");
+    expect(systemFor(6)).toContain("- body text 14px below 16px floor");
+    expect(systemFor(7)).not.toContain("one-off note");
+  });
+
+  it("skips the early gate on short decks", async () => {
+    pptMaster.checkDeck.mockResolvedValue({ passed: true, files: [], projectIssues: [] });
+    llmRuntime.generateJson.mockResolvedValue({ svg });
+
+    await authorDeck({ deckId: "deck", outline: deckOf(6), systemMessage: "", llm: {} });
+
+    expect(pptMaster.checkDeck.mock.calls.map(([request]) => request.stage)).toEqual(["final"]);
+  });
+});
+
 describe("authorDeck quality gate", () => {
   beforeEach(() => {
     vi.clearAllMocks();

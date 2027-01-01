@@ -3,9 +3,11 @@ const { uploadGeneratedBlob, downloadGeneratedBlob, deleteGeneratedBlob } = requ
 const { downloadUploadBuffer } = require("./uploadStorage");
 const {
   DocumentConversionError,
+  getExtension,
   inferMimeType,
   parseDocumentBuffer,
 } = require("./documentParser");
+const { resolveOwnedDocumentUpload } = require("./documentUploads");
 const pptMaster = require("./pptMasterClient");
 const { authorDeck, generateDesignSystem } = require("./deckAuthor");
 const { LlmConfigurationError, resolveRoleModel } = require("./llmModels");
@@ -13,11 +15,12 @@ const { ensureModelPolicy } = require("./modelPolicy");
 const { withImageModelTransaction } = require("./imageModels");
 const { generateDeckImages, deckImageBlobName } = require("./deckImages");
 const { buildAuthoringSystemPrompt } = require("./svgAuthoringPrompt");
-const { DECK_STEP_LABELS: STEP_LABELS } = require("./deckContract");
+const { DECK_STEP_LABELS: STEP_LABELS, imageCredit } = require("./deckContract");
 const { listSlideImageNames, replaceSlideImage } = require("./deckPreview");
 const { createJobPoller } = require("./jobPoller");
 const { DeckChatError } = require("./deckChatPlan");
 const { prepareDeckTemplate, templateColors, unpackTemplateExport } = require("./deckTemplate");
+const { deckMotion } = require("./deckRecipes");
 
 const MAX_ATTEMPTS = 2;
 /**
@@ -334,11 +337,18 @@ const markDeckJobFailure = async ({ job, error }) => {
   console.error("[deck-jobs] Job failed permanently:", { jobId, attempts, message });
 };
 
+/** Formats ppt-master converts with their embedded pictures extracted. */
+const PICTURE_SOURCE_EXTENSIONS = new Set(["pdf", "docx", "doc", "odt", "rtf", "pptx", "html", "htm", "epub"]);
+
 /**
- * Extract Markdown from the uploaded source. AnyDoc handles the common office
- * formats; PDFs it cannot convert fall back to the sidecar's PyMuPDF backend.
+ * Extract Markdown and embedded pictures from the uploaded source.
+ *
+ * Documents that can carry pictures go through ppt-master's own converter,
+ * which names each usable picture (`source-01.png`) in the Markdown so the
+ * outline can place it. Other formats use AnyDoc; anything AnyDoc cannot read
+ * falls back to the sidecar as well.
  */
-const extractSourceMarkdown = async ({ sourceUpload }) => {
+const extractSource = async ({ sourceUpload }) => {
   const sourceFileName = sourceUpload.original_file_name;
   const buffer = await downloadUploadBuffer(sourceUpload);
   const storedContentType = String(sourceUpload.content_type || "")
@@ -349,6 +359,23 @@ const extractSourceMarkdown = async ({ sourceUpload }) => {
       storedContentType && storedContentType !== "application/octet-stream"
         ? storedContentType
         : inferMimeType(sourceFileName);
+
+  const convertWithSidecar = async () => {
+    const converted = await pptMaster.convertSource({
+      fileName: sourceFileName,
+      buffer,
+      contentType,
+    });
+    const markdown = String(converted?.markdown || "").trim();
+    if (!markdown) {
+      throw new Error("無法從文件擷取可用內容，請改用其他文件");
+    }
+    return { markdown, images: Array.isArray(converted.images) ? converted.images : [] };
+  };
+
+  if (PICTURE_SOURCE_EXTENSIONS.has(getExtension(sourceFileName))) {
+    return convertWithSidecar();
+  }
 
   let parsed = null;
   try {
@@ -363,19 +390,22 @@ const extractSourceMarkdown = async ({ sourceUpload }) => {
   }
 
   if (parsed?.kind === "text" && parsed.text.trim()) {
-    return parsed.text;
+    return { markdown: parsed.text, images: [] };
   }
+  return convertWithSidecar();
+};
 
-  const converted = await pptMaster.convertSource({
-    fileName: sourceFileName,
-    buffer,
-    contentType,
+/**
+ * The source document's pictures, converted again at job time: the planning
+ * turn keeps only their names, so the bytes never sit in a proposal.
+ */
+const loadSourceImages = async (job) => {
+  const upload = job.snapshot.sourceUploadId && await resolveOwnedDocumentUpload({
+    uploadId: job.snapshot.sourceUploadId, tenantId: job.tenant_id, userId: job.user_id,
   });
-  const markdown = String(converted?.markdown || "").trim();
-  if (!markdown) {
-    throw new Error("無法從文件擷取可用內容，請改用其他文件");
-  }
-  return markdown;
+  if (!upload) throw new DeckChatError("參考文件已過期，無法放入文件中的圖片");
+  const { images } = await extractSource({ sourceUpload: upload });
+  return new Map(images.map(({ name, data, contentType }) => [name, { buffer: Buffer.from(data, "base64"), contentType }]));
 };
 
 const resolveTemplateSpecs = async ({ styleId, layoutId }) => {
@@ -477,8 +507,9 @@ const processDeckJob = async (job) => {
           if (!svg && !inserted) throw new DeckChatError(`找不到第 ${slide.slide_number} 頁原稿`);
           if (redraw) {
             const names = listSlideImageNames(svg);
+            const before = base.snapshot?.outline?.slides.find((page) => page.slideId === slide.slideId);
             repaint.set(slide.slide_number, { slideId: slide.slideId, svg, previousImage: names[0],
-              replaceOnly: instructions.length === 1 && names.length === 1 });
+              replaceOnly: instructions.length === 1 && names.length === 1 && !imageCredit(before) });
             imageSlides.push({ ...slide, needs_image: true, image_prompt: redraw.instruction });
           } else if (inserted) {
             if (settings.imageDensity !== "none" && slide.needs_image) {
@@ -492,6 +523,7 @@ const processDeckJob = async (job) => {
               if (!blobName) throw new DeckChatError(`第 ${slide.slide_number} 頁缺少原始配圖`);
               const buffer = await downloadGeneratedBlob({ blobName });
               await pptMaster.writeImage({ deckId: deck.deckId, name, buffer,
+                credit: imageCredit(slide), sourceUrl: slide.image_reference_url,
                 contentType: name.endsWith(".webp") ? "image/webp" : /\.jpe?g$/i.test(name) ? "image/jpeg" : "image/png" });
               assets[name] = blobName;
             }
@@ -510,6 +542,7 @@ const processDeckJob = async (job) => {
         artDirection: designSystem.artDirection,
         tenantId: job.tenant_id,
         modelKey: job.image_model_key,
+        loadSourceImages: () => loadSourceImages(job),
         onProgress: report,
         imageName: (slide, suffix) => `${job.id}-${job.lock_version}-${slide.slideId}.${suffix}`,
         onStored: (name) => {
@@ -562,6 +595,7 @@ const processDeckJob = async (job) => {
       const exported = await pptMaster.exportDeck({
         deckId: deck.deckId,
         fileStem: "pixora_deck",
+        motion: deckMotion(settings.recipeId),
         ...(themes && { roles: outline.slides.map((slide) => slide.page_role), colors: templateColors(designSystem, themes) }),
       });
       const pptx = themes ? await unpackTemplateExport({
@@ -636,7 +670,7 @@ const startDeckJobWorker = () => {
 module.exports = {
   createDeckJob,
   admitDeckJob,
-  extractSourceMarkdown,
+  extractSource,
   getDeckJobForUser,
   getDeckSlidePreview,
   listDeckJobEvents,

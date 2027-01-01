@@ -2,7 +2,7 @@ const { randomUUID } = require("node:crypto");
 const { query } = require("./db");
 const { withImageModelTransaction } = require("./imageModels");
 const { resolveOwnedDocumentUpload } = require("./documentUploads");
-const { extractSourceMarkdown, admitDeckJob, wakeDeckJobWorker } = require("./deckJobs");
+const { extractSource, admitDeckJob, wakeDeckJobWorker } = require("./deckJobs");
 const { deleteGeneratedBlob } = require("./blobStorage");
 const { resolveRoleModel } = require("./llmModels");
 const { generateJson } = require("./llmRuntime");
@@ -200,7 +200,7 @@ const claim = async () => {
   return turn;
 };
 
-const planTurn = async (chat, turn, onSearch, research) => {
+const planTurn = async (chat, turn, onSearch, priorResearch) => {
   const { rows: [current] } = await query(
     "SELECT snapshot FROM deck_generation_jobs WHERE chat_id = $1 AND id = $2",
     [chat.id, chat.version_id]
@@ -240,14 +240,15 @@ const planTurn = async (chat, turn, onSearch, research) => {
   const fileName = request.fileName || lastAttachment?.fileName || previous?.fileName || base?.fileName || null;
   const conversation = branchHistory.slice().reverse().map(({ request, reply }) => ({ text: request.text, reply }));
   const llm = await resolveRoleModel(chat.tenant_id, "deck_authoring");
-  const webResearch = research ?? (request.text?.trim()
+  const research = priorResearch ?? (request.text?.trim()
     ? await researchDeckTurn({
       llm,
       text: request.text,
       history: conversation.slice(-6),
       onSearch,
     })
-    : "");
+    : { notes: "", sourceUrls: [] });
+  const webResearch = research.notes;
   const mode = request.regenerate || request.sourceUploadId || previous?.kind === "generate" || !base ? "generate" : "edit";
   const proposalTurn = branchHistory.findIndex(({ id }) => id === chat.proposal?.turnId);
   const recentSettings = proposalTurn === -1 ? branchHistory : branchHistory.slice(0, proposalTurn);
@@ -260,7 +261,8 @@ const planTurn = async (chat, turn, onSearch, research) => {
   if (sourceUploadId && mode === "generate" && !source) {
     throw new DeckChatError("參考文件已過期，請重新上傳", "upload_not_found", 404);
   }
-  const markdown = source ? await extractSourceMarkdown({ sourceUpload: source }) : null;
+  const extracted = source ? await extractSource({ sourceUpload: source }) : null;
+  const markdown = extracted?.markdown ?? null;
   const catalog = mode === "generate" && !template ? await getCatalog() : null;
   const templates = {
     styles: (catalog?.style || []).map(({ id }) => id),
@@ -288,13 +290,14 @@ const planTurn = async (chat, turn, onSearch, research) => {
       '缺關鍵資料或頁面不明時回傳 JSON {"reply":"一個具體問題","kind":"question"}。',
       mode === "generate"
         ? `${buildOutlineSystemPrompt(settings)}\n把上例的大綱包進 {"kind":"outline","reply":"摘要","settings":{},"outline":{...}}。settings 只列本次文字明確新增或修改的設定；其餘維持有效設定。explicitSettings 是使用者從介面剛送出的值，必須優先採用。slides 數量必須等於有效 slideCount。修訂既有頁時保留其 slideId，新頁省略。`
-        : '回傳 {"kind":"edit","reply":"摘要","operations":[{"type":"revise|redo|repaint|insert|delete|move","page":1,"afterPage":2,"instruction":"具體要求","content":{"title":"","page_role":"content","key_points":[],"needs_image":false,"image_prompt":""}}]}。page 和 afterPage 是原版頁碼，afterPage 0 表示最前面；「這頁」若未明示頁碼則省略 page。有待確認操作時，根據變更要求回傳完整替代操作。明確重畫才用 repaint。整份重做回傳 {"kind":"regenerate","reply":"摘要"}。',
+        : '回傳 {"kind":"edit","reply":"摘要","operations":[{"type":"revise|redo|repaint|insert|delete|move","page":1,"afterPage":2,"instruction":"具體要求","content":{"title":"","page_role":"content","key_points":[],"needs_image":false,"image_prompt":"","image_reference_url":"","image_reference_use":"original"}}]}。page 和 afterPage 是原版頁碼，afterPage 0 表示最前面；「這頁」若未明示頁碼則省略 page。有待確認操作時，根據變更要求回傳完整替代操作。明確重畫才用 repaint。新增頁要呈現 webSources 查到的特定品牌標誌、產品、地點或圖式時，把該來源網址原樣填入 image_reference_url，只能使用 webSources 的網址；真實存在的產品、地點、建築、作品或標誌用 image_reference_use "original"（直接放原圖並標註來源），只有虛構角色或插畫才用 "redraw"（以參考圖重新繪製）。整份重做回傳 {"kind":"regenerate","reply":"摘要"}。',
       "不可替使用者確認。結構變更若影響目錄、頁碼或跨頁參照，列為需一併更新的頁面。",
     ].join("\n"),
     userMessage: JSON.stringify({
       text: request.text, selection: request.selection, settings, locked, explicitSettings: request.settings,
       recipes: DECK_RECIPE_IDS, recipePlan: buildRecipePlan(settings.recipeId, settings.slideCount),
       templates, outline, pendingChanges: previous?.changes, webResearch: webResearch || undefined,
+      webSources: research.sourceUrls.length ? research.sourceUrls : undefined,
       history: conversation,
       material: mode === "generate" ? buildOutlineUserMessage({
         material: markdown?.slice(0, 60000) || "", slideCount: settings.slideCount, templateSpecs, brief: settings,
@@ -305,8 +308,12 @@ const planTurn = async (chat, turn, onSearch, research) => {
   if (!reply) throw new DeckChatError("AI 沒有回傳可用的簡報建議，請重試");
   if (result.kind === "question") return { reply, keepProposal: true };
   if (result.kind === "regenerate" && mode === "edit") {
-    return planTurn(chat, { ...turn, request: { ...request, regenerate: true } }, onSearch, webResearch);
+    return planTurn(chat, { ...turn, request: { ...request, regenerate: true } }, onSearch, research);
   }
+  const referenceUrls = new Set([
+    ...research.sourceUrls,
+    ...(outline?.slides || []).map((slide) => slide.image_reference_url).filter(Boolean),
+  ]);
   if (mode === "edit" && result.kind === "edit") {
     let snapshot;
     try {
@@ -318,7 +325,9 @@ const planTurn = async (chat, turn, onSearch, research) => {
             OR svg ~ '>[[:space:]]*[0-9]{1,2}[[:space:]]*/[[:space:]]*[0-9]{1,2}[[:space:]]*</text>')`,
         [chat.version_id]
       )).rows.map(({ slide_id }) => slide_id) : [];
-      snapshot = buildEditSnapshot({ base, operations: result.operations, selection: request.selection, summary: reply, referenceIds });
+      snapshot = buildEditSnapshot({
+        base, operations: result.operations, selection: request.selection, summary: reply, referenceIds, referenceUrls,
+      });
     } catch (error) {
       if (!(error instanceof DeckChatError)) throw error;
       return { reply: `${error.message}。請補充要調整的頁面或順序。`, keepProposal: true };
@@ -334,7 +343,10 @@ const planTurn = async (chat, turn, onSearch, research) => {
   const unchanged = previous && SETTINGS.every((key) => (previous.settings[key] ?? null) === (final[key] ?? null));
   return {
     reply,
-    snapshot: withTemplate({ ...buildOutlineSnapshot({ raw: result.outline, settings: final, previous: outline, sourceUploadId, fileName }),
+    snapshot: withTemplate({ ...buildOutlineSnapshot({
+      raw: result.outline, settings: final, previous: outline, sourceUploadId, fileName, referenceUrls,
+      sourceImages: new Set((extracted?.images || []).map(({ name }) => name)),
+    }),
       reason: choice?.reason || (unchanged ? previous.reason : null) || null,
       lockedSettings: Object.fromEntries(
         [...new Set([...Object.keys(locked), ...(choice?.requested || []),
