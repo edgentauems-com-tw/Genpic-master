@@ -1,6 +1,9 @@
-// Labels for the steps a storyboard agent job reports (api/_shared/videoStoryboardProgress.js).
+import { jobSteps } from "@/components/chat/executionSteps";
+
+// Labels for the steps a storyboard agent job reports (api/_shared/videoStoryboardAgent.js).
 export const STORYBOARD_STEP_LABELS = {
   reading: "讀取文件",
+  researching: "確認所需資料",
   thinking: "AI 構思分鏡",
   writing: "AI 撰寫分鏡",
   checking: "檢查分鏡",
@@ -15,13 +18,8 @@ export const shotCountLabel = (progress) => {
 
 export function storyboardSteps(progress, status) {
   if (!progress?.steps) return [];
-  const current = progress.steps.indexOf(progress.step);
   const count = shotCountLabel(progress);
-  const steps = status === "running" ? progress.steps : progress.steps.slice(0, current + 1);
-  return steps.map((id, index) => ({
-    id,
-    label: STORYBOARD_STEP_LABELS[id],
-    status: index < current ? "completed" : index === current ? status : "pending",
-    detail: id === "writing" && count && index <= current ? `已完成 ${count}` : null,
-  }));
+  return jobSteps({
+    progress, status, labels: STORYBOARD_STEP_LABELS, details: { writing: count && `已完成 ${count}` },
+  });
 }

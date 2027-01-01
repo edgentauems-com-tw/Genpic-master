@@ -26,12 +26,12 @@ export function videoActivity({ pending, latest, progress, error, brief, source,
   const step = pending ? progress?.step : latest?.turn?.status === "drafting" && latest.turn.trace?.step;
   if (step === "writing") return "working";
   if (step === "thinking" || step === "checking") return "thinking";
-  if (step === "reading" || step === "images") return "exploring";
+  if (step === "reading" || step === "researching" || step === "images") return "exploring";
   if (pending) return pending === "draft" || pending === "script" ? "exploring" : "thinking";
   const turn = latest?.turn;
   if (!turn) {
     if (latest?.message?.kind === "error") return "failed";
-    if (latest?.message?.kind === "storyboard") return "reviewing";
+    if (["storyboard", "question"].includes(latest?.message?.kind)) return "reviewing";
     return brief.trim() || source ? "listening" : "idle";
   }
   if (turn.status === "cancelled") return "stopped";
@@ -63,7 +63,7 @@ export function deckActivity({ chat, action, pending, working, tracking, events,
   }
   if (action === "send") return file ? "exploring" : "thinking";
   if (action === "confirm") return "queued";
-  if (pending) return turn?.searches?.some(({ status }) => status === "searching") ? "exploring" : "thinking";
+  if (pending) return ["researching", "reading"].includes(turn?.progress?.step) ? "exploring" : "thinking";
   if (turn?.error_message || turn?.status === "failed") return "failed";
   if (chat?.proposal) return "reviewing";
   if (chat?.jobs[0]?.status === "failed") return "failed";

@@ -398,7 +398,7 @@ addOperation("/api/image-jobs/{id}", "get", {
 
 addOperation("/api/video-storyboard/jobs/{id}", "get", {
   summary: "Get an owned storyboard agent job",
-  description: "status is queued, processing, succeeded (with result, the storyboard action's response) or failed (with error.code and error.message). progress is null until the worker starts, then { steps, step, reasoning, shots, expectedShots }: steps lists the job's steps (reading, thinking, writing, checking, images), step is the current one, reasoning is the analysis model's streamed reasoning summary, shots are the finished shots so far as { title, duration, text } previews, and expectedShots is the shot count when known. Finished jobs are deleted a day after they complete.",
+  description: "status is queued, processing, succeeded (with result, the storyboard action's response) or failed (with error.code and error.message). progress is null until the worker starts, then { steps, step, reasoning, searches, shots, expectedShots }: steps lists the job's steps (reading, researching, thinking, writing, checking, images), step is the current one, reasoning is the analysis model's streamed reasoning summary, searches are the web searches so far as { id, status, query, sources }, shots are the finished shots so far as { title, duration, text } previews, and expectedShots is the shot count when known. Finished jobs are deleted a day after they complete.",
   tags: ["Video"],
   parameters: pathParameters("id"),
 });
@@ -785,6 +785,7 @@ paths["/api/deck-jobs"].post.responses[409] = response("Stale proposal or busy c
 
 addOperation("/api/deck-chats/current", "get", {
   summary: "Read the current deck chat, its proposal, turns and versions",
+  description: "Poll while a turn is processing. Each turn carries searches, its web searches so far, and progress, null until the worker starts, then { steps, step, reasoning }: steps lists the turn's planning steps (researching, reading, settings, outline or changes), step is the current one and reasoning is the model's streamed reasoning summary.",
   tags: ["AI"],
 });
 addOperation("/api/deck-chats/{id}", "delete", {
@@ -897,7 +898,7 @@ addOperation("/api/optimize-prompt", "post", {
 
 addOperation("/api/video-storyboard", "post", {
   summary: "Queue a storyboard agent job, or inspect a video storyboard",
-  description: "draft, revise and fromScript return 202 with a jobId and run in the storyboard job worker, because one analysis-model call can outlast the SWA linked backend's 45-second request limit; poll GET /api/video-storyboard/jobs/{id} for the result. The worker rechecks model access when the job runs. inspect validates synchronously and returns 200. draft, revise and fromScript use the tenant video_storyboard model, which must be a reasoning model because its reply is streamed with a reasoning summary; fromScript keeps every script verbatim unless condensed. fromScript takes either pasted script text or the uploadId of a ready document upload (DOCX, TXT or MD; other types return 415). A document becomes one shot per scene: DOCX scenes start at a heading-styled or short all-bold paragraph, TXT and MD scenes start at a # heading line, text before the first heading is the film-wide setting, and a document without headings returns 422. DOCX embedded images are stored as the caller's image uploads and attached as shot references. draft with an uploadId adapts a source document (DOCX, TXT, MD or text-based PDF; other types return 415, a PDF without text returns 422, text over 50,000 characters returns 422) into structured shots, brief becomes optional extra instructions, and only the document images the agent picks for a shot (up to 40 offered) are stored and attached. referencePreviews maps each new uploadId to a small data URL. Every result carries warnings and the planned segments, each with its compiled model request. Agent output that breaks storyboard rules fails the job with storyboard_agent_failed.",
+  description: "draft, revise and fromScript return 202 with a jobId and run in the storyboard job worker, because one analysis-model call can outlast the SWA linked backend's 45-second request limit; poll GET /api/video-storyboard/jobs/{id} for the result. The worker rechecks model access when the job runs. inspect validates synchronously and returns 200. draft, revise and fromScript use the tenant video_storyboard model, which must be a reasoning model because its reply is streamed with a reasoning summary; fromScript keeps every script verbatim unless condensed. fromScript takes either pasted script text or the uploadId of a ready document upload (DOCX, TXT or MD; other types return 415). A document becomes one shot per scene: DOCX scenes start at a heading-styled or short all-bold paragraph, TXT and MD scenes start at a # heading line, text before the first heading is the film-wide setting, and a document without headings returns 422. DOCX embedded images are stored as the caller's image uploads and attached as shot references. draft with an uploadId adapts a source document (DOCX, TXT, MD or text-based PDF; other types return 415, a PDF without text returns 422, text over 50,000 characters returns 422) into structured shots, brief becomes optional extra instructions, and only the document images the agent picks for a shot (up to 40 offered) are stored and attached. referencePreviews maps each new uploadId to a small data URL. draft without shotCount and revise without shotIds may search the web first, and when key information is missing their result is { question, request } instead of a storyboard: show the question, then send the request again with the user's answer added to brief or instruction. Every other result carries warnings and the planned segments, each with its compiled model request. Agent output that breaks storyboard rules fails the job with storyboard_agent_failed.",
   successStatuses: [200, 202],
   tags: ["Video"],
   body: true,
@@ -912,6 +913,15 @@ addOperation("/api/video-storyboard", "post", {
       durationSeconds: { type: "integer", minimum: 1, maximum: MAX_PROJECT_SECONDS, description: "draft" },
       shotCount: { type: "integer", minimum: 1, maximum: MAX_SHOTS, description: "draft; set for direct generation" },
       hasStartFrame: { type: "boolean" },
+      history: {
+        type: "array",
+        description: "draft and revise; earlier messages of this conversation, oldest first. Only the most recent ones are kept.",
+        items: {
+          type: "object",
+          required: ["role", "text"],
+          properties: { role: { type: "string", enum: ["user", "assistant"] }, text: { type: "string" } },
+        },
+      },
       storyboard: { $ref: "#/components/schemas/VideoStoryboard" },
       instruction: { type: "string", maxLength: 4000, description: "revise" },
       shotIds: { type: "array", minItems: 1, items: { type: "string" }, description: "revise only these shots" },

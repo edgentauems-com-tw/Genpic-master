@@ -78,6 +78,13 @@ Azure Static Web Apps serves `dist/`. The linked App Service runs `api/server.js
 - Precise edit (精確編輯) sends a brush mask as an owned `image` upload (PNG, painted area transparent) via `maskUploadId`. It is refine-only: `image-transform` accepts it only with `mode: "refine"`, and a chat turn with a mask requires `sourceJobId`, cannot carry an attachment, and limits the agent to `refine_image`. The worker resizes the mask to the source size. Masks guide the model; UI copy must not promise untouched pixels outside the area.
 - If the image-job contract changes, update the worker, endpoint, polling client, tests, and UI together. Current states are `queued`, `processing`, `succeeded`, and `failed`.
 
+## Conversation agents
+
+- Image, deck, and video agents behave the same way: remember earlier messages, search the web when a request needs facts, ask one question before producing anything when key information is missing, and show steps, searches, and the reasoning summary while they run.
+- Image chat streams over SSE. Its `Content-Type` MUST be exactly `text/event-stream`; Azure Static Web Apps buffers the whole reply when a charset is added. Deck and video turns outlast the 45-second request limit, so they run as jobs that save progress through `api/_shared/jobProgress.js` and are polled.
+- Web research for queued turns goes through `api/_shared/agentResearch.js`. Render progress with `ExecutionHistory`, `Reasoning`, and `jobSteps()` in `src/components/chat/`; do not build a separate progress UI per mode.
+- A storyboard question returns `{ question, request }` instead of a storyboard, and the next message continues that request. Direct generation, script imports, and edits scoped to `shotIds` never ask.
+
 ## Environment variables
 
 - `VITE_*` variables are injected at build time. Changing one requires a new CI/CD deployment.

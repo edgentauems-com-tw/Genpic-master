@@ -11,7 +11,22 @@ export const storyboardTrace = (snapshot, previous) => snapshot ? {
   reasoning: snapshot.reasoning || previous?.reasoning || "",
   shotCount: snapshot.shots?.length ?? 0,
   expectedShots: snapshot.expectedShots,
+  searches: snapshot.searches,
 } : previous;
+
+// Mirrors the limits in api/_shared/videoStoryboardAgent.js.
+const HISTORY_LIMIT = 12;
+const HISTORY_TEXT_LIMIT = 2000;
+
+/** What the storyboard agent should remember: the conversation and directly generated videos, oldest first. */
+export const agentHistory = (messages, turns) => [
+  ...messages.filter((message) => message.kind !== "error"),
+  ...turns.map((turn) => ({ role: "user", text: turn.brief, createdAt: turn.createdAt })),
+]
+  .filter((item) => item.text)
+  .sort((a, b) => a.createdAt - b.createdAt)
+  .slice(-HISTORY_LIMIT)
+  .map(({ role, text }) => ({ role, text: text.slice(0, HISTORY_TEXT_LIMIT) }));
 
 export const TRANSITION_LABELS = Object.freeze({
   cut: "直接切換",

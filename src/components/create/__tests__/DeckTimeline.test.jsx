@@ -37,6 +37,26 @@ describe("DeckTimeline", () => {
     expect(screen.getByRole("button", { expanded: false })).toBeInTheDocument();
   });
 
+  it("lists the planning steps, searches and reasoning as the turn reports them", () => {
+    const planning = {
+      status: "processing",
+      searches: [{ id: "ws_1", status: "completed", query: "AI 導入", sources: [] }],
+      progress: { steps: ["researching", "settings", "outline"], step: "settings", reasoning: "先看公開案例" },
+    };
+    const { rerender } = render(<DeckTimeline turn={planning} />);
+    const steps = screen.getAllByRole("listitem");
+    expect(steps).toHaveLength(4);
+    expect(steps[0]).toHaveTextContent("確認所需資料");
+    expect(steps[1]).toHaveTextContent("AI 導入");
+    expect(steps[2]).toHaveAttribute("aria-current", "step");
+    expect(steps[3]).toHaveTextContent("撰寫簡報大綱");
+    expect(screen.getByText("思考摘要")).toBeInTheDocument();
+
+    rerender(<DeckTimeline turn={{ ...planning, status: "failed" }} />);
+    expect(screen.queryByText("撰寫簡報大綱")).toBeNull();
+    expect(screen.getByText("部分步驟失敗")).toBeVisible();
+  });
+
   it("covers planning, queueing, and completion without counting skipped steps or individual slides", async () => {
     const { rerender } = render(<DeckTimeline turn={{ status: "processing" }} />);
     expect(screen.getByText("正在規劃簡報…")).toBeVisible();

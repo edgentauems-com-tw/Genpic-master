@@ -33,7 +33,9 @@ const recipeCatalog = () => [
  * `{ settings, requested, reason }`. `locked` always wins; `requested` names the
  * chosen settings the user actually stated, so they stay fixed in later turns.
  */
-const chooseDeckSettings = async ({ llm, text, history, material, webResearch, settings, locked, templates }) => {
+const chooseDeckSettings = async ({
+  llm, text, history, material, webResearch, settings, locked, templates, onReasoningDelta, onRetry,
+}) => {
   const raw = await generateJson({
     llm,
     maxOutputTokens: 1500,
@@ -43,6 +45,8 @@ const chooseDeckSettings = async ({ llm, text, history, material, webResearch, s
       material: material ? material.slice(0, MATERIAL_EXCERPT_CHARS) : undefined,
       webResearch: webResearch || undefined,
     }),
+    onReasoningDelta,
+    onRetry,
   });
   const proposed = raw?.settings && typeof raw.settings === "object" ? raw.settings : {};
   const chosen = Object.fromEntries(CHOSEN_SETTINGS

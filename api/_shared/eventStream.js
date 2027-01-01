@@ -20,7 +20,9 @@ const openEventStream = (req, res) => {
 
   res.status(200);
   Object.entries(corsHeaders(req)).forEach(([name, value]) => res.setHeader(name, value));
-  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  // Azure Static Web Apps streams only this exact value; with a charset parameter it
+  // buffers the whole reply (https://github.com/Azure/static-web-apps/issues/1628).
+  res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");

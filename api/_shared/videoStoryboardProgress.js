@@ -1,19 +1,7 @@
 const { parse } = require("partial-json");
+const { createJobProgress } = require("./jobProgress");
 
-/**
- * Progress of one storyboard job, stored on the job row and polled by the
- * browser: which step runs, the analysis model's reasoning summary, and the
- * shots the model has finished writing so far.
- */
-
-const SAVE_INTERVAL_MS = 1000;
-const MAX_REASONING = 6000;
 const PREVIEW_TEXT = 160;
-
-const storyboardSteps = (_action, request) =>
-  request?.uploadId != null
-    ? ["reading", "thinking", "writing", "checking", "images"]
-    : ["thinking", "writing", "checking"];
 
 const lastKey = (value) => {
   const keys = value && typeof value === "object" ? Object.keys(value) : [];
@@ -43,76 +31,38 @@ const finishedShots = (text, titles) => {
 };
 
 /**
- * `save(snapshot)` writes the JSON snapshot. Step changes are written at once;
- * streamed text and reasoning at most once per interval. `close()` writes the
- * last change and waits for every write, so nothing lands after the result.
+ * Job progress that also follows the streamed storyboard: the first text moves
+ * the job from thinking to writing, and each write lists the shots the model
+ * has finished so far.
  */
-const createStoryboardProgress = ({ steps, save }) => {
-  const state = { steps, step: steps[0], reasoning: "", shots: [], expectedShots: null };
+const createStoryboardProgress = ({ save }) => {
   let text = "";
   let titles = [];
-  let dirty = false;
-  let closed = false;
-  let timer = null;
-  let writes = Promise.resolve();
-
-  const write = () => {
-    clearTimeout(timer);
-    timer = null;
-    if (!dirty) return;
-    dirty = false;
-    if (text) state.shots = finishedShots(text, titles);
-    const snapshot = JSON.stringify(state);
-    writes = writes
-      .then(() => save(snapshot))
-      .catch((error) => {
-        console.error("[video-storyboard-jobs] Progress update failed:", { name: error?.name, code: error?.code });
-      });
-  };
-
-  const changed = (now = false) => {
-    if (closed) return;
-    dirty = true;
-    if (now) write();
-    else timer ??= setTimeout(write, SAVE_INTERVAL_MS);
-  };
-
+  let expectedShots = null;
+  const progress = createJobProgress({
+    name: "video-storyboard-jobs",
+    save,
+    details: () => ({ shots: finishedShots(text, titles), expectedShots }),
+  });
   return {
-    step(name) {
-      state.step = name;
-      changed(true);
-    },
+    ...progress,
     expectShots({ count = null, sceneTitles = [] }) {
-      state.expectedShots = count;
+      expectedShots = count;
       titles = sceneTitles;
-      changed(true);
-    },
-    reasoning(delta) {
-      state.reasoning = (state.reasoning + delta).slice(-MAX_REASONING);
-      changed();
+      progress.changed();
     },
     text(delta) {
+      const started = Boolean(text);
       text += delta;
-      if (state.step === "thinking") {
-        state.step = "writing";
-        changed(true);
-      } else {
-        changed();
-      }
+      if (started) progress.changed();
+      else progress.advance("writing");
     },
     restart() {
       text = "";
-      state.reasoning = "";
-      state.shots = [];
-      state.step = "thinking";
-      changed(true);
-    },
-    async close() {
-      write();
-      closed = true;
-      await writes;
+      progress.restart();
+      progress.advance("thinking");
     },
   };
 };
 
-module.exports = { createStoryboardProgress, finishedShots, storyboardSteps };
+module.exports = { createStoryboardProgress, finishedShots };

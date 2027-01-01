@@ -157,13 +157,13 @@
 
 | 動作 | 輸入 | 輸出 |
 |---|---|---|
-| `draft` | `brief`（有 `uploadId` 時為選填補充說明）、`uploadId?`（來源文件：DOCX、PDF、TXT、MD；第 6 階段擴充 PPTX）、`modelKey`、`durationSeconds`、`hasStartFrame`、`shotCount?`（`1` 代表直接生成）、`characters?` | `{ storyboard, explanation, questions?, referencePreviews? }`，見 6.7 |
-| `revise` | `storyboard`、`instruction`、`shotIds?`（限定修改的幕 ID 清單） | `{ storyboard, changedShotIds, explanation }` |
+| `draft` | `brief`（有 `uploadId` 時為選填補充說明）、`uploadId?`（來源文件：DOCX、PDF、TXT、MD；第 6 階段擴充 PPTX）、`modelKey`、`durationSeconds`、`hasStartFrame`、`shotCount?`（直接生成時指定）、`characters?`、`history?`（先前對話） | `{ storyboard, explanation, referencePreviews? }`，見 6.7；需要先追問時為 `{ question, request }` |
+| `revise` | `storyboard`、`instruction`、`shotIds?`（限定修改的幕 ID 清單）、`history?`（先前對話） | `{ storyboard, changedShotIds, explanation }`；需要先追問時為 `{ question, request }` |
 | `fromScript` | `script`（貼上的文字）或 `uploadId`（DOCX、TXT、MD 腳本文件）、`modelKey`、`characters?` | `{ storyboard, explanation, shotNotes, referencePreviews }`，見 4.4 |
 
 - 沿用 `requireAuth`、`rateLimit`、`resolveIdentity`。
 - 模型經 `resolveRoleModel(tenantId, "video_storyboard")` 取得，呼叫 `llmRuntime.generateJson()`。
-- `questions`：七個問題當中，只要缺了會嚴重影響結果的就最多問 2 題。使用者可以略過；略過時 agent 自行假設，並在 `explanation` 寫明假設了什麼。
+- `question`：缺少只有使用者知道、且會嚴重影響結果的資訊時，agent 先問一題、不產生分鏡；前端把回答併入 `request` 後重新送出。其他情況自行假設，並在 `explanation` 寫明假設了什麼。直接生成、`fromScript` 與限定 `shotIds` 的修改不追問。
 - 有首影格時，agent 只描述動作、運鏡和時間上的變化，不重新描述圖片裡已有的內容。這是 Kling 對圖生影片的建議。
 
 ### 4.2 系統提示詞要點

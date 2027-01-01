@@ -19,6 +19,7 @@ rateLimit.rateLimit = vi.fn();
 db.query = vi.fn();
 llmModels.resolveRoleModel = vi.fn();
 llmRuntime.generateJson = vi.fn();
+llmRuntime.streamResponse = vi.fn();
 videoModels.listPublicVideoModels = vi.fn();
 videoPolicy.ensureVideoSettings = vi.fn();
 scriptDocument.readScriptDocument = vi.fn();
@@ -75,6 +76,7 @@ beforeEach(() => {
     { modelKey: "kling", family: "kling-v3-pro", maxDurationSeconds: 15 },
   ]);
   llmModels.resolveRoleModel.mockResolvedValue({ model: {} });
+  llmRuntime.streamResponse.mockResolvedValue({ text: "無", searches: [] });
 });
 
 const FRAME = "55555555-5555-4555-8555-555555555555";
@@ -200,7 +202,6 @@ describe("storyboard agent jobs", () => {
     llmRuntime.generateJson.mockResolvedValue({
       storyboard: { ...storyboard([shot()]), global: { ...storyboard([]).global, bgm: { source: "upload", volume: "low" } } },
       explanation: "",
-      questions: [],
     });
     const res = await invoke({ action: "draft", brief: "咖啡廳開店", durationSeconds: 5 });
     expect(res.error.code).toBe("storyboard_agent_failed");
@@ -210,13 +211,63 @@ describe("storyboard agent jobs", () => {
     llmRuntime.generateJson.mockResolvedValue({
       storyboard: storyboard([shot(), shot({ id: "s2", camera: "static", action: "鏡頭推近「早安」招牌" })]),
       explanation: "假設清晨",
-      questions: [],
     });
     const res = await invoke({ action: "draft", brief: "咖啡廳開店，招牌寫「早安」", durationSeconds: 10 });
     expect(res.status).toBe("succeeded");
     expect(res.body.segments).toEqual([expect.objectContaining({ index: 0, chained: false, mode: "t2v" })]);
     expect(res.body.segments[0].compiled.sendMode).toBe("multi");
     expect(res.body.warnings).toEqual([expect.objectContaining({ shotId: "s2", code: "camera_conflict" })]);
+  });
+
+  it("gives the agent the earlier conversation and what it looked up, and reports the search", async () => {
+    const history = [{ role: "user", text: "幫台北 101 做短片" }, { role: "assistant", text: "想強調哪個時段？" }];
+    const search = { id: "ws_1", status: "completed", query: "台北 101", sources: [] };
+    llmRuntime.streamResponse.mockImplementation(async ({ onSearch }) => {
+      onSearch({ ...search, status: "searching" });
+      return { text: "- 共 101 層", searches: [search] };
+    });
+    llmRuntime.generateJson.mockResolvedValue({ storyboard: storyboard([shot()]), explanation: "" });
+
+    const res = await invoke({ action: "draft", brief: "強調跨年煙火", durationSeconds: 5, history });
+
+    expect(res.status).toBe("succeeded");
+    expect(llmRuntime.streamResponse.mock.calls[0][0].messages).toEqual([
+      { role: "user", content: "幫台北 101 做短片" },
+      { role: "assistant", content: "想強調哪個時段？" },
+      { role: "user", content: "強調跨年煙火" },
+    ]);
+    expect(JSON.parse(llmRuntime.generateJson.mock.calls[0][0].userMessage)).toMatchObject({ history, webResearch: "- 共 101 層" });
+    const snapshots = db.query.mock.calls.filter(([sql]) => sql.includes("SET progress")).map(([, params]) => JSON.parse(params[2]));
+    expect(snapshots[0]).toMatchObject({ step: "researching", steps: ["researching", "thinking", "writing", "checking"] });
+    expect(snapshots.find((item) => item.searches.length).searches[0].status).toBe("searching");
+    expect(snapshots.at(-1).searches).toEqual([search]);
+  });
+
+  it("asks before drafting or revising and returns the request the answer belongs to", async () => {
+    llmRuntime.generateJson.mockResolvedValue({ question: "要介紹哪一項產品？" });
+
+    const drafted = await invoke({ action: "draft", brief: "產品介紹", durationSeconds: 10 });
+    expect(drafted.body).toEqual({
+      question: "要介紹哪一項產品？",
+      request: { action: "draft", brief: "產品介紹", uploadId: null, characters: [] },
+    });
+    const revised = await invoke({ action: "revise", storyboard: storyboard([shot()]), instruction: "改一下" });
+    expect(revised.body).toEqual({
+      question: "要介紹哪一項產品？", request: { action: "revise", instruction: "改一下" },
+    });
+  });
+
+  it("never asks when the shot count or the shots to change are already set", async () => {
+    llmRuntime.generateJson.mockResolvedValue({ question: "要介紹哪一項產品？" });
+    const direct = await invoke({ action: "draft", brief: "產品介紹", durationSeconds: 5, shotCount: 1 });
+    expect(direct.error.code).toBe("storyboard_agent_failed");
+
+    llmRuntime.streamResponse.mockClear();
+    const scoped = await invoke({
+      action: "revise", storyboard: storyboard([shot()]), instruction: "更具體", shotIds: ["s1"],
+    });
+    expect(scoped.error.code).toBe("storyboard_agent_failed");
+    expect(llmRuntime.streamResponse).not.toHaveBeenCalled();
   });
 
   it("adapts a source document and stores only the pictures the agent attached", async () => {

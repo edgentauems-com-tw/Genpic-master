@@ -1,15 +1,9 @@
-const { streamResponse } = require("./llmRuntime");
+const { MAX_WEB_SEARCHES_PER_TURN, NO_RESEARCH, researchTurn } = require("./agentResearch");
 const { mapWithConcurrency } = require("./concurrency");
 const { fetchWebReferenceImage } = require("./webReferenceImage");
 
-const MAX_WEB_SEARCHES_PER_TURN = 3;
 /** Each probe has its own 8-second deadline, so this bounds the added wait. */
 const PROBE_CONCURRENCY = 6;
-const NO_RESEARCH = "無";
-const NO_RESEARCH_REPLY = /^無[。.]?$/;
-// The deck worker runs outside a request, so research may outlast the chat stream deadline.
-const RESEARCH_DEADLINE_MS = 120_000;
-const MAX_NOTES_CHARS = 12_000;
 
 const SYSTEM_MESSAGE = [
   "你是 Pixora 簡報助理的資料研究員。使用繁體中文。",
@@ -27,15 +21,12 @@ const SYSTEM_MESSAGE = [
  * information was needed, and the completed searches' sources whose
  * representative image can be fetched right now. Sources that are down or
  * carry no usable image are never offered to the outline as a picture.
- * Each search progress update goes to `onSearch`, so a failed call still
- * leaves the searches that ran; on success every search is reported once
- * more with the titles the notes cited.
  */
-const researchDeckTurn = async ({ llm, text, history, hasDocument = false, onSearch }) => {
+const researchDeckTurn = async ({ llm, text, history, hasDocument = false, onSearch, onReasoningDelta }) => {
   const userContent = hasDocument
     ? `${text}\n\n（註：使用者已附參考文件，除非需求明確涉及外部網址、最新事實或需補充實體視覺參考，否則不必額外搜尋。）`
     : text;
-  const reply = await streamResponse({
+  const { notes, searches } = await researchTurn({
     llm,
     systemMessage: SYSTEM_MESSAGE,
     messages: [
@@ -45,26 +36,18 @@ const researchDeckTurn = async ({ llm, text, history, hasDocument = false, onSea
       ]),
       { role: "user", content: userContent },
     ],
-    tools: [],
-    maxWebSearches: MAX_WEB_SEARCHES_PER_TURN,
-    deadlineMs: RESEARCH_DEADLINE_MS,
-    onTextDelta: () => {},
     onSearch,
+    onReasoningDelta,
   });
-  for (const search of reply.searches) onSearch(search);
-  const notes = reply.text.trim();
-  if (NO_RESEARCH_REPLY.test(notes)) return { notes: "", imageUrls: [] };
-  const sourceUrls = [...new Set(reply.searches
+  if (!notes) return { notes, imageUrls: [] };
+  const sourceUrls = [...new Set(searches
     .filter((search) => search.status === "completed")
     .flatMap((search) => search.sources.map((source) => source.url)))];
   const reachable = [];
   await mapWithConcurrency(sourceUrls, PROBE_CONCURRENCY, async (pageUrl, index) => {
     reachable[index] = await fetchWebReferenceImage({ pageUrl }).then(() => true, () => false);
   });
-  return {
-    notes: notes.slice(0, MAX_NOTES_CHARS),
-    imageUrls: sourceUrls.filter((_, index) => reachable[index]),
-  };
+  return { notes, imageUrls: sourceUrls.filter((_, index) => reachable[index]) };
 };
 
 module.exports = { researchDeckTurn };

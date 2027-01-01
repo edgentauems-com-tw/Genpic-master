@@ -3,14 +3,14 @@ const { createJobPoller } = require("./jobPoller");
 const { LlmConfigurationError } = require("./llmModels");
 const { VideoModelError } = require("./videoModelFamilies");
 const { AGENT_ACTIONS, loadAllowedModel } = require("./videoStoryboardAgent");
-const { createStoryboardProgress, storyboardSteps } = require("./videoStoryboardProgress");
+const { createStoryboardProgress } = require("./videoStoryboardProgress");
 
 // A job is reclaimed only when its worker died; llmRuntime already retries
 // model calls, so a failed agent call is final.
 const MAX_ATTEMPTS = 2;
-// Longer than one agent call including llmRuntime's retries.
-const LOCK_TIMEOUT_MINUTES = 6;
-const JOB_TIMEOUT_MINUTES = 15;
+// Longer than web research plus one agent call including llmRuntime's retries.
+const LOCK_TIMEOUT_MINUTES = 10;
+const JOB_TIMEOUT_MINUTES = 20;
 const RETENTION_HOURS = 24;
 const MAX_CONCURRENT = 4;
 
@@ -112,13 +112,12 @@ const runStoryboardJob = async (job) => {
   const identity = { tenantId: job.tenant_id, userId: job.user_id };
   // Fenced like finishJob, so a worker whose lock expired cannot report progress.
   const progress = createStoryboardProgress({
-    steps: storyboardSteps(job.action, job.request),
-    save: (snapshot) =>
+    save: (state) =>
       query(
         `UPDATE video_storyboard_jobs
          SET progress = $3, updated_at = now()
          WHERE id = $1 AND status = 'processing' AND lock_version = $2`,
-        [job.id, job.lock_version, snapshot]
+        [job.id, job.lock_version, JSON.stringify(state)]
       ),
   });
   try {

@@ -4,6 +4,21 @@ export const searchSteps = (searches = []) => searches.map((search) => ({
   search,
 }));
 
+/** Rows for a queued job's progress snapshot, with its searches under the research step. */
+export const jobSteps = ({ progress, labels, status, details = {} }) => {
+  const current = progress.steps.indexOf(progress.step);
+  const steps = status === "running" ? progress.steps : progress.steps.slice(0, current + 1);
+  return steps.flatMap((id, index) => [
+    {
+      id,
+      label: labels[id],
+      status: index < current ? "completed" : index === current ? status : "pending",
+      detail: index <= current ? details[id] : null,
+    },
+    ...(id === "researching" ? searchSteps(progress.searches) : []),
+  ]);
+};
+
 const labels = {
   preferences: "取得偏好設定",
   analysis: "分析創作需求",

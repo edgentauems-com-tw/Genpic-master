@@ -30,11 +30,10 @@ describe("createStoryboardProgress", () => {
     vi.useFakeTimers();
     const saved = [];
     const progress = createStoryboardProgress({
-      steps: ["thinking", "writing", "checking"],
-      save: async (snapshot) => saved.push(JSON.parse(snapshot)),
+      save: async (state) => saved.push(structuredClone(state)),
     });
 
-    progress.step("thinking");
+    progress.plan(["thinking", "writing", "checking"]);
     progress.reasoning("規劃");
     progress.reasoning("三幕");
     progress.text('{"storyboard":{"shots":[{"id":"s1","action":"開門","duration":5},');

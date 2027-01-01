@@ -107,7 +107,7 @@ export default function useVideoGeneration({ onSaved, onMerged, initialTurns = n
   }, [follow, resumable, run]);
 
   const submit = async ({
-    storyboard: confirmed = null, brief = "", durationSeconds, shotCount = 1, modelKey, baseProjectId = null, replace = null, ...options
+    storyboard: confirmed = null, brief = "", durationSeconds, shotCount = 1, modelKey, baseProjectId = null, replace = null, history, ...options
   }) => {
     const clientId = replace?.clientId || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     const turn = { clientId, createdAt: replace?.createdAt || Date.now(), brief, storyboard: confirmed, durationSeconds, shotCount,
@@ -123,7 +123,7 @@ export default function useVideoGeneration({ onSaved, onMerged, initialTurns = n
         drafting.current.add(clientId);
         try {
           ({ storyboard } = await draftVideoStoryboard({
-            modelKey, brief, durationSeconds, shotCount, hasStartFrame: Boolean(options.sourceUploadId || options.sourceImageJobId), signal,
+            modelKey, brief, durationSeconds, shotCount, hasStartFrame: Boolean(options.sourceUploadId || options.sourceImageJobId), history, signal,
             onProgress: (snapshot) => {
               if (signal.aborted || !snapshot) return;
               trace = storyboardTrace(snapshot, trace);

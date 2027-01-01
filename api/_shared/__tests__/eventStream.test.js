@@ -28,7 +28,7 @@ describe("server-sent event stream", () => {
       stream.send("late", {});
     });
     const response = await fetch(url, { method: "POST" });
-    expect(response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
     expect(response.headers.get("cache-control")).toBe("no-cache, no-transform");
     expect(response.headers.get("x-accel-buffering")).toBe("no");
     expect(await response.text()).toBe(

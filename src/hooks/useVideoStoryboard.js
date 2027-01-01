@@ -17,6 +17,7 @@ import {
   MIN_CHARACTER_IMAGES,
   SCRIPT_DOCUMENT_EXTENSIONS,
   SOURCE_DOCUMENT_EXTENSIONS,
+  agentHistory,
   canHaveStartFrame,
   storyboardSeconds,
   storyboardTrace,
@@ -67,8 +68,11 @@ const summarize = (storyboard, warnings) => ({
  * agent job; a session restored with `initial.pendingAgent` waits for it again.
  * A board opened from a generated video keeps that video's `baseProjectId`
  * through revisions, so generating it again reuses the unchanged segments.
+ * `turns` are the session's videos; with the messages they form the `history`
+ * the agent remembers. `question` is the message the agent is waiting on, and
+ * `answer` sends the request it belongs to again with the user's reply.
  */
-export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = null }) {
+export default function useVideoStoryboard({ modelKey, hasStartFrame, turns, initial = null }) {
   const [board, setBoard] = useState(() =>
     initial?.board ? { revision: 1, warnings: [], segments: null, ...initial.board } : null
   );
@@ -91,6 +95,7 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
   const inspectTimer = useRef(null);
   const latest = useRef({ modelKey, hasStartFrame });
   const config = `${modelKey}|${hasStartFrame}`;
+  const history = useMemo(() => agentHistory(messages, turns), [messages, turns]);
 
   useEffect(() => {
     boardRef.current = board;
@@ -176,9 +181,12 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
     };
     try {
       const result = await request(controller.signal, onProgress, onJob);
-      clearTimeout(inspectTimer.current);
-      inspectController.current?.abort();
-      setInspection({ status: "ready", error: "", config: `${latest.current.modelKey}|${latest.current.hasStartFrame}` });
+      // A question leaves the board, and the inspection it may be waiting for, untouched.
+      if (!result.question) {
+        clearTimeout(inspectTimer.current);
+        inspectController.current?.abort();
+        setInspection({ status: "ready", error: "", config: `${latest.current.modelKey}|${latest.current.hasStartFrame}` });
+      }
       onResult(result, trace);
     } catch (error) {
       if (error?.name === "AbortError") return;
@@ -236,7 +244,6 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
       kind: "storyboard",
       text: result.explanation || "",
       trace: extra.trace,
-      questions: result.questions || [],
       storyboard: result.storyboard,
       summary: summarize(result.storyboard, result.warnings),
       changedShotIds: extra.changedShotIds || [],
@@ -245,13 +252,21 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
 
   // Script imports may carry reference images; revisions keep shot notes.
   const applyResult = useCallback((kind, result, trace) => {
+    if (result.question) {
+      // The reply holds no storyboard, so the trace ends at the thinking step.
+      addMessage({
+        role: "assistant", kind: "question", text: result.question, request: result.request,
+        trace: trace && { ...trace, step: "thinking" },
+      });
+      return;
+    }
     if (result.referencePreviews) setPreviews((current) => ({ ...current, ...result.referencePreviews }));
     if (kind.startsWith("revise")) {
       acceptResult(result, { trace, changedShotIds: result.changedShotIds, keepNotes: true });
     } else {
       acceptResult(result, { trace });
     }
-  }, [acceptResult]);
+  }, [acceptResult, addMessage]);
 
   const startAgent = useCallback((options) => runAgent({
     ...options,
@@ -259,25 +274,28 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
   }), [applyResult, runAgent]);
 
   // A new draft or script replaces the board but keeps its characters.
-  const draft = useCallback(({ brief, durationSeconds, attachment }) => {
-    const characters = boardCharacters(boardRef.current);
+  const draft = useCallback(({
+    brief, durationSeconds, attachment, uploadId, label = brief, characters = boardCharacters(boardRef.current),
+  }) => {
     return startAgent({
       replaceBoard: true,
       kind: "draft",
-      userText: brief,
+      userText: label,
       attachment,
       request: (signal, onProgress, onJob) => draftVideoStoryboard({
         modelKey: latest.current.modelKey,
         brief,
+        uploadId,
         durationSeconds,
         hasStartFrame: latest.current.hasStartFrame,
         characters,
+        history,
         signal,
         onProgress,
         onJob,
       }),
     });
-  }, [startAgent]);
+  }, [history, startAgent]);
 
   const fromScript = useCallback(({ script, attachment }) => {
     const characters = boardCharacters(boardRef.current);
@@ -348,13 +366,14 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
           durationSeconds,
           hasStartFrame: latest.current.hasStartFrame,
           characters,
+          history,
           signal,
           onProgress,
           onJob,
         });
       },
     });
-  }, [startAgent]);
+  }, [history, startAgent]);
 
   const revise = useCallback(({ instruction, shotIds = null, label }) => {
     if (!board) return Promise.resolve();
@@ -367,12 +386,32 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
         instruction,
         shotIds,
         hasStartFrame: latest.current.hasStartFrame,
+        history,
         signal,
         onProgress,
         onJob,
       }),
     });
-  }, [board, startAgent]);
+  }, [board, history, startAgent]);
+
+  const lastMessage = messages.at(-1);
+  // A draft question waits while there is no board; a revise question needs the board it is about.
+  const question = lastMessage?.kind === "question" && Boolean(board) === (lastMessage.request.action === "revise")
+    ? lastMessage
+    : null;
+
+  const answer = ({ text, durationSeconds, attachment }) => {
+    const { action, brief, instruction, uploadId, characters } = question.request;
+    if (action === "revise") return revise({ instruction: `${instruction}\n${text}`, label: text });
+    return draft({
+      brief: [brief, text].filter(Boolean).join("\n"),
+      uploadId: uploadId ?? undefined,
+      characters,
+      durationSeconds,
+      attachment,
+      label: text,
+    });
+  };
 
   // A restored session waits again for the agent job it was saved with.
   useEffect(() => {
@@ -497,6 +536,8 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
   return {
     board,
     messages,
+    history,
+    question,
     pending: frame?.pending ? "frame" : pending,
     pendingJob,
     progress,
@@ -511,6 +552,7 @@ export default function useVideoStoryboard({ modelKey, hasStartFrame, initial = 
     fromScript,
     importScript,
     revise,
+    answer,
     edit,
     open,
     close,

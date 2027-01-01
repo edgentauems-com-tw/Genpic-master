@@ -127,13 +127,25 @@ describe.skipIf(!databaseUrl)("deck chats with migrated PostgreSQL", () => {
   it("plans from web research and keeps the searches on the turn", async () => {
     const search = { id: "ws_1", status: "completed", query: "Edgenta UEMS",
       sources: [{ url: "https://www.edgentauems.com.tw/", title: "Edgenta UEMS" }] };
-    llm.streamResponse.mockImplementationOnce(async ({ onSearch }) => {
+    let live;
+    llm.streamResponse.mockImplementationOnce(async ({ onSearch, onReasoningDelta }) => {
+      onReasoningDelta("先確認公司資料");
       onSearch({ id: "ws_1", status: "searching", query: "", sources: [] });
+      await vi.waitFor(async () => {
+        live = (await read()).turns.at(-1);
+        expect(live.searches).toHaveLength(1);
+      });
       return { text: "- 提供醫院設施管理（https://www.edgentauems.com.tw/）", reasoning: "", toolCalls: [], searches: [search] };
     });
     const state = await turn(plan, { text: "參考 https://www.edgentauems.com.tw/ 做公司介紹" });
     expect(JSON.parse(llm.generateJson.mock.calls.at(-1)[0].userMessage).webResearch).toContain("醫院設施管理");
-    expect(state.turns.at(-1).searches).toEqual([search]);
+    expect(live).toMatchObject({
+      status: "processing", searches: [{ id: "ws_1", status: "searching" }],
+      progress: { steps: ["researching", "settings", "outline"], step: "researching", reasoning: "先確認公司資料" },
+    });
+    expect(state.turns.at(-1)).toMatchObject({
+      searches: [search], progress: { step: "outline", reasoning: "先確認公司資料" },
+    });
 
     llm.streamResponse.mockImplementationOnce(async ({ onSearch }) => {
       onSearch({ id: "ws_2", status: "searching", query: "", sources: [] });

@@ -252,7 +252,7 @@ function VideoUserMessage({ text, attachment }) {
   );
 }
 
-function AgentMessage({ message, isLatest, onOpen, onQuestion }) {
+function AgentMessage({ message, isLatest, onOpen }) {
   if (message.kind === "error") {
     return (
       <p className="storyboard-enter flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive" role="alert">
@@ -261,6 +261,9 @@ function AgentMessage({ message, isLatest, onOpen, onQuestion }) {
       </p>
     );
   }
+  if (message.kind === "question") {
+    return <p className="storyboard-enter whitespace-pre-wrap text-sm leading-relaxed text-foreground">{message.text}</p>;
+  }
   const changed = message.changedShotIds.length
     ? `已修改 ${message.changedShotIds.length} 幕 · 點擊查看`
     : isLatest ? "點擊查看與編輯" : "點擊開啟這個版本";
@@ -268,20 +271,6 @@ function AgentMessage({ message, isLatest, onOpen, onQuestion }) {
     <div className="storyboard-enter flex flex-col gap-2">
       {message.text && <p className="text-sm leading-relaxed text-foreground">{message.text}</p>}
       <StoryboardSummaryCard summary={message.summary} subtitle={changed} onOpen={() => onOpen(message, isLatest)} />
-      {isLatest && message.questions.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {message.questions.map((question) => (
-            <button
-              key={question}
-              type="button"
-              className="rounded-full border border-border bg-card px-3 py-1.5 text-left text-xs text-muted-foreground press-feedback hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => onQuestion(question)}
-            >
-              {question}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -607,14 +596,22 @@ export default function VideoWorkspace({
   const storyboard = useVideoStoryboard({
     modelKey: model?.modelKey || "",
     hasStartFrame: Boolean(source),
+    turns: videos.turns,
     initial: restored,
   });
-  const { board, pending } = storyboard;
+  const { board, pending, question } = storyboard;
+  // On a phone the storyboard sheet covers the conversation, so a new question closes it.
+  const [seenQuestionId, setSeenQuestionId] = useState(null);
+  if (question && question.id !== seenQuestionId) {
+    setSeenQuestionId(question.id);
+    if (isMobile) setBoardVisible(false);
+  }
   const unlimited = settings?.remainingQuota === null;
   const remainingQuota = Number(settings?.remainingQuota ?? 0);
   const hasQuota = unlimited || remainingQuota > 0;
   const drafting = pending === "draft" || pending === "script";
-  const revising = Boolean(board) && boardVisible;
+  const revising = Boolean(board) && (boardVisible || Boolean(question));
+  const replying = revising || Boolean(question);
   const soundtrackReplacesAudio = storyboardHasSoundtrack(board?.storyboard);
   const nativeAudio = generateAudio && !soundtrackReplacesAudio;
   const canStart = Boolean(model && !isUploading && !pending);
@@ -709,7 +706,7 @@ export default function VideoWorkspace({
     if (!canSend || !hasQuota) return;
     const text = brief.trim();
     setBrief("");
-    void runVideo({ brief: text, durationSeconds, shotCount: Math.ceil(durationSeconds / segmentRange(model).max), modelKey: model.modelKey, ...mediaOptions() });
+    void runVideo({ brief: text, durationSeconds, shotCount: Math.ceil(durationSeconds / segmentRange(model).max), modelKey: model.modelKey, history: storyboard.history, ...mediaOptions() });
   };
 
   const startDraft = (kind) => {
@@ -739,12 +736,15 @@ export default function VideoWorkspace({
     void storyboard.draftFromDocument({ file, brief: text, durationSeconds, attachment });
   };
 
-  const sendRevision = () => {
+  const sendReply = () => {
     if (!canSend) return;
     const text = brief.trim();
     setBrief("");
     setBoardVisible(true);
-    void storyboard.revise({ instruction: text });
+    if (question) {
+      canvas.show();
+      void storyboard.answer({ text, durationSeconds, attachment: revising ? undefined : attachment });
+    } else void storyboard.revise({ instruction: text });
   };
 
   // The backend lengthens shots to fit their synthesized narration; ask before that happens.
@@ -813,11 +813,6 @@ export default function VideoWorkspace({
         replace: turn,
       });
     });
-  };
-
-  const askAbout = (question) => {
-    setBrief(`關於「${question}」：`);
-    briefRef.current?.focus();
   };
 
   const changeModel = (nextKey) => {
@@ -977,7 +972,6 @@ export default function VideoWorkspace({
                   message={message}
                   isLatest={message.id === latestStoryboardId}
                   onOpen={openMessage}
-                  onQuestion={askAbout}
                 />
                   )}
                 </MessageScrollerItem>
@@ -1040,19 +1034,19 @@ export default function VideoWorkspace({
               onChange={(event) => setBrief(event.target.value)}
               onPaste={(event) => {
                 const file = pastedImageFile(event);
-                if (!file || source || revising || isUploading) return;
+                if (!file || source || replying || isUploading) return;
                 event.preventDefault();
                 void handleFile(file);
               }}
               onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || !revising) return;
+                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || !replying) return;
                 event.preventDefault();
-                sendRevision();
+                sendReply();
               }}
-              placeholder={revising ? "告訴 AI 怎麼調整，例如「第 2 幕改成夜景」" : "描述場景、鏡頭或節奏，也可以從一張首影格開始。"}
-              maxLength={revising ? 4000 : 50000}
+              placeholder={question ? "回答 AI 的問題，不確定可以請它決定" : revising ? "告訴 AI 怎麼調整，例如「第 2 幕改成夜景」" : "描述場景、鏡頭或節奏，也可以從一張首影格開始。"}
+              maxLength={replying ? 4000 : 50000}
               className={cn(COMPOSER_INPUT, "min-w-0", source && "pl-3")}
-              aria-label={revising ? "告訴 AI 要怎麼調整" : "影片概述"}
+              aria-label={question ? "回答 AI 的問題" : revising ? "告訴 AI 要怎麼調整" : "影片概述"}
             />
           </div>
           <InputGroupAddon align="block-end" className={cn(COMPOSER_TOOLS, "gap-y-2")}>
@@ -1155,8 +1149,8 @@ export default function VideoWorkspace({
               </PopoverContent>
             </Popover>
             <div className="ml-auto flex shrink-0 gap-1">
-              {revising ? (
-                <Button type="button" size="icon" className={COMPOSER_SEND} aria-label="送出" disabled={!canSend} onClick={sendRevision}>
+              {replying ? (
+                <Button type="button" size="icon" className={COMPOSER_SEND} aria-label="送出" disabled={!canSend} onClick={sendReply}>
                   <ArrowUp className="size-4" aria-hidden="true" />
                 </Button>
               ) : (

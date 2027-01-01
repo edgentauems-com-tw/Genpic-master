@@ -2,9 +2,19 @@ import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, Close, Loading, MinusCircle, Pending } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import ExecutionHistory from "@/components/chat/ExecutionHistory";
-import { searchSteps } from "@/components/chat/executionSteps";
+import { jobSteps, searchSteps } from "@/components/chat/executionSteps";
+import Reasoning from "@/components/chat/Reasoning";
 import { isDeckWorkActive } from "@/hooks/useDeckChat";
 import { buildTimeline } from "./deckSteps";
+
+// Labels for the steps a deck chat turn reports (api/_shared/deckChats.js).
+const PLANNING_STEP_LABELS = {
+  researching: "確認所需資料",
+  reading: "讀取文件",
+  settings: "決定簡報設定",
+  outline: "撰寫簡報大綱",
+  changes: "規劃修改內容",
+};
 
 const STATUS_ICON = {
   running: { Icon: Loading, className: "animate-spin text-primary" },
@@ -51,14 +61,18 @@ export default function DeckTimeline({ turn, job, events }) {
   const [overrides, setOverrides] = useState({});
   const planning = isDeckWorkActive(turn);
   const working = isDeckWorkActive(job);
-  const steps = [
-    ...searchSteps(turn.searches),
-    {
-      id: "planning",
-      label: turn.status === "queued" ? "簡報規劃排隊中…" : planning ? "正在規劃簡報…" : "規劃簡報",
-      status: planning ? "running" : turn.status === "failed" ? "failed" : "completed",
-    },
-  ];
+  const planningStatus = planning ? "running" : turn.status === "failed" ? "failed" : "completed";
+  // A turn reports its steps once a worker starts it.
+  const steps = turn.progress
+    ? jobSteps({ progress: { ...turn.progress, searches: turn.searches }, labels: PLANNING_STEP_LABELS, status: planningStatus })
+    : [
+      ...searchSteps(turn.searches),
+      {
+        id: "planning",
+        label: turn.status === "queued" ? "簡報規劃排隊中…" : planning ? "正在規劃簡報…" : "規劃簡報",
+        status: planningStatus,
+      },
+    ];
   const toggle = (stepId, isOpen) =>
     setOverrides((current) => ({ ...current, [stepId]: !isOpen }));
 
@@ -92,5 +106,9 @@ export default function DeckTimeline({ turn, job, events }) {
       });
     }
   }
-  return <ExecutionHistory steps={steps} active={planning || working} failed={job?.status === "failed"} />;
+  return (
+    <ExecutionHistory steps={steps} active={planning || working} failed={job?.status === "failed"}>
+      {turn.progress?.reasoning && <Reasoning text={turn.progress.reasoning} isThinking={planning} label="思考摘要" />}
+    </ExecutionHistory>
+  );
 }

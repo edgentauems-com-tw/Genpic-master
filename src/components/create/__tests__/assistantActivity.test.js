@@ -23,6 +23,8 @@ describe("creation assistant activity", () => {
     expect(imageActivity({ messages: [{ role: "assistant", status: "responding", input, images: [], content: "好。" }] })).toBe("working");
     expect(videoActivity({ pending: "draft", progress: { step: "writing" } })).toBe("working");
     expect(videoActivity({ pending: "draft", progress: { step: "checking" } })).toBe("thinking");
+    expect(videoActivity({ pending: "revise", progress: { step: "researching" } })).toBe("exploring");
+    expect(videoActivity({ latest: { message: { kind: "question" } } })).toBe("reviewing");
   });
 
   it("distinguishes a playable segment from a finished video when a render is required", () => {
@@ -47,6 +49,7 @@ describe("creation assistant activity", () => {
     const chat = { versionId: "old", jobs: [{ status: "succeeded" }], turns: [] };
     const work = { chat, working: { status: "processing" }, tracking: true, pending: true };
     expect(deckActivity({ chat, pending: true })).toBe("thinking");
+    expect(deckActivity({ chat: { ...chat, turns: [{ progress: { step: "researching" } }] }, pending: true })).toBe("exploring");
     expect(deckActivity({ chat: { ...chat, proposal: { id: "next" } } })).toBe("reviewing");
     const events = [
       { id: 1, step: "source", status: "running" },

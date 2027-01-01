@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import useVideoStoryboard from "../useVideoStoryboard";
+import useVideoStoryboardHook from "../useVideoStoryboard";
 import { storyboardActions } from "../../components/video/storyboard/storyboardActions";
 import { uploadFile } from "../../services/storageService";
 import {
@@ -28,6 +28,9 @@ vi.mock("../../services/storageService", () => ({
   uploadImageUrl: (id) => `/api/uploads/${id}/image`,
 }));
 vi.mock("../../lib/imageFile", async (load) => ({ ...await load(), imageUrlToFile: vi.fn(async () => new File(["png"], "frame.png", { type: "image/png" })) }));
+
+const useVideoStoryboard = (props) => useVideoStoryboardHook({ turns: NO_TURNS, ...props });
+const NO_TURNS = [];
 
 const shot = (id, action) => ({
   id,
@@ -82,7 +85,6 @@ const agentResult = (overrides = {}) => ({
   warnings: [{ shotId: "s2", code: "static_action", message: "固定鏡頭缺少動作" }],
   segments: segmentOf(compiled),
   explanation: "拆成兩幕",
-  questions: ["要加字幕嗎？"],
   ...overrides,
 });
 
@@ -473,4 +475,49 @@ describe("useVideoStoryboard", () => {
     expect(result.current.pending).toBeNull();
     expect(result.current.board.storyboard).toEqual(storyboard);
     expect(result.current.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
-  });});
+  });
+
+  it("asks before drafting, then continues the same request with the user's answer", async () => {
+    draftVideoStoryboard.mockResolvedValueOnce({
+      question: "要介紹哪一項產品？",
+      request: { action: "draft", brief: "產品介紹「早安」", uploadId: "doc-1", characters: [barista] },
+    });
+    const { result } = renderHook(() => useVideoStoryboard({ modelKey: "kling", hasStartFrame: false }));
+    await act(() => result.current.draft({ brief: "產品介紹「早安」", durationSeconds: 6 }));
+    expect(result.current.board).toBeNull();
+    expect(result.current.question.text).toBe("要介紹哪一項產品？");
+
+    await act(() => result.current.answer({ text: "咖啡機", durationSeconds: 6 }));
+
+    expect(draftVideoStoryboard).toHaveBeenLastCalledWith(expect.objectContaining({
+      brief: "產品介紹「早安」\n咖啡機", uploadId: "doc-1", characters: [barista],
+      history: [
+        { role: "user", text: "產品介紹「早安」" },
+        { role: "assistant", text: "要介紹哪一項產品？" },
+      ],
+    }));
+    expect(result.current.messages.at(-2).text).toBe("咖啡機");
+    expect(result.current.question).toBeNull();
+    expect(result.current.board).not.toBeNull();
+  });
+
+  it("keeps the board untouched while a revision waits for an answer", async () => {
+    const { result } = renderHook(() => useVideoStoryboard({ modelKey: "kling", hasStartFrame: false }));
+    await act(() => result.current.draft({ brief: "森林晨光", durationSeconds: 6 }));
+    const before = result.current.board;
+    reviseVideoStoryboard.mockResolvedValueOnce({
+      question: "要改哪一幕？", request: { action: "revise", instruction: "改一下" },
+    });
+
+    await act(() => result.current.revise({ instruction: "改一下" }));
+    expect(result.current.board).toBe(before);
+    expect(result.current.inspection.status).toBe("ready");
+
+    reviseVideoStoryboard.mockResolvedValueOnce(agentResult({ changedShotIds: ["s2"] }));
+    await act(() => result.current.answer({ text: "第 2 幕改夜景" }));
+    expect(reviseVideoStoryboard).toHaveBeenLastCalledWith(expect.objectContaining({
+      storyboard, instruction: "改一下\n第 2 幕改夜景",
+    }));
+    expect(result.current.board.changedShotIds).toEqual(["s2"]);
+  });
+});
