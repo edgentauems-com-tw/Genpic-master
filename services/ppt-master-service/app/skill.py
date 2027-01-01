@@ -247,12 +247,18 @@ def _blocking_project_issues(report: dict) -> list[str]:
     ]
 
 
+NATIVE_EXPORT_BLOCKER = "(blocks --native-charts-and-tables export)"
+
+
 def check_deck(deck_id: str, *, stage: str = "final", canvas_format: str | None = None) -> dict:
     """Run the quality gate and return its structured report.
 
     `early` checks the pages written so far without whole-deck rules, so
     systematic problems surface before the rest of the deck repeats them.
-    Errors block the export; warnings are advisory and never block.
+    Errors block the export; warnings are advisory and never block. The
+    checker reports chart/table details missing from marker metadata as
+    warnings, but export_deck always uses --native-charts-and-tables, which
+    refuses them, so they are errors here.
     """
     if stage not in CHECK_REPORTS:
         raise SkillError(f"unknown check stage: {stage!r}")
@@ -282,20 +288,24 @@ def check_deck(deck_id: str, *, stage: str = "final", canvas_format: str | None 
         )
 
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    files = [
-        {
+    files = []
+    native_blocked = False
+    for entry in report.get("files") or []:
+        warnings = list(entry.get("warnings") or [])
+        blockers = [warning for warning in warnings if NATIVE_EXPORT_BLOCKER in warning]
+        native_blocked = native_blocked or bool(blockers)
+        files.append({
             "file": entry.get("file"),
-            "passed": bool(entry.get("passed")),
+            "passed": bool(entry.get("passed")) and not blockers,
             "errors": [
                 *stamp_errors.get(entry.get("file"), []),
                 *(entry.get("errors") or []),
+                *blockers,
             ],
-            "warnings": list(entry.get("warnings") or []),
-        }
-        for entry in report.get("files") or []
-    ]
+            "warnings": [warning for warning in warnings if NATIVE_EXPORT_BLOCKER not in warning],
+        })
     return {
-        "passed": result.code == 0,
+        "passed": result.code == 0 and not native_blocked,
         "exitCode": result.code,
         "files": files,
         "projectIssues": _blocking_project_issues(report),

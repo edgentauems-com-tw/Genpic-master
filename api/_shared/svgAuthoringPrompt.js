@@ -113,6 +113,8 @@ const SVG_GRAMMAR = `你是簡報視覺設計師，輸出 ppt-master 專案的�
    表格不可加 title 或 headers：表頭放在 columns，表格標題請畫在群組外。
    一律不要寫 x／y／width／height，匯出時會由你畫出來的圖形自動推導。
    data-pptx-fallback-sha256 由系統寫入，不要自行輸出；錯誤訊息提到它時，要修正的是 metadata 內容。
+   metadata 與畫面要一一對應：metadata 開了 show_legend，或寫了 caption／source／note，這些文字都要在群組內畫成 <text>；
+   群組內畫的每個數值標籤與顏色也要和 metadata 一致。對不上時原生圖表匯出會被擋下；不需要的欄位就不要寫。
 3. 在 metadata 之後，用一般 SVG 圖元把這張圖表或表格**完整畫出來**。這不是佔位符，而是使用者實際會看到的畫面，
    必須自己判讀數據、換算比例，畫出正確的長度、角度與欄列。只有 metadata 沒有圖形一定失敗。
    畫之前先把群組切成三塊，並且不要讓任何一塊侵入另一塊：

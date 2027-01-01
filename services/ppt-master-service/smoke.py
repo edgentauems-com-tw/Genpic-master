@@ -45,7 +45,7 @@ CHART_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" la
     <text x="96" y="140" font-family="DejaVu Sans, sans-serif" font-size="40" font-weight="700" fill="#1E293B">Chart marker</text>
   </g>
   <g id="smoke-chart" data-pptx-replace-with="chart" data-pptx-bounds="96 216 480 320">
-    <metadata type="application/json">{"name":"smoke-chart","type":"column","categories":["Q1","Q2"],"series":[{"name":"Cloud","values":[10,20]}]}</metadata>
+    <metadata type="application/json">{{"name":"smoke-chart","type":"column","categories":["Q1","Q2"],"series":[{{"name":"Cloud","values":[10,20]}}]{legend}}}</metadata>
     <rect x="140" y="380" width="120" height="100" fill="#2F6FEB"/>
     <rect x="340" y="280" width="120" height="200" fill="#2F6FEB"/>
     <text x="180" y="516" font-family="DejaVu Sans, sans-serif" font-size="20" fill="#475569">Q1</text>
@@ -122,7 +122,14 @@ def main() -> int:
             print("[FAIL] early gate rejected the first pages")
             return 1
         print("[OK] early gate passed")
-        skill.write_slide(deck_id, "03_chart.svg", CHART_SVG)
+        skill.write_slide(deck_id, "03_chart.svg", CHART_SVG.format(legend=',"show_legend":true'))
+        report = skill.check_deck(deck_id, stage="early")
+        chart_errors = next(entry["errors"] for entry in report["files"] if entry["file"] == "03_chart.svg")
+        if report["passed"] or not any(skill.NATIVE_EXPORT_BLOCKER in error for error in chart_errors):
+            print(f"[FAIL] an unprojected chart legend passed the gate: {report}")
+            return 1
+        print("[OK] quality gate rejects chart details native export would refuse")
+        skill.write_slide(deck_id, "03_chart.svg", CHART_SVG.format(legend=""))
         skill.write_image(deck_id, "photo.png", png(1280, 720), credit="example.com", source_url="https://example.com/")
         skill.write_slide(deck_id, "04_photo.svg", PHOTO_SVG.format(credit=""))
 

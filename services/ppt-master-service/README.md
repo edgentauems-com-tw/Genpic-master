@@ -58,6 +58,12 @@ table marker's JSON to the artwork currently in the slide. A marker with an inva
 payload stays unstamped; the service puts the stamper's reason first in that slide's
 `errors`, ahead of the checker's generic missing-hash error.
 
+The checker reports visible chart/table fallback details that the marker JSON does
+not project (legend labels, notes, colors, data labels) as warnings ending in
+`(blocks --native-charts-and-tables export)`. Because `/export` always exports
+native charts and tables, `/check` moves those warnings into the slide's `errors`
+and fails the report, so Pixora repairs the slide before exporting.
+
 `stage=early` checks only the pages written so far. Pixora runs it after the first
 five pages of a deck with seven or more pages, as upstream Quick Mode does.
 
