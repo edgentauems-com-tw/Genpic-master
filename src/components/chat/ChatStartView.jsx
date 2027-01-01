@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight } from "@/components/icons/lucideControls";
+import { ArrowRight } from "@/components/icons";
 import CreatePromptExamples from "@/components/create/CreatePromptExamples";
 import CreateStartShell from "@/components/create/CreateStartShell";
 

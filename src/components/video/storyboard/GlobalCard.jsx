@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { ChevronDown, Plus, X } from "@/components/icons/lucideControls";
+import { ChevronDown, Close, Plus } from "@/components/icons";
 import { SelectField } from "@/components/ui/select-field";
 import { TRANSITION_LABELS, toOptions } from "@/lib/videoStoryboard";
 import { cn } from "@/lib/utils";
@@ -91,7 +91,7 @@ export default function GlobalCard({ global, onChange, defaultOpen = true, child
                     onClick={() => onChange({ constraints: global.constraints.filter((_, i) => i !== index) })}
                     aria-label={`移除「${item}」`}
                   >
-                    <X className="size-3" aria-hidden="true" />
+                    <Close className="size-3" aria-hidden="true" />
                   </button>
                 </span>
               ))}

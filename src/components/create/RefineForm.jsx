@@ -1,6 +1,5 @@
 import React, { useId, useState } from "react";
-import { ArrowUp } from "@/components/icons/lucideControls";
-import { Loader2 } from "@/components/icons/lucideStatus";
+import { ArrowUp, Loading } from "@/components/icons";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
@@ -54,7 +53,7 @@ export default function RefineForm({ onRefine, isRefining, disabled, refineError
           className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-background press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-30"
         >
           {isRefining ? (
-            <Loader2 className="icon-sm animate-spin" aria-hidden="true" />
+            <Loading className="icon-sm animate-spin" aria-hidden="true" />
           ) : (
             <ArrowUp className="icon-sm" aria-hidden="true" />
           )}

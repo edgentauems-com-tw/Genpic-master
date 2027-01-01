@@ -2,8 +2,7 @@ import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { LogIn, Menu } from "@/components/icons/lucideControls";
-import { ShieldCheck } from "@/components/icons/lucideContent";
+import { LogIn, Menu, ShieldCheck } from "@/components/icons";
 import PixoraWordmark from "@/components/icons/PixoraWordmark";
 import AccountMenu from "@/components/common/AccountMenu";
 import MobileNavDrawer from "@/components/common/MobileNavDrawer";
@@ -53,7 +52,7 @@ export default function AppHeader({
           onTabChange={onTabChange}
           ariaLabel="主要功能"
           className="hidden lg:grid"
-          renderIcon={({ icon: Icon }) => <Icon className="icon-sm" aria-hidden="true" />}
+          renderIcon={({ icon: Icon }, active) => <Icon selected={active} className="icon-sm" aria-hidden="true" />}
         />
 
         <div className="flex min-w-0 shrink-0 items-center gap-2 justify-self-end pr-1.5 sm:pr-0">

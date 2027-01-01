@@ -10,3 +10,7 @@ This repository has a generated `openwiki/` evidence index. It is optional just-
 The scheduled OpenWiki GitHub Actions workflow refreshes the repository wiki. Do not hand-edit generated OpenWiki pages unless explicitly asked; prefer updating source code/docs and letting OpenWiki regenerate.
 
 <!-- OPENWIKI:END -->
+
+## UI icons
+
+Follow the [UI icon rules](.github/copilot-instructions.md#ui-icons): Phosphor only, imported through `@/components/icons`. Use Regular by default, Fill for selected states, and action-specific Duotone icons for AI assistance. No generic AI wands or stars.

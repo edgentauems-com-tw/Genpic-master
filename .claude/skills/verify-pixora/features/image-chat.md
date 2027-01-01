@@ -3,11 +3,11 @@
 ## Sub-features
 
 - 多圖對話與偏好記憶（`api/_shared/imageChatAgent.js`、`imageChatMemory.js`）
-- 「創作」下的圖片模式、共用創作紀錄與手動開啟的畫布
+- 「工作室」下的圖片模式、共用創作紀錄與手動開啟的畫布
 
 ## How to get to it (user POV)
 
-切到「創作」，在模式切換中選「圖片」，輸入需求後送出。手機先點「開啟選單」進入「創作」。
+切到「工作室」，在模式切換中選「圖片」，輸入需求後送出。手機先點「開啟選單」進入「工作室」。
 
 ## Driving it with playwright-core
 

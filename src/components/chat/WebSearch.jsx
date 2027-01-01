@@ -1,6 +1,4 @@
-import { AlertCircle } from "@/components/icons/lucideStatus";
-import { Globe } from "@/components/icons/lucideContent";
-import { ChevronDown } from "@/components/icons/lucideControls";
+import { AlertCircle, ChevronDown, Globe } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 
 function sourceLabel(source) {

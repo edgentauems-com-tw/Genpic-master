@@ -4,6 +4,13 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+const restrictIcons = (phosphor = '@phosphor-icons/') => ['error', {
+  patterns: [{
+    regex: `^(?:lucide(?:-react)?(?:/|$)|@heroicons/|@tabler/icons|@radix-ui/react-icons|react-icons(?:/|$)|phosphor-react(?:/|$)|${phosphor})`,
+    message: 'Use semantic icons from @/components/icons. Register individual Phosphor icons only in src/components/icons/index.jsx.',
+  }],
+}]
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -24,18 +31,13 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^[A-Z_]' }],
-      'no-restricted-imports': ['error', {
-        paths: [{
-          name: 'lucide-react',
-          message: 'Import Lucide icons from src/components/icons/lucide*.js so product code depends on semantic icon roles.',
-        }],
-      }],
+      'no-restricted-imports': restrictIcons(),
     },
   },
   {
-    files: ['src/components/icons/lucide*.js'],
+    files: ['src/components/icons/index.jsx'],
     rules: {
-      'no-restricted-imports': 'off',
+      'no-restricted-imports': restrictIcons('@phosphor-icons/(?!react/dist/csr/\\w+$)'),
     },
   },
   {

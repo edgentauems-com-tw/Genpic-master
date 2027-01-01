@@ -100,6 +100,13 @@ Azure Static Web Apps serves `dist/`. The linked App Service runs `api/server.js
 - `StylePalette` and `PromptTemplates` are controlled components.
 - `STYLE_DIMENSIONS` is defined only in `src/components/create/styleDimensions.js`.
 
+### UI icons
+
+- **Phosphor only.** Import named, semantic icons from `@/components/icons`, including in shadcn/ui adapters. Only `src/components/icons/index.jsx` may import individual modules such as `@phosphor-icons/react/dist/csr/PencilLine`. Do not add other libraries or inline UI icons. Brand marks, illustrations, and data graphics are separate.
+- **Regular** is the default. For navigation, modes, tools, and bookmarks, pass `selected` from the same state as the control to switch to **Fill**. A bookmark is filled only after a successful save. Quick creation uses `Lightning`; precise editing uses `PaintBrush` and `SelectionInverse`.
+- **Duotone** identifies AI-assisted actions. Register a distinct semantic export with `icon(Glyph, "duotone")`: `PencilLine` for text optimization, `HeadCircuit` for automatic selection, `Image`, `Presentation`, and `FilmSlate` for generation. Keep mode icons separate from generation actions. Do not use wands, sparkles, stars, or tiny AI lettering as generic AI markers; reserve stars for featured content.
+- Keep Phosphor's native viewBox and `currentColor`. Use `icon-*` or `size-*` utilities, not CSS fill or stroke overrides. Hide decorative icons from assistive technology and give icon-only controls accessible names. ESLint enforces import boundaries; extend the icon policy tests for new behavior.
+
 ## Backend and database safety
 
 - Shared backend logic belongs in `api/_shared/`; do not duplicate it across handlers.

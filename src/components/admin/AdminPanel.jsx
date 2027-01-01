@@ -1,29 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowLeft,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Close,
+  Cpu,
+  Film,
+  Loading,
+  Palette,
+  Photo,
   Search,
-  Trash2,
-  X,
-  ZoomIn,
-} from "@/components/icons/lucideControls";
-import {
-  AlertCircle,
-  Check,
-  Loader2,
+  ShieldCheck,
+  Trash,
   UserCheck,
   UserX,
-} from "@/components/icons/lucideStatus";
-import {
-  Cpu,
-  Clapperboard,
-  Image,
-  Palette,
-  ShieldCheck,
   Users,
-} from "@/components/icons/lucideContent";
+  ZoomIn,
+} from "@/components/icons";
 import PixoraWordmark from "@/components/icons/PixoraWordmark";
 import AccountMenu from "@/components/common/AccountMenu";
 import SegmentedTabs from "@/components/common/SegmentedTabs";
@@ -66,8 +62,8 @@ import {
 
 const SECTIONS = [
   { id: "users", label: "使用者", icon: Users },
-  { id: "history", label: "生成紀錄", icon: Image },
-  { id: "video-usage", label: "影片用量", icon: Clapperboard },
+  { id: "history", label: "生成紀錄", icon: Photo },
+  { id: "video-usage", label: "影片用量", icon: Film },
   { id: "models", label: "AI 模型", icon: Cpu },
   { id: "styles", label: "風格庫", icon: Palette },
 ];
@@ -716,10 +712,9 @@ export default function AdminPanel() {
           onTabChange={handleSectionChange}
           ariaLabel="管理功能"
           className="w-full max-lg:[&>button]:h-11 max-lg:[&>button]:px-0 max-lg:[&>button]:text-xs lg:w-max lg:[&>button]:px-2 [&>button[aria-pressed=true]]:font-semibold"
-          renderIcon={(section) => {
-            const Icon = section.icon;
-            return <Icon className="icon-sm hidden lg:block" aria-hidden="true" />;
-          }}
+          renderIcon={({ icon: Icon }, active) => (
+            <Icon selected={active} className="icon-sm hidden lg:block" aria-hidden="true" />
+          )}
         />
       </AdminHeader>
 
@@ -734,7 +729,7 @@ export default function AdminPanel() {
         >
           <div className="flex min-w-0 items-center gap-2 empty:hidden">
             {(isRefreshing || loadingSection) && (
-              <Loader2 className="icon-sm animate-spin text-muted-foreground motion-reduce:animate-none" aria-label="載入中" />
+              <Loading className="icon-sm animate-spin text-muted-foreground motion-reduce:animate-none" aria-label="載入中" />
             )}
             {showsUserFilter && selectedUser && (
               <div className="flex min-w-0 items-center gap-1 rounded-lg bg-muted py-1 pl-3 pr-1 text-xs">
@@ -750,7 +745,7 @@ export default function AdminPanel() {
                   className="size-6 shrink-0 rounded-full"
                   aria-label="清除使用者篩選"
                 >
-                  <X className="icon-xs" aria-hidden="true" />
+                  <Close className="icon-xs" aria-hidden="true" />
                 </Button>
               </div>
             )}
@@ -852,7 +847,7 @@ export default function AdminPanel() {
 
           {isSectionLoading ? (
             <div className="flex min-h-56 items-center justify-center rounded-xl border border-border bg-card">
-              <Loader2 className="icon-lg animate-spin text-primary motion-reduce:animate-none" aria-label="載入管理資料" />
+              <Loading className="icon-lg animate-spin text-primary motion-reduce:animate-none" aria-label="載入管理資料" />
             </div>
           ) : (
             <>
@@ -997,7 +992,7 @@ export default function AdminPanel() {
                             aria-label={`播放 ${item.userDisplayName} 的生成影片`}
                             className="flex h-14 w-20 items-center justify-center rounded-lg border border-border bg-muted text-primary press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            <Clapperboard aria-hidden="true" />
+                            <Film aria-hidden="true" />
                           </button>
                         ) : (
                           <span className="flex h-14 w-20 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">無預覽</span>
@@ -1090,7 +1085,7 @@ export default function AdminPanel() {
                           aria-label={`刪除 ${style.name}`}
                           className="gap-1.5 text-destructive hover:bg-destructive/5 hover:text-destructive"
                         >
-                          <Trash2 className="icon-sm" aria-hidden="true" />
+                          <Trash className="icon-sm" aria-hidden="true" />
                           刪除
                         </Button>
                       </td>
@@ -1107,7 +1102,7 @@ export default function AdminPanel() {
         <div className="fixed inset-0 z-50 flex flex-col bg-black/95 p-3" role="dialog" aria-modal="true" aria-label="管理員影片預覽">
           <div className="flex justify-end">
             <Button type="button" variant="ghost" size="icon" className="text-white hover:bg-white/10" onClick={closeVideoPreview} aria-label="關閉影片">
-              <X aria-hidden="true" />
+              <Close aria-hidden="true" />
             </Button>
           </div>
           <video src={previewVideo.url} controls autoPlay playsInline className="mx-auto my-auto max-h-[calc(100dvh-5rem)] w-full max-w-5xl object-contain" />

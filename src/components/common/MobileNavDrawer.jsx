@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import * as M from "motion/react-m";
-import { X } from "@/components/icons/lucideControls";
-import { ShieldCheck } from "@/components/icons/lucideContent";
+import { Close, ShieldCheck } from "@/components/icons";
 import PixoraWordmark from "@/components/icons/PixoraWordmark";
 import { useHistoryLayer } from "@/hooks/useHistoryLayer";
 import { OVERLAY_ENTER, OVERLAY_EXIT } from "@/lib/motionTokens";
@@ -63,7 +62,7 @@ export default function MobileNavDrawer({ tabs, activeTab, onTabChange, isAdmin,
             className="flex size-11 items-center justify-center rounded-full text-muted-foreground active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="關閉選單"
           >
-            <X className="icon-md" aria-hidden="true" />
+            <Close className="icon-md" aria-hidden="true" />
           </button>
         </div>
         <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-2 py-1">
@@ -80,7 +79,7 @@ export default function MobileNavDrawer({ tabs, activeTab, onTabChange, isAdmin,
                     isActive ? "bg-muted font-semibold text-foreground" : "text-muted-foreground active:bg-muted"
                   )}
                 >
-                  <tab.icon className="icon-md" aria-hidden="true" />
+                  <tab.icon selected={isActive} className="icon-md" aria-hidden="true" />
                   {tab.label}
                 </button>
               </li>

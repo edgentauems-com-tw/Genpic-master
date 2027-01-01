@@ -1,5 +1,4 @@
-import { AlertCircle } from "@/components/icons/lucideStatus";
-import { Brain, MessageSquare, Palette } from "@/components/icons/lucideContent";
+import { AlertCircle, Brain, Chat, Palette } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 import Markdown from "@/components/common/Markdown";
 import CreateAssistant from "@/components/create/CreateAssistant";
@@ -200,7 +199,7 @@ export default function ChatThread({
           <MessageScrollerContent className="gap-5 px-2 py-4 lg:px-4">
             {messages.length === 0 ? (
               <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
-                <MessageSquare className="size-10 text-muted-foreground" aria-hidden="true" />
+                <Chat className="size-10 text-muted-foreground" aria-hidden="true" />
                 <div className="space-y-1">
                   <h3 className="text-xl font-medium lg:text-sm">用對話開始創作</h3>
                   <p className="hidden text-sm text-muted-foreground lg:block">

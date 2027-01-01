@@ -1,6 +1,5 @@
 import { useRef } from "react";
-import { FileText, Presentation } from "@/components/icons/lucideContent";
-import { ArrowUp, Plus, Upload, X } from "@/components/icons/lucideControls";
+import { ArrowUp, Close, DocumentText, Plus, Presentation, Upload } from "@/components/icons";
 import {
   Attachment, AttachmentAction, AttachmentActions, AttachmentContent, AttachmentGroup, AttachmentMedia, AttachmentTitle,
 } from "@/components/ui/attachment";
@@ -42,7 +41,7 @@ export default function DeckChatComposer({
             {[file, template].map((attachment, index) => attachment && (
               <Attachment key={index} size="xs" className="min-w-0 flex-nowrap pr-1">
                 <AttachmentMedia className="bg-transparent text-muted-foreground">
-                  {index ? <Presentation aria-hidden="true" /> : <FileText aria-hidden="true" />}
+                  {index ? <Presentation aria-hidden="true" /> : <DocumentText aria-hidden="true" />}
                 </AttachmentMedia>
                 <AttachmentContent>
                   <AttachmentTitle className="font-normal text-foreground" title={attachment.name}>
@@ -53,7 +52,7 @@ export default function DeckChatComposer({
                   <AttachmentAction aria-label={index ? "移除簡報範本" : "移除參考文件"} disabled={busy}
                     onClick={index ? () => chooseTemplate(null) : clearFile}
                     className="after:absolute after:-inset-2">
-                    <X aria-hidden="true" />
+                    <Close aria-hidden="true" />
                   </AttachmentAction>
                 </AttachmentActions>
               </Attachment>

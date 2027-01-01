@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AssetViewModeToggle from "../AssetViewModeToggle";
 import { normalizeViewMode } from "../viewMode";
 
 describe("AssetViewModeToggle", () => {
+  afterEach(cleanup);
+
   it("marks the current mode and changes mode on selection", () => {
     const onChange = vi.fn();
 
@@ -13,6 +15,7 @@ describe("AssetViewModeToggle", () => {
     );
 
     expect(screen.getByRole("button", { name: "網格模式" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "網格模式" }).querySelector("svg")).toHaveAttribute("data-weight", "fill");
     expect(screen.getByRole("button", { name: "條列模式" })).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(screen.getByRole("button", { name: "表格模式" }));
@@ -21,6 +24,8 @@ describe("AssetViewModeToggle", () => {
 
     rerender(<AssetViewModeToggle value="table" onChange={onChange} />);
     expect(screen.getByRole("button", { name: "表格模式" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "表格模式" }).querySelector("svg")).toHaveAttribute("data-weight", "fill");
+    expect(screen.getByRole("button", { name: "網格模式" }).querySelector("svg")).toHaveAttribute("data-weight", "regular");
   });
 
   it("falls back to table for an absent or invalid view", () => {

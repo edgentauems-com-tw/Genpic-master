@@ -1,20 +1,12 @@
 import React, { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  Share2,
-} from "@/components/icons/lucideControls";
-import {
-  Loader2,
-  CheckCircle,
-  AlertCircle,
-} from "@/components/icons/lucideStatus";
+import { AlertCircle, CheckCircle, Loading, Settings, Share } from "@/components/icons";
 import useLineConfig from "../../hooks/useLineConfig";
 import { API_BASE_URL } from "../../config";
 import { sendImageToLine } from "../../services/lineService";
 import { apiGetBlob } from "../../services/apiClient";
 import { uploadFile } from "../../services/storageService";
-import { Settings2 } from "@/components/icons/lucideContent";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import LineSettings from "./LineSettings";
 
@@ -95,10 +87,10 @@ export default function ShareToLineButton({ imageUrl, user, message, className =
         error: "發送失敗",
     }[status] || "分享到 LINE";
     const StatusIcon = {
-        loading: Loader2,
+        loading: Loading,
         success: CheckCircle,
         error: AlertCircle,
-    }[status] || Share2;
+    }[status] || Share;
 
     return (
         <div className={cn("relative flex items-center", className)}>
@@ -126,7 +118,7 @@ export default function ShareToLineButton({ imageUrl, user, message, className =
                     title="管理 LINE 綁定"
                     className="size-9 rounded-[10px] text-muted-foreground"
                 >
-                    <Settings2 className="icon-sm" aria-hidden="true" />
+                    <Settings className="icon-sm" aria-hidden="true" />
                 </Button>
             )}
 

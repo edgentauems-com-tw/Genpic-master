@@ -1,6 +1,5 @@
 import React from "react";
-import { Download, Grid2X2, Play, SquarePen } from "@/components/icons/lucideControls";
-import { AlertCircle } from "@/components/icons/lucideStatus";
+import { AlertCircle, Download, Edit, Grid, Play } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { segmentStatusLabel } from "./videoStatus";
 import VideoStream from "./VideoStream";
@@ -8,7 +7,7 @@ import { videoDownloadUrl } from "@/services/aiService";
 import { videoFileName } from "./videoFileName";
 
 const MODES = [
-  { value: "grid", label: "網格", Icon: Grid2X2 },
+  { value: "grid", label: "網格", Icon: Grid },
   { value: "player", label: "播放", Icon: Play },
 ];
 
@@ -33,7 +32,7 @@ export function ViewModeToggle({ mode, onChange, dark = false }) {
               : dark ? "text-white/70 hover:text-white" : "text-muted-foreground hover:text-foreground"
           )}
         >
-          <Icon className="size-3.5" aria-hidden="true" />
+          <Icon selected={mode === value} className="size-3.5" aria-hidden="true" />
           {label}
         </button>
       ))}
@@ -84,7 +83,7 @@ function SegmentCard({ segment, title, dark, onEdit }) {
                 className="mt-1 inline-flex h-7 items-center gap-1 rounded-md border border-destructive/30 bg-card px-2.5 font-medium text-foreground press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => onEdit(segment)}
               >
-                <SquarePen className="size-3.5" aria-hidden="true" />修改這段分鏡
+                <Edit className="size-3.5" aria-hidden="true" />修改這段分鏡
               </button>
             )}
           </div>
@@ -116,7 +115,7 @@ function SegmentCard({ segment, title, dark, onEdit }) {
               onClick={() => onEdit(segment)}
               aria-label={`修改第 ${segment.index + 1} 段`}
             >
-              <SquarePen className="size-3.5" aria-hidden="true" />修改
+              <Edit className="size-3.5" aria-hidden="true" />修改
             </button>
           )}
           {ready && (

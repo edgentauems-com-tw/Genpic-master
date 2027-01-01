@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AppHeader from "../AppHeader";
-import { Library, ImagePlus, MessageSquare } from "@/components/icons/lucideContent";
+import { Library, QuickCreate, Studio } from "@/components/icons";
 
 const tabs = [
-  { id: "general", label: "快速創作", icon: ImagePlus },
-  { id: "create", label: "創作", icon: MessageSquare },
+  { id: "general", label: "快速創作", icon: QuickCreate },
+  { id: "create", label: "工作室", icon: Studio },
   { id: "library", label: "素材中心", icon: Library },
 ];
 
@@ -40,7 +40,9 @@ describe("AppHeader", () => {
     const { onTabChange } = renderHeader();
     const nav = screen.getByRole("navigation", { name: "主要功能" });
 
-    expect(nav).toContainElement(screen.getByRole("button", { name: "創作", pressed: true }));
+    const active = within(nav).getByRole("button", { name: "工作室", pressed: true });
+    expect(active.querySelector("svg")).toHaveAttribute("data-weight", "fill");
+    expect(within(nav).getByRole("button", { name: "快速創作" }).querySelector("svg")).toHaveAttribute("data-weight", "regular");
     await userEvent.click(screen.getByRole("button", { name: "素材中心" }));
     expect(onTabChange).toHaveBeenCalledWith("library");
   });
@@ -61,7 +63,9 @@ describe("AppHeader", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "開啟選單" }));
     const drawer = screen.getByRole("dialog", { name: "主要功能" });
-    expect(drawer).toContainElement(screen.getByRole("button", { name: "創作", current: "page" }));
+    const current = within(drawer).getByRole("button", { name: "工作室", current: "page" });
+    expect(current.querySelector("svg")).toHaveAttribute("data-weight", "fill");
+    expect(within(drawer).getByRole("button", { name: "素材中心" }).querySelector("svg")).toHaveAttribute("data-weight", "regular");
 
     await userEvent.click(within(drawer).getByRole("button", { name: "素材中心" }));
     await waitFor(() => expect(onTabChange).toHaveBeenCalledWith("library"));

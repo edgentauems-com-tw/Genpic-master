@@ -1,6 +1,6 @@
 import React, { useId, useImperativeHandle, useRef } from "react";
 import * as M from "motion/react-m";
-import { ArrowLeft } from "@/components/icons/lucideControls";
+import { ArrowLeft } from "@/components/icons";
 import { useHistoryLayer } from "@/hooks/useHistoryLayer";
 import { OVERLAY_ENTER, OVERLAY_EXIT } from "@/lib/motionTokens";
 

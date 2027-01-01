@@ -1,11 +1,5 @@
 import React, { useState } from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-} from "@/components/icons/lucideControls";
-import {
-  Lightbulb,
-} from "@/components/icons/lucideContent";
+import { ChevronDown, ChevronUp, Lightbulb } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const TEMPLATES = [

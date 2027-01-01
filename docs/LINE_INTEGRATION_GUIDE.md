@@ -176,7 +176,7 @@ const shareToLine = async (imageUrl) => {
 ### 4.2 按鈕元件 (範例)
 
 ```jsx
-import { Share2 } from 'lucide-react';
+import { Share } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 export function ShareToLineButton({ imageUrl }) {
@@ -186,7 +186,7 @@ export function ShareToLineButton({ imageUrl }) {
       onClick={() => shareToLine(imageUrl)}
       className="gap-2"
     >
-      <Share2 className="h-4 w-4" />
+      <Share className="icon-sm" aria-hidden="true" />
       分享到 Line 群組
     </Button>
   );

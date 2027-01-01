@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { PenLine } from "@/components/icons/lucideContent";
-import { AlertCircle, Loader2 } from "@/components/icons/lucideStatus";
+import { AlertCircle, Loading, OptimizeText, Regenerate } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -139,8 +138,8 @@ export default function SegmentEditDialog({
             />
             <Button type="submit" variant="outline" size="sm" className="h-9 shrink-0 gap-1.5 press-feedback" disabled={busy || !instruction.trim()}>
               {pending === polishKind
-                ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                : <PenLine aria-hidden="true" />}
+                ? <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                : <OptimizeText aria-hidden="true" />}
               AI 潤飾
             </Button>
           </form>
@@ -167,6 +166,7 @@ export default function SegmentEditDialog({
               onClick={onSubmit}
               disabled={!canGenerate || Boolean(blocker) || !regenerated}
             >
+              <Regenerate aria-hidden="true" />
               {regenerated && regenerated.length > 1 ? `重新生成 ${regenerated.length} 段` : "重新生成此段"}
             </Button>
           </div>

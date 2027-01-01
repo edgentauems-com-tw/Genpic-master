@@ -2,7 +2,7 @@ import { IMAGE_QUALITY_LABELS } from "@/config";
 import { IMAGE_PURPOSE_OPTIONS } from "@/lib/imagePurposes";
 import { LANGUAGE_OPTIONS } from "@/lib/imageTextLanguage";
 import { cn } from "@/lib/utils";
-import { ChevronDown, SlidersHorizontal } from "@/components/icons/lucideControls";
+import { Adjustments, ChevronDown } from "@/components/icons";
 import { InputGroupButton } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -82,7 +82,7 @@ export default function ChatSettingsBar({ compact, settings, quality, supportedQ
       <PopoverTrigger asChild>
         <InputGroupButton size="sm" disabled={disabled} aria-label="圖片設定"
           className="size-11 shrink-0 gap-1 rounded-full text-muted-foreground hover:text-foreground @sm:w-auto lg:h-9">
-          <SlidersHorizontal className="size-4 @sm:hidden" aria-hidden="true" />
+          <Adjustments className="size-4 @sm:hidden" aria-hidden="true" />
           <span className="hidden @sm:inline">{settings.aspectRatio}</span>
           <ChevronDown className="hidden size-3.5 @sm:block" aria-hidden="true" />
         </InputGroupButton>

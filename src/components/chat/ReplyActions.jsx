@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, Download, MoreHorizontal, Paintbrush, Pencil } from "@/components/icons/lucideControls";
-import { Check } from "@/components/icons/lucideStatus";
+import { Check, Copy, Download, More, Paintbrush, Pencil } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MessageFooter } from "@/components/ui/message";
@@ -49,7 +48,7 @@ export default function ReplyActions({ text, version, onDownload, onContinue, on
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="ghost" size="icon" className={ACTION} aria-label="更多圖片選項" title="更多圖片選項">
-                <MoreHorizontal className="size-4" aria-hidden="true" />
+                <More className="size-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="rounded-xl" onCloseAutoFocus={(event) => {

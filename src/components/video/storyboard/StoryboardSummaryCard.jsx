@@ -1,5 +1,5 @@
 import React from "react";
-import { Clapperboard } from "@/components/icons/lucideContent";
+import { Film } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /** Compact chat stand-in for a storyboard; opens it on the canvas. */
@@ -16,7 +16,7 @@ export default function StoryboardSummaryCard({ summary, subtitle, active = fals
       aria-label={`開啟分鏡「${summary.title}」，${summary.shots.length} 幕 ${summary.seconds} 秒`}
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <Clapperboard className="size-4.5" aria-hidden="true" />
+        <Film className="size-4.5" aria-hidden="true" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-[13px] font-semibold">

@@ -1,30 +1,25 @@
 import React, { useMemo, useState } from "react";
 import {
-  Bookmark,
+  AlertCircle,
   CheckSquare,
+  Clock,
+  Close,
   Copy,
   Download,
   Eye,
+  Featured,
   Filter,
-  Pencil,
-  Search,
-  Share2,
-  Trash2,
-  X,
-  ZoomIn,
-} from "@/components/icons/lucideControls";
-import {
-  AlertCircle,
-  Loader2,
+  Loading,
   Lock,
-} from "@/components/icons/lucideStatus";
-import {
-  Clock3,
-  Image as ImageIcon,
   Palette,
-  Sparkles,
+  Pencil,
+  Photo,
+  Search,
+  Share,
+  Trash,
   Users,
-} from "@/components/icons/lucideContent";
+  ZoomIn,
+} from "@/components/icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -114,7 +109,7 @@ function StylePreview({ style, className, onPreview }) {
 
   return (
     <span className={`flex shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground/50 ${className}`}>
-      <ImageIcon className="icon-md" aria-hidden="true" />
+      <Photo className="icon-md" aria-hidden="true" />
     </span>
   );
 }
@@ -130,7 +125,7 @@ function StyleStatusBadges({ style }) {
       </Badge>
       {style.isCurated && (
         <Badge className="gap-1 bg-primary text-[10px] text-primary-foreground">
-          <Sparkles className="icon-xs" aria-hidden="true" />
+          <Featured className="icon-xs" aria-hidden="true" />
           精選
         </Badge>
       )}
@@ -234,7 +229,7 @@ function StyleActionButtons({
           className="min-h-10 gap-1.5"
           aria-label={`共享風格 ${style.name}`}
         >
-          <Share2 className="icon-sm" aria-hidden="true" />
+          <Share className="icon-sm" aria-hidden="true" />
           <span className={compact ? "hidden xl:inline" : ""}>共享</span>
         </Button>
       ) : canUnpublish ? (
@@ -259,7 +254,7 @@ function StyleActionButtons({
           className="min-h-10 gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
           aria-label={`刪除風格 ${style.name}`}
         >
-          <Trash2 className="icon-sm" aria-hidden="true" />
+          <Trash className="icon-sm" aria-hidden="true" />
           <span className={compact ? "hidden xl:inline" : ""}>刪除</span>
         </Button>
       )}
@@ -326,7 +321,7 @@ function StyleListRow({
           />
           {isShared && <span className="text-[11px] text-muted-foreground">共享人：{authorText}</span>}
           <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-            <Clock3 className="icon-xs" aria-hidden="true" />
+            <Clock className="icon-xs" aria-hidden="true" />
             {formatStyleDate(style)}
           </span>
           {(style.usageCount > 0 || style.copyCount > 0) && (
@@ -611,7 +606,7 @@ export default function StyleLibrary({
               className="pl-10 pr-10"
             />
             {isSearching && (
-              <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 icon-sm animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+              <Loading className="absolute right-3.5 top-1/2 -translate-y-1/2 icon-sm animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
             )}
             {searchQuery && !isSearching && (
               <Button
@@ -622,7 +617,7 @@ export default function StyleLibrary({
                 aria-label="清除搜尋"
                 className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground"
               >
-                <X className="icon-sm" aria-hidden="true" />
+                <Close className="icon-sm" aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -746,7 +741,7 @@ export default function StyleLibrary({
                 disabled={selectedIds.size === 0}
                 className="gap-1.5"
               >
-                <Trash2 className="icon-sm" aria-hidden="true" />
+                <Trash className="icon-sm" aria-hidden="true" />
                 刪除選取項目
               </Button>
             </div>
@@ -782,7 +777,7 @@ export default function StyleLibrary({
       {/* ── Card Grid ── */}
       {isLoading ? (
         <div className="flex items-center justify-center rounded-xl border border-dashed border-border py-20 text-muted-foreground">
-          <Loader2 className="mr-2 icon-md animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <Loading className="mr-2 icon-md animate-spin motion-reduce:animate-none" aria-hidden="true" />
           載入風格中…
         </div>
       ) : filtered.length === 0 ? (

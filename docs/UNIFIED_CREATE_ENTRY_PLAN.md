@@ -4,9 +4,9 @@
 
 ## 結論與範圍
 
-把「對話創作」「文件創作」「影片創作」三個分頁合併成一個「創作」分頁。首頁放單一置中開始畫面，上方用「圖片／簡報／影片」chip 讓使用者明確選擇模式。
+把「對話創作」「文件創作」「影片創作」三個分頁合併成一個「工作室」分頁。首頁放單一置中開始畫面，上方用「圖片／簡報／影片」chip 讓使用者明確選擇模式。
 
-**合併入口與導覽，並同步進行「工作介面分層統一」（Tier 1 外殼與漸進展開畫布＋Tier 2 對話語彙）**，讓使用者在同一個「創作」空間內切換三種模式時，擁有完全一致的空間結構、操作位置與對話手感；**三種後端**（圖片對話 SSE agent、簡報對話佇列＋提案確認、影片分鏡 agent）、資料表、API 以及各模式的領域畫布內容與專屬輸入設定都維持獨立，不抽成單一萬能工作區。
+**合併入口與導覽，並同步進行「工作介面分層統一」（Tier 1 外殼與漸進展開畫布＋Tier 2 對話語彙）**，讓使用者在「工作室」內切換三種模式時，擁有完全一致的空間結構、操作位置與對話手感；**三種後端**（圖片對話 SSE agent、簡報對話佇列＋提案確認、影片分鏡 agent）、資料表、API 以及各模式的領域畫布內容與專屬輸入設定都維持獨立，不抽成單一萬能工作區。
 
 已確認的決定：
 
@@ -16,11 +16,11 @@
 | 預設模式 | 上次使用的模式（存在 `localStorage`）；上次是影片但帳號沒開通，就改選圖片 | 常用者不用每次重選 |
 | 近期紀錄／歷史側欄 | **A1 跨模式統合可收合左側欄**：頂部「＋新創作」＋模式篩選（全部／圖片／簡報／影片），合併列出圖片對話、影片創作與目前進行中的簡報。開始頁與簡報／影片單欄對話可固定側欄；圖片對話與開啟畫布時改用浮動層。開始頁保留各模式專屬探索 | 不用先切模式就能找舊紀錄，也不會擠壓置中的圖片對話或畫布 |
 | 快速創作 | 維持獨立分頁 | 它是表單流程，不是對話 |
-| 分頁名稱 | 「創作」 | 涵蓋三種模式 |
+| 分頁名稱 | 「工作室」 | 涵蓋三種模式 |
 | 工作介面統一範圍 | 分層統一：納入 **Tier 1（外殼、左側歷史欄、開始頁、Header、手機 Portal、畫布外框）＋Tier 2（捲動與泡泡、錯誤橫幅、輸入框外殼、簡報手機預覽層）**；保留 **Tier 3（領域畫布與輸入設定）** 特化 | 同分頁內切換模式會放大現有外殼與對話語彙的割裂；分層統一兼顧一致性與最簡實作 |
 | 桌面畫布展開策略 | 開始頁 → 置中單欄 `max-w-3xl` → `400px + 1fr` 雙欄畫布。圖片在對話內顯示，手動開啟畫布；簡報與影片生成時自動展開 | 閱讀圖片不需切換版面，保留簡報與影片專屬的工作區 |
 
-導覽從 5 個分頁變成 3 個：**快速創作｜創作｜素材中心**。
+導覽從 5 個分頁變成 3 個：**快速創作｜工作室｜素材中心**。
 
 ## 主流工具的做法
 
@@ -76,12 +76,12 @@
 - `InfographicGenerator` 移除 `chat`、`video`、`document` 三個 tab id，改成一個 `create`，再加上 `createMode`（`'image' | 'deck' | 'video'`）。
 - `createMode` 存在 `localStorage`；讀到 `video` 但 `profile.videoEnabled` 為 false 時改用 `image`。
 - 所有原本 `setActiveTab('video')` 的地方改成切到 `create` 並設定 `createMode = 'video'`。
-- `imageChat` 的 `enabled` 條件由 `activeTab === 'chat'` 改為 `activeTab === 'create'`；`useDeckChat` 補上 `{ enabled, poll }` 選項並抬升至「創作」容器層（切進 `create` 分頁時讀取一次目前簡報供左側欄顯示，僅在 `createMode === 'deck'` 或 `pending` 為真時持續輪詢，同時確保切模式再切回不會中斷簡報輪詢）。
-- `InfographicGenerator` 傳給「創作」分頁統一的 `isMobileLayout` 與 `mobileHeaderActions`，並由單一外層容器控制頁面邊距（不再為三個模式寫三套不同 padding）。
+- `imageChat` 的 `enabled` 條件由 `activeTab === 'chat'` 改為 `activeTab === 'create'`；`useDeckChat` 補上 `{ enabled, poll }` 選項並抬升至「工作室」容器層（切進 `create` 分頁時讀取一次目前簡報供左側欄顯示，僅在 `createMode === 'deck'` 或 `pending` 為真時持續輪詢，同時確保切模式再切回不會中斷簡報輪詢）。
+- `InfographicGenerator` 傳給「工作室」分頁統一的 `isMobileLayout` 與 `mobileHeaderActions`，並由單一外層容器控制頁面邊距（不再為三個模式寫三套不同 padding）。
 
 ### 跨模式統合可收合左側欄（`CreateHistorySidebar`，A1）
 
-新增 `src/components/create/CreateHistorySidebar.jsx`，作為整個「創作」分頁共用的歷史紀錄與新創作入口，取代原本分散在圖片／影片 Header 的 `ChatHistory` 下拉選單：
+新增 `src/components/create/CreateHistorySidebar.jsx`，作為整個「工作室」分頁共用的歷史紀錄與新創作入口，取代原本分散在圖片／影片 Header 的 `ChatHistory` 下拉選單：
 
 - **結構**：
   - 頂部：**「＋ 新創作」**按鈕＋收合側欄按鈕（`PanelLeftClose`）。
@@ -190,7 +190,7 @@
 
 ## 實作待辦
 
-1. **create-mode-state**：更新 `InfographicGenerator` 的分頁定義（`general`／`create`／`library`）、`createMode` 與 `localStorage`、單一「創作」外層容器與所有 `setActiveTab('video')` 呼叫點；`imageChat` 改為 `enabled: activeTab === 'create'`；為 `useDeckChat` 增加 `{ enabled, poll }` 並抬升至「創作」容器層，同時傳遞 `isMobileLayout` 與 `mobileHeaderActions`。
+1. **create-mode-state**：更新 `InfographicGenerator` 的分頁定義（`general`／`create`／`library`）、`createMode` 與 `localStorage`、單一「工作室」外層容器與所有 `setActiveTab('video')` 呼叫點；`imageChat` 改為 `enabled: activeTab === 'create'`；為 `useDeckChat` 增加 `{ enabled, poll }` 並抬升至「工作室」容器層，同時傳遞 `isMobileLayout` 與 `mobileHeaderActions`。
 2. **shared-shells-and-sidebar**：新增 `CreateModeSwitch`（`chips`、`menu`）、`CreateHistorySidebar`（A1 跨模式統合可收合左側欄：全部／模式篩選、「＋新創作」、畫布展開自動收合、桌面浮動層與手機 `useHistoryLayer` 左側抽屜）、`CreateStartShell` 與 `CreateWorkspaceShell`（三階段漸進展開、統一圓角點陣畫布外框與收合／重開）。移除已由左側欄取代的 `src/components/chat/ChatHistory.jsx`。
 3. **image-workspace-unify**：
    - `ChatStartView` 接入 `CreateStartShell` 與 `modeSwitch`（統一標題「今天想創作什麼？」），保留近期圖片瀑布流。

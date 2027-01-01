@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle } from "@/components/icons/lucideStatus";
+import { AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

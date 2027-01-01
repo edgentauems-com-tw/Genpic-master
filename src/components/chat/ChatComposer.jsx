@@ -1,7 +1,15 @@
 import { useImperativeHandle, useRef, useState } from "react";
-import { ArrowUp, Plus, Upload, X } from "@/components/icons/lucideControls";
-import { LayoutTemplate, Palette, ScanSearch, Square } from "@/components/icons/lucideContent";
-import { AlertCircle } from "@/components/icons/lucideStatus";
+import {
+  AlertCircle,
+  AnalyzePhoto,
+  ArrowUp,
+  Close,
+  Palette,
+  Plus,
+  Stop,
+  Template,
+  Upload,
+} from "@/components/icons";
 import {
   Attachment,
   AttachmentAction,
@@ -54,7 +62,7 @@ function Chip({ media, label, onRemove, removeLabel, busy }) {
       {onRemove && (
         <AttachmentActions>
           <AttachmentAction onClick={onRemove} aria-label={removeLabel} className="after:absolute after:-inset-2">
-            <X aria-hidden="true" />
+            <Close aria-hidden="true" />
           </AttachmentAction>
         </AttachmentActions>
       )}
@@ -238,11 +246,11 @@ export default function ChatComposer({
                   套用已存風格
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => styleInputRef.current?.click()}>
-                  <ScanSearch className="size-4" aria-hidden="true" />
+                  <AnalyzePhoto className="size-4" aria-hidden="true" />
                   從圖片分析風格
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setPicker("template")}>
-                  <LayoutTemplate className="size-4" aria-hidden="true" />
+                  <Template className="size-4" aria-hidden="true" />
                   套用範本
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -267,7 +275,7 @@ export default function ChatComposer({
             className={COMPOSER_SEND}
           >
             {canStop ? (
-              <Square className="size-3.5 fill-current" aria-hidden="true" />
+              <Stop className="size-3.5" aria-hidden="true" />
             ) : isReplying ? (
               <Spinner />
             ) : (

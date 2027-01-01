@@ -4,9 +4,7 @@ import {
   MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { Button } from "@/components/ui/button";
-import { Presentation } from "@/components/icons/lucideContent";
-import { Trash2 } from "@/components/icons/lucideControls";
-import { AlertCircle } from "@/components/icons/lucideStatus";
+import { AlertCircle, Presentation, Trash } from "@/components/icons";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { MAX_DOCUMENT_FILE_SIZE, isSupportedDocumentFile } from "@/lib/documentFormats";
 import { isDeckWorkActive } from "@/hooks/useDeckChat";
@@ -166,7 +164,7 @@ export default function PptMasterStudio({ deckChat, layout }) {
   );
   const clearAction = chat && (
     <Button variant="ghost" size="icon" className={CREATE_ICON_BUTTON} aria-label="清除對話" disabled={busy} onClick={() => setClearOpen(true)}>
-      <Trash2 className="size-4" aria-hidden="true" />
+      <Trash className="size-4" aria-hidden="true" />
     </Button>
   );
   const moreActions = chat && (

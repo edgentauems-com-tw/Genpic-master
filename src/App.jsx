@@ -5,6 +5,7 @@ import CreatePage from './pages/CreatePage';
 import LibraryPage from './pages/LibraryPage';
 import LoginPage from './pages/LoginPage';
 import SessionExpiryBanner from './components/auth/SessionExpiryBanner';
+import { Spinner } from './components/ui/spinner';
 import useAuth from './hooks/useAuth';
 
 const AdminPage = lazy(() => import('./pages/AdminPage'));
@@ -12,11 +13,7 @@ const AdminPage = lazy(() => import('./pages/AdminPage'));
 function PageLoading() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">
-      <div
-        className="h-12 w-12 animate-spin rounded-full border-2 border-muted border-t-primary motion-reduce:animate-none"
-        aria-label="載入中"
-        role="status"
-      />
+      <Spinner className="size-12 text-primary" />
     </div>
   );
 }

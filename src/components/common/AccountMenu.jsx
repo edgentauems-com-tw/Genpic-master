@@ -6,8 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronDown, LogOut } from "@/components/icons/lucideControls";
-import { Moon, Sun } from "@/components/icons/lucideContent";
+import { ChevronDown, LogOut, Moon, Sun } from "@/components/icons";
 import useTheme from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 

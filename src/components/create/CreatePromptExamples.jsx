@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { ArrowRight } from "@/components/icons/lucideControls";
+import { ArrowRight } from "@/components/icons";
 
 const examples = [
   {

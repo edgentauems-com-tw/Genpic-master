@@ -1,15 +1,7 @@
 import React, { useState } from "react";
-import {
-  Download,
-  Maximize2,
-  Paintbrush,
-} from "@/components/icons/lucideControls";
-import {
-  Image as ImageIcon,
-} from "@/components/icons/lucideContent";
+import { ConvertToVideo, Download, Expand, Paintbrush, Photo } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { getImageOutputLabel } from "@/lib/imageOutput";
-import { ImagePlay } from "@/components/icons/lucideContent";
 import { cn } from "@/lib/utils";
 import ShareToLineButton from "../share/ShareToLineButton";
 import ImageGeneratingState from "./ImageGeneratingState";
@@ -76,7 +68,7 @@ export default function ImagePreview({
         )}
         aria-hidden="true"
       >
-        <ImageIcon className="h-8 w-8 text-muted-foreground/60" aria-hidden="true" />
+        <Photo className="h-8 w-8 text-muted-foreground/60" aria-hidden="true" />
       </div>
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">預覽區已準備好</p>
@@ -124,7 +116,7 @@ export default function ImagePreview({
           title="展開比較"
           className={ICON_BUTTON_CLASS}
         >
-          <Maximize2 aria-hidden="true" />
+          <Expand aria-hidden="true" />
         </Button>
       )}
       {onConvertToVideo && !imageError && (
@@ -135,7 +127,7 @@ export default function ImagePreview({
           onClick={onConvertToVideo}
           className="mr-1 h-[34px] shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-semibold"
         >
-          <ImagePlay aria-hidden="true" />
+          <ConvertToVideo aria-hidden="true" />
           <span className="hidden sm:inline">轉成影片</span>
         </Button>
       )}
@@ -172,7 +164,7 @@ export default function ImagePreview({
         />
         {imageError ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-destructive">
-            <ImageIcon className="icon-display opacity-50" aria-hidden="true" />
+            <Photo className="icon-display opacity-50" aria-hidden="true" />
             <p className="text-sm font-medium">圖片載入失敗，請嘗試重新下載或重新產生。</p>
           </div>
         ) : (

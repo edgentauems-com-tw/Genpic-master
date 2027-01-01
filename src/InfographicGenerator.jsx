@@ -2,16 +2,7 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from "motion/react";
-import {
-  AlertCircle,
-  Loader2,
-} from "@/components/icons/lucideStatus";
-import {
-  Library,
-  MessageSquare,
-  ImagePlus,
-  PenLine,
-} from "@/components/icons/lucideContent";
+import { AlertCircle, GenerateImage, Library, Loading, QuickCreate, RefineImage, Studio } from "@/components/icons";
 import useAuth from './hooks/useAuth';
 import useStyles from './hooks/useStyles';
 import useHistory from './hooks/useHistory';
@@ -90,6 +81,7 @@ export default function InfographicGenerator({
     const [isStyleNameTouched, setIsStyleNameTouched] = useState(false);
     const [isStyleTagsTouched, setIsStyleTagsTouched] = useState(false);
     const [appliedStyleId, setAppliedStyleId] = useState(null);
+    const [savedAnalysis, setSavedAnalysis] = useState(null);
     const [showMobilePreview, setShowMobilePreview] = useState(false);
     const mobileResult = useRef(null);
     const [canvasOrigin, setCanvasOrigin] = useState(null);
@@ -223,6 +215,7 @@ export default function InfographicGenerator({
         analyzeStyle, generateImage, transformImage, cancelGeneration, clearStyle,
         setAnalyzedStyle, setAnalysisResultData
     } = useImageGeneration();
+    const isStyleSaved = Boolean(analysisResultData?.styleId || (savedAnalysis && savedAnalysis === analysisResultData));
 
     const imageVersions = useImageVersions();
     const { activeVersion } = imageVersions;
@@ -336,7 +329,9 @@ export default function InfographicGenerator({
 
     const saveCurrentStyle = async () => {
         try {
-            await saveStyle({ analyzedStyle, analysisResultData, referencePreview });
+            const saved = await saveStyle({ analyzedStyle, analysisResultData, referencePreview });
+            if (!saved) return;
+            setSavedAnalysis(analysisResultData);
             alert('風格已儲存！');
             setErrorMsg('');
             setIsStyleNameTouched(false);
@@ -550,8 +545,8 @@ export default function InfographicGenerator({
 
     // --- Tab 定義 ---
     const tabs = [
-        { id: 'general', label: '快速創作', icon: ImagePlus },
-        { id: 'create', label: '創作', icon: MessageSquare },
+        { id: 'general', label: '快速創作', icon: QuickCreate },
+        { id: 'create', label: '工作室', icon: Studio },
         { id: 'library', label: '素材中心', icon: Library },
     ];
     // --- Render ---
@@ -660,6 +655,7 @@ export default function InfographicGenerator({
                                                         newStyleName={newStyleName}
                                                         newStyleTags={newStyleTags}
                                                         isSavingStyle={isSavingStyle}
+                                                        isSaved={isStyleSaved}
                                                         onAnalyze={analyzeImageStyle}
                                                         onStyleNameChange={handleStyleNameChange}
                                                         onStyleTagsChange={handleStyleTagsChange}
@@ -710,7 +706,7 @@ export default function InfographicGenerator({
                                 onGenerate={generateInfographic}
                                 buttonText={workspace.purpose.buttonText}
                                 isGeneratingText={workspace.isTransform ? "AI 修改中…" : "AI 生成中…"}
-                                ActionIcon={workspace.isTransform ? PenLine : ImagePlus}
+                                ActionIcon={workspace.isTransform ? RefineImage : GenerateImage}
                                 aspectRatioLocked={workspace.aspectRatioLocked}
                                 onSuggestRefine={suggestsRefine ? focusRefineInput : undefined}
                                 compact={isMobileLayout}
@@ -746,7 +742,7 @@ export default function InfographicGenerator({
                             <>
                                 {videoSessions.isOpening && (
                                     <div className="m-auto flex items-center gap-2 text-sm text-muted-foreground" role="status">
-                                        <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                                        <Loading className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                                         正在開啟創作紀錄…
                                     </div>
                                 )}

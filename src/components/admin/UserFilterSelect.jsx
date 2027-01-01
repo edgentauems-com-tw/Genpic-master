@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { ChevronsUpDown } from "@/components/icons/lucideControls";
-import { Check } from "@/components/icons/lucideStatus";
+import { Check, ChevronUpDown } from "@/components/icons";
 import {
   Command,
   CommandEmpty,
@@ -53,7 +52,7 @@ export default function UserFilterSelect({
           <span className="min-w-0 flex-1 truncate text-left">
             {selected ? selected.displayName : allLabel}
           </span>
-          <ChevronsUpDown className="icon-sm shrink-0 text-muted-foreground" aria-hidden="true" />
+          <ChevronUpDown className="icon-sm shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(20rem,calc(100vw-2rem))]">

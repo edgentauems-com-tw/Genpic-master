@@ -1,6 +1,4 @@
-import {
-  Check,
-} from "@/components/icons/lucideStatus";
+import { Check } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { IMAGE_DENSITY_OPTIONS } from "./pptTemplateCopy";
 

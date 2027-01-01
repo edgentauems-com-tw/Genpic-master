@@ -10,24 +10,19 @@
 
 import React, { useState } from "react";
 import {
+  Chat,
+  CheckCircle,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   Eye,
   EyeOff,
-  Trash2,
-} from "@/components/icons/lucideControls";
-import {
-  CheckCircle,
   HelpCircle,
   Info,
-  Loader2,
-  XCircle,
-} from "@/components/icons/lucideStatus";
-import {
-  MessageSquare,
+  Loading,
   ShieldCheck,
-} from "@/components/icons/lucideContent";
+  Trash,
+  XCircle,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SelectField } from "@/components/ui/select-field";
@@ -125,7 +120,7 @@ export default function LineSettings({ useLineConfigHook }) {
                 <DialogHeader className="flex-row items-center justify-between gap-3 pr-6 text-left">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${LINE_BRAND_COLOR}1A` }}>
-                            <MessageSquare className="icon-sm" style={{ color: LINE_BRAND_COLOR }} aria-hidden="true" />
+                            <Chat className="icon-sm" style={{ color: LINE_BRAND_COLOR }} aria-hidden="true" />
                         </div>
                         <div>
                             <DialogTitle className="text-sm">LINE 官方帳號</DialogTitle>
@@ -144,7 +139,7 @@ export default function LineSettings({ useLineConfigHook }) {
                 {/* ── Bound: current config summary ──────────────────────── */}
                 {isLoading && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Loader2 className="icon-sm animate-spin" /> 載入中…
+                        <Loading className="icon-sm animate-spin" /> 載入中…
                     </div>
                 )}
 
@@ -191,7 +186,7 @@ export default function LineSettings({ useLineConfigHook }) {
                                  onClick={handleDelete}
                                  aria-label="解除 LINE 官方帳號綁定"
                              >
-                                <Trash2 className="icon-sm" aria-hidden="true" />
+                                <Trash className="icon-sm" aria-hidden="true" />
                              </Button>
                         </div>
                     </div>
@@ -233,7 +228,7 @@ export default function LineSettings({ useLineConfigHook }) {
                             {/* Verify feedback */}
                             {verifyState === "verifying" && (
                                 <span className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                                    <Loader2 className="icon-xs animate-spin motion-reduce:animate-none" aria-hidden="true" /> 驗證中…
+                                    <Loading className="icon-xs animate-spin motion-reduce:animate-none" aria-hidden="true" /> 驗證中…
                                 </span>
                             )}
                             {verifyState && verifyState !== "verifying" && (
@@ -370,7 +365,7 @@ export default function LineSettings({ useLineConfigHook }) {
                                 style={{ backgroundColor: LINE_BRAND_COLOR, borderColor: LINE_BRAND_COLOR, color: "#fff" }}
                             >
                                 {isSaving ? (
-                                    <Loader2 className="icon-sm mr-2 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                                    <Loading className="icon-sm mr-2 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                                 ) : (
                                     <CheckCircle className="icon-sm mr-2" aria-hidden="true" />
                                 )}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Search } from "@/components/icons/lucideControls";
+import { Search } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import TemplateLibrary from "@/components/templates/TemplateLibrary";

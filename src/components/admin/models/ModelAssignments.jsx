@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Check, Loader2 } from "@/components/icons/lucideStatus";
+import { Check, Loading } from "@/components/icons";
 import { SelectField } from "@/components/ui/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,7 @@ function RoleRow({ label, description, warning, saved, pending, children }) {
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-sm font-medium">
           <span className="truncate">{label}</span>
-          {pending && <Loader2 className="icon-xs shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" aria-label="儲存中" />}
+          {pending && <Loading className="icon-xs shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" aria-label="儲存中" />}
           <span
             aria-hidden={!saved}
             className={cn(

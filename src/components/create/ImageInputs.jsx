@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from "react";
-import { Image } from "@/components/icons/lucideContent";
+import { Photo } from "@/components/icons";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
@@ -55,7 +55,7 @@ export default function ImageInputs({
       <CardContent className="space-y-4 px-0 py-4 lg:p-4">
         <div className="space-y-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Image className="icon-sm text-primary" aria-hidden="true" />
+            <Photo className="icon-sm text-primary" aria-hidden="true" />
             圖片
             <span className="text-xs font-normal text-muted-foreground">選填</span>
           </h2>

@@ -22,7 +22,7 @@ export default function AssetViewModeToggle({ value, onChange }) {
             title={`${label}模式`}
             className="h-11 gap-2 rounded-lg px-2 text-sm text-muted-foreground aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-sm lg:h-9 lg:px-3"
           >
-            <Icon className="icon-sm" aria-hidden="true" />
+            <Icon selected={activeValue === id} className="icon-sm" aria-hidden="true" />
             <span>{label}</span>
           </Button>
       ))}

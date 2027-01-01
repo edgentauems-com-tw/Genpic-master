@@ -1,7 +1,5 @@
 import React, { useRef, useState } from "react";
-import { X } from "@/components/icons/lucideControls";
-import { Loader2 } from "@/components/icons/lucideStatus";
-import { Image } from "@/components/icons/lucideContent";
+import { Close, Loading, Photo } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { pastedImageFile } from "@/lib/imageFile";
@@ -97,7 +95,7 @@ export default function ImageSlot({
             onClick={onClear}
             aria-label={removeLabel}
           >
-            <X className="icon-sm" aria-hidden="true" />
+            <Close className="icon-sm" aria-hidden="true" />
           </Button>
         </div>
       ) : (
@@ -115,9 +113,9 @@ export default function ImageSlot({
           >
             <span className="shrink-0 text-muted-foreground group-hover:text-primary">
               {isUploading ? (
-                <Loader2 className="icon-md animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <Loading className="icon-md animate-spin motion-reduce:animate-none" aria-hidden="true" />
               ) : (
-                <Image className="icon-md" aria-hidden="true" />
+                <Photo className="icon-md" aria-hidden="true" />
               )}
             </span>
             <span className="min-w-0 flex-1">

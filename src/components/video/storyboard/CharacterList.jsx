@@ -1,7 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Plus, Trash2, X } from "@/components/icons/lucideControls";
-import { ImagePlus } from "@/components/icons/lucideContent";
-import { Loader2 } from "@/components/icons/lucideStatus";
+import { AddPhoto, Close, Loading, Plus, Trash } from "@/components/icons";
 import { SelectField } from "@/components/ui/select-field";
 import { MAX_CHARACTER_IMAGES, MIN_CHARACTER_IMAGES } from "@/lib/videoStoryboard";
 
@@ -51,7 +49,7 @@ function ImageStrip({ name, uploadIds, previews, uploading, keepMinimum = false,
               onClick={() => onRemove(uploadId)}
               aria-label={`移除第 ${index + 1} 張圖`}
             >
-              <X className="size-3" aria-hidden="true" />
+              <Close className="size-3" aria-hidden="true" />
             </button>
           )}
         </span>
@@ -66,8 +64,8 @@ function ImageStrip({ name, uploadIds, previews, uploading, keepMinimum = false,
             aria-label={uploadIds.length === 0 ? "上傳正面圖" : "加入參考圖"}
           >
             {uploading
-              ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-              : <ImagePlus className="size-4" aria-hidden="true" />}
+              ? <Loading className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              : <AddPhoto className="size-4" aria-hidden="true" />}
           </button>
           <input
             ref={inputRef}
@@ -122,7 +120,7 @@ function CharacterRow({ character, index, previews, labelOptions, actions }) {
           onClick={() => actions.removeCharacter(character.id)}
           aria-label={`移除角色「${character.name}」`}
         >
-          <Trash2 className="size-3.5" aria-hidden="true" />
+          <Trash className="size-3.5" aria-hidden="true" />
         </button>
       </div>
       {character.uploadIds.length < MIN_CHARACTER_IMAGES && (

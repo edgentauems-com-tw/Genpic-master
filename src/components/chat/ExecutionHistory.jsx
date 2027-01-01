@@ -1,12 +1,11 @@
-import { ChevronRight } from "@/components/icons/lucideControls";
-import { AlertCircle, Check, Circle, MinusCircle } from "@/components/icons/lucideStatus";
+import { AlertCircle, Check, ChevronRight, MinusCircle, Pending } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import WebSearch from "./WebSearch";
 
 const icons = {
   completed: Check, running: Spinner, failed: AlertCircle,
-  interrupted: MinusCircle, skipped: MinusCircle, pending: Circle,
+  interrupted: MinusCircle, skipped: MinusCircle, pending: Pending,
 };
 
 function Step({ step }) {

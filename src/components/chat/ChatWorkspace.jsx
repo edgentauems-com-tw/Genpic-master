@@ -1,8 +1,6 @@
 import { useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { X } from "@/components/icons/lucideControls";
-import { AlertCircle } from "@/components/icons/lucideStatus";
-import { Brain } from "@/components/icons/lucideContent";
+import { AlertCircle, Brain, Close } from "@/components/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -164,7 +162,7 @@ export default function ChatWorkspace({
         aria-label="關閉錯誤訊息"
         className="relative flex size-6 shrink-0 items-center justify-center rounded text-destructive/80 after:absolute after:-inset-2.5 hover:bg-destructive/10 active:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <X className="size-3.5" aria-hidden="true" />
+        <Close className="size-3.5" aria-hidden="true" />
       </button>
     </div>
   );

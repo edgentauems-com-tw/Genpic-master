@@ -1,8 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as M from "motion/react-m";
-import { ArrowRight, Save, Trash2, X } from "@/components/icons/lucideControls";
-import { Loader2 } from "@/components/icons/lucideStatus";
-import { FileText, Image as ImageIcon, ImagePlay, Palette } from "@/components/icons/lucideContent";
+import {
+  ArrowRight,
+  Close,
+  ConvertToVideo,
+  DocumentText,
+  Loading,
+  Palette,
+  Photo,
+  Save,
+  Trash,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MOBILE_LAYOUT_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -91,7 +99,7 @@ function SaveAsForm({ kind, item, onSubmit, onCancel }) {
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={isSaving} className="flex-1 gap-1.5">
           {isSaving ? (
-            <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            <Loading className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
           ) : (
             <Save className="icon-sm" aria-hidden="true" />
           )}
@@ -200,7 +208,7 @@ export default function ImageDetailPanel({
             onClick={onClose}
             aria-label="關閉圖片詳情"
           >
-            <X className="icon-sm" aria-hidden="true" />
+            <Close className="icon-sm" aria-hidden="true" />
           </Button>
         </div>
 
@@ -215,7 +223,7 @@ export default function ImageDetailPanel({
               />
             ) : (
               <div className="flex aspect-video items-center justify-center text-muted-foreground/40">
-                <ImageIcon className="icon-display" aria-hidden="true" />
+                <Photo className="icon-display" aria-hidden="true" />
               </div>
             )}
           </div>
@@ -240,7 +248,7 @@ export default function ImageDetailPanel({
             </Button>
             {onConvertToVideo && (
               <Button type="button" variant="outline" className="w-full gap-1.5" onClick={() => onConvertToVideo(item)}>
-                <ImagePlay className="icon-sm" aria-hidden="true" />
+                <ConvertToVideo className="icon-sm" aria-hidden="true" />
                 轉成影片
               </Button>
             )}
@@ -261,7 +269,7 @@ export default function ImageDetailPanel({
                 className="gap-1.5"
                 onClick={() => { setNotice(""); setForm("template"); }}
               >
-                <FileText className="icon-sm" aria-hidden="true" />
+                <DocumentText className="icon-sm" aria-hidden="true" />
                 存成範本
               </Button>
             </div>
@@ -289,7 +297,7 @@ export default function ImageDetailPanel({
             className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
             onClick={() => onDelete(item)}
           >
-            <Trash2 className="icon-sm" aria-hidden="true" />
+            <Trash className="icon-sm" aria-hidden="true" />
             刪除這張圖片
           </Button>
         </div>

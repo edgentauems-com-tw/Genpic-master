@@ -1,8 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-} from "@/components/icons/lucideControls";
+import { ChevronDown, ChevronUp } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

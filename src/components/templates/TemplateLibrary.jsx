@@ -5,19 +5,17 @@ import { OVERLAY_EXIT } from "@/lib/motionTokens";
 import { cn } from "@/lib/utils";
 import {
   CheckSquare,
+  Clock,
+  Close,
   Copy,
+  DocumentText,
   Filter,
-  Pencil,
-  Search,
-  Trash2,
-  X,
-} from "@/components/icons/lucideControls";
-import {
-  Clock3,
-  FileText,
   Library,
   Palette,
-} from "@/components/icons/lucideContent";
+  Pencil,
+  Search,
+  Trash,
+} from "@/components/icons";
 function TemplateCard({
     template,
     onApply,
@@ -186,7 +184,7 @@ function TemplateCard({
                         className="flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                         aria-label={`刪除範本 ${template.name}`}
                     >
-                        <Trash2 className="icon-sm" aria-hidden="true" />
+                        <Trash className="icon-sm" aria-hidden="true" />
                     </button>
                 </div>
             )}
@@ -282,7 +280,7 @@ function TemplateListRow({
             )}
             <div className="flex min-w-0 flex-1 items-start gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <FileText className="h-5 w-5" aria-hidden="true" />
+                    <DocumentText className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -305,7 +303,7 @@ function TemplateListRow({
                             isSelectionMode={isSelectionMode}
                         />
                         <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                            <Clock3 className="icon-xs" aria-hidden="true" />
+                            <Clock className="icon-xs" aria-hidden="true" />
                             {formatTemplateDate(template)}
                         </span>
                     </div>
@@ -339,7 +337,7 @@ function TemplateListRow({
                         className="flex min-h-10 min-w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                         aria-label={`刪除範本 ${template.name}`}
                     >
-                        <Trash2 className="icon-sm" aria-hidden="true" />
+                        <Trash className="icon-sm" aria-hidden="true" />
                     </button>
                 </div>
             )}
@@ -393,7 +391,7 @@ function TemplateTable({
                             <td className={cn(!isSelectionMode && "col-span-full")}>
                                 <div className="flex min-w-0 items-center gap-3">
                                     <span className="shrink-0 text-muted-foreground">
-                                        <FileText className="h-4 w-4" aria-hidden="true" />
+                                        <DocumentText className="h-4 w-4" aria-hidden="true" />
                                     </span>
                                     <div className="min-w-0">
                                         <p className="truncate font-medium text-foreground">{template.name}</p>
@@ -450,7 +448,7 @@ function TemplateTable({
                                             className="flex min-h-10 min-w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                                             aria-label={`刪除範本 ${template.name}`}
                                         >
-                                            <Trash2 className="icon-sm" aria-hidden="true" />
+                                            <Trash className="icon-sm" aria-hidden="true" />
                                         </button>
                                     </div>
                                 )}
@@ -596,7 +594,7 @@ export default function TemplateLibrary({
                                 className="absolute right-2 top-1.5 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                                 aria-label="清除搜尋"
                             >
-                                <X className="icon-sm" aria-hidden="true" />
+                                <Close className="icon-sm" aria-hidden="true" />
                             </button>
                         )}
                     </div>
@@ -692,7 +690,7 @@ export default function TemplateLibrary({
                             disabled={selectedIds.size === 0}
                             className="flex items-center gap-1.5 rounded-lg bg-destructive px-3 py-1.5 text-xs text-destructive-foreground shadow-sm transition-colors hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            <Trash2 className="icon-sm" aria-hidden="true" />
+                            <Trash className="icon-sm" aria-hidden="true" />
                             刪除選取項目
                         </button>
                     </div>
@@ -723,7 +721,7 @@ export default function TemplateLibrary({
                                                 className="ml-0.5 rounded-sm transition-colors hover:text-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                 aria-label={`移除標籤 ${tag}`}
                                             >
-                                                <X className="w-2.5 h-2.5" aria-hidden="true" />
+                                                <Close className="w-2.5 h-2.5" aria-hidden="true" />
                                             </button>
                                         </span>
                                     ))}
@@ -752,7 +750,7 @@ export default function TemplateLibrary({
             {/* 資產瀏覽模式 */}
             {filtered.length === 0 ? (
                 <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
-                    <FileText className="size-8" aria-hidden="true" />
+                    <DocumentText className="size-8" aria-hidden="true" />
                     <div>
                         <p className="text-base font-medium text-foreground">
                             {hasActiveFilters ? "找不到符合的範本" : "尚未儲存任何範本"}

@@ -1,8 +1,6 @@
 import React, { useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { SlidersHorizontal } from "@/components/icons/lucideControls";
-import { Loader2 } from "@/components/icons/lucideStatus";
-import { ImagePlus } from "@/components/icons/lucideContent";
+import { Adjustments, GenerateImage, Loading } from "@/components/icons";
 import MobileSheet from "@/components/common/MobileSheet";
 import { getImageOutputLabel } from "@/lib/imageOutput";
 import { cn } from "@/lib/utils";
@@ -62,7 +60,7 @@ export default function GenerateBar({
     generationStatus,
     buttonText,
     isGeneratingText,
-    ActionIcon = ImagePlus,
+    ActionIcon = GenerateImage,
     disabled = false,
     aspectRatioLocked = false,
     onSuggestRefine,
@@ -132,7 +130,7 @@ export default function GenerateBar({
         >
             {isGenerating ? (
                 <span className="flex items-center gap-2">
-                    <Loader2
+                    <Loading
                         className="icon-md animate-spin motion-reduce:animate-none"
                         data-generation-spinner
                         aria-hidden="true"
@@ -187,7 +185,7 @@ export default function GenerateBar({
                             aria-label={`輸出設定：${summary}`}
                             className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border/70 bg-muted/70 px-3 text-left text-xs text-foreground press-feedback active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                            <SlidersHorizontal className="icon-sm shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <Adjustments className="icon-sm shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span className="truncate">{summary}</span>
                         </button>
                     )}

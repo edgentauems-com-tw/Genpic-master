@@ -1,4 +1,4 @@
-import { ChevronDown } from "@/components/icons/lucideControls";
+import { ChevronDown } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -17,7 +17,7 @@ export default function CreateModeSwitch({ mode, onChange, videoEnabled, chips =
           <Button key={id} variant="ghost" size="sm" aria-pressed={mode === id}
             className="h-11 gap-2 rounded-lg px-3 text-muted-foreground aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary/40 lg:h-9"
             onClick={() => onChange(id)}>
-            <ModeIcon className="size-4" aria-hidden="true" />{label}
+            <ModeIcon selected={mode === id} className="size-4" aria-hidden="true" />{label}
           </Button>
         );
       })}
@@ -29,7 +29,7 @@ export default function CreateModeSwitch({ mode, onChange, videoEnabled, chips =
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="size-11 shrink-0 gap-2 rounded-lg px-2 lg:h-9 lg:w-auto"
           aria-label={`創作模式：${label}`}>
-          <Icon className="size-4" aria-hidden="true" />
+          <Icon selected className="size-4" aria-hidden="true" />
           <span className="hidden lg:inline">{label}</span>
           <ChevronDown className="hidden size-3 text-muted-foreground lg:block" aria-hidden="true" />
         </Button>
@@ -39,7 +39,7 @@ export default function CreateModeSwitch({ mode, onChange, videoEnabled, chips =
           const { label, icon: ModeIcon } = CREATE_MODES[id];
           return (
             <DropdownMenuItem key={id} onSelect={() => onChange(id)}>
-              <ModeIcon className="size-4" aria-hidden="true" />
+              <ModeIcon selected={mode === id} className="size-4" aria-hidden="true" />
               {label}{id === mode && <span className="ml-auto text-xs text-muted-foreground">目前</span>}
             </DropdownMenuItem>
           );

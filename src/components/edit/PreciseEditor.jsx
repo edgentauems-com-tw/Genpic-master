@@ -3,14 +3,14 @@ import * as M from "motion/react-m";
 import {
   ArrowLeft,
   ArrowUp,
-  Blend,
   Eraser,
+  InvertSelection,
+  Loading,
   Paintbrush,
-  Redo2,
-  Trash2,
-  Undo2,
-} from "@/components/icons/lucideControls";
-import { Loader2 } from "@/components/icons/lucideStatus";
+  Redo,
+  Trash,
+  Undo,
+} from "@/components/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -320,7 +320,7 @@ export default function PreciseEditor({
                       role="status"
                       className="flex items-center gap-2 rounded-full bg-black/55 px-4 py-2 text-sm font-medium text-white backdrop-blur-md"
                     >
-                      <Loader2 className="icon-sm motion-safe:animate-spin" aria-hidden="true" />
+                      <Loading className="icon-sm motion-safe:animate-spin" aria-hidden="true" />
                       正在產生新版本…
                     </p>
                   </div>
@@ -358,7 +358,7 @@ export default function PreciseEditor({
                 tool === id ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Icon className="icon-sm" aria-hidden="true" />
+              <Icon selected={tool === id} className="icon-sm" aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -378,10 +378,10 @@ export default function PreciseEditor({
         </label>
 
         <div className="grid grid-cols-4 gap-1.5 lg:grid-cols-2 lg:gap-2">
-          <ActionButton icon={Undo2} label="復原" onClick={undo} disabled={!canUndo} />
-          <ActionButton icon={Redo2} label="重做" onClick={redo} disabled={!canRedo} />
-          <ActionButton icon={Blend} label="反轉選取" onClick={invert} disabled={!natural} />
-          <ActionButton icon={Trash2} label="清除全部" onClick={clear} disabled={!hasPaint} />
+          <ActionButton icon={Undo} label="復原" onClick={undo} disabled={!canUndo} />
+          <ActionButton icon={Redo} label="重做" onClick={redo} disabled={!canRedo} />
+          <ActionButton icon={InvertSelection} label="反轉選取" onClick={invert} disabled={!natural} />
+          <ActionButton icon={Trash} label="清除全部" onClick={clear} disabled={!hasPaint} />
         </div>
 
         <p className="hidden text-xs leading-relaxed text-muted-foreground lg:block">
@@ -421,7 +421,7 @@ export default function PreciseEditor({
             disabled={!canApply}
             className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-foreground text-sm font-bold text-background press-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-35"
           >
-            {isGenerating ? <Loader2 className="icon-sm motion-safe:animate-spin" aria-hidden="true" /> : <ArrowUp className="icon-sm" aria-hidden="true" />}
+            {isGenerating ? <Loading className="icon-sm motion-safe:animate-spin" aria-hidden="true" /> : <ArrowUp className="icon-sm" aria-hidden="true" />}
             {isGenerating ? "產生中…" : "套用"}
           </button>
         </div>

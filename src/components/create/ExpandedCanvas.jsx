@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import * as M from "motion/react-m";
 import { animate, useReducedMotion } from "motion/react";
-import { ArrowLeft } from "@/components/icons/lucideControls";
+import { ArrowLeft } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { OVERLAY_ENTER, OVERLAY_EXIT } from "@/lib/motionTokens";
 import { cn } from "@/lib/utils";

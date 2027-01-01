@@ -4,19 +4,15 @@ import {
   Copy,
   Download,
   Eye,
-  Pencil,
-  Share2,
-  Trash2,
-  ZoomIn,
-} from "@/components/icons/lucideControls";
-import {
+  Featured,
   Lock,
-} from "@/components/icons/lucideStatus";
-import {
-  Image as ImageIcon,
-  Sparkles,
+  Pencil,
+  Photo,
+  Share,
+  Trash,
   Users,
-} from "@/components/icons/lucideContent";
+  ZoomIn,
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardFooter } from "@/components/ui/card";
@@ -143,7 +139,7 @@ export default function StyleCard({
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <div className="text-center">
-              <ImageIcon className="mx-auto mb-2 icon-display text-muted-foreground/30" aria-hidden="true" />
+              <Photo className="mx-auto mb-2 icon-display text-muted-foreground/30" aria-hidden="true" />
               <span className="text-xs text-muted-foreground/60">無預覽</span>
             </div>
           </div>
@@ -169,7 +165,7 @@ export default function StyleCard({
           </Badge>
           {style.isCurated && (
             <Badge className="bg-primary text-xs text-primary-foreground shadow-sm">
-              <Sparkles className="mr-1 icon-xs" aria-hidden="true" />
+              <Featured className="mr-1 icon-xs" aria-hidden="true" />
               精選
             </Badge>
           )}
@@ -300,7 +296,7 @@ export default function StyleCard({
                   className="min-w-0 min-h-10 gap-1 px-1.5 text-[11px]"
                   title={`共享風格 ${style.name}`}
                 >
-                  <Share2 className="icon-sm" aria-hidden="true" />
+                  <Share className="icon-sm" aria-hidden="true" />
                   <span className="min-w-0 truncate">共享</span>
                 </Button>
               ) : canUnpublish ? (
@@ -325,7 +321,7 @@ export default function StyleCard({
                   className="min-w-0 min-h-10 gap-1 px-1.5 text-[11px]"
                   title={`刪除風格 ${style.name}`}
                 >
-                  <Trash2 className="icon-sm" aria-hidden="true" />
+                  <Trash className="icon-sm" aria-hidden="true" />
                   <span className="min-w-0 truncate">刪除</span>
                 </Button>
               )}

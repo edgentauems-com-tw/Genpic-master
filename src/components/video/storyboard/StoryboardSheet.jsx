@@ -1,9 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, animate, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import * as M from "motion/react-m";
-import { ChevronDown, Plus, X } from "@/components/icons/lucideControls";
-import { Clapperboard } from "@/components/icons/lucideContent";
-import { Loader2 } from "@/components/icons/lucideStatus";
+import { ChevronDown, Close, GenerateVideo, Loading, Plus, Regenerate } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useHistoryLayer } from "@/hooks/useHistoryLayer";
 import { OVERLAY_ENTER, OVERLAY_EXIT } from "@/lib/motionTokens";
@@ -242,7 +240,7 @@ export default function StoryboardSheet({ storyboard, model, speech = null, bgmT
                       </span>
                     </span>
                     {pending === `revise:${shot.id}` && (
-                      <Loader2 className="mt-1 size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+                      <Loading className="mt-1 size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
                     )}
                   </button>
                   </React.Fragment>
@@ -307,11 +305,13 @@ function SheetFooter({ storyboard, actions, model, canGenerate, generateBlocker,
       <p className="truncate text-xs text-muted-foreground">{generateBlocker || `${sendModeLabel(board?.segments, needsRender)} · ${estimateLabel(model, board?.segments?.length)}`}</p>
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => void actions.redraft()} disabled={!board || Boolean(pending)}>
-          {pending === "revise" && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+          {pending === "revise"
+            ? <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            : <Regenerate aria-hidden="true" />}
           請 AI 重擬
         </Button>
         <Button type="button" className="h-11 flex-1 gap-1.5 rounded-xl" onClick={onGenerate} disabled={!canGenerate}>
-          <Clapperboard aria-hidden="true" />確認並生成
+          <GenerateVideo aria-hidden="true" />確認並生成
         </Button>
       </div>
     </div>
@@ -340,7 +340,7 @@ function ShotEditor({ shot, index, board, pending, frame, imageHistory, onGenera
           className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="完成編輯"
         >
-          <X className="icon-md" aria-hidden="true" />
+          <Close className="icon-md" aria-hidden="true" />
         </button>
         <h2 className="text-base font-semibold">第 {index + 1} 幕</h2>
       </div>

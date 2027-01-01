@@ -1,6 +1,6 @@
 import React, { useId, useRef } from "react";
 import * as M from "motion/react-m";
-import { X } from "@/components/icons/lucideControls";
+import { Close } from "@/components/icons";
 import { useHistoryLayer } from "@/hooks/useHistoryLayer";
 import { OVERLAY_ENTER, OVERLAY_EXIT } from "@/lib/motionTokens";
 
@@ -50,7 +50,7 @@ export default function MobileSheet({ title, onClose, children, footer }) {
             className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors duration-(--motion-hover) hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`關閉${title}`}
           >
-            <X className="icon-md" aria-hidden="true" />
+            <Close className="icon-md" aria-hidden="true" />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>

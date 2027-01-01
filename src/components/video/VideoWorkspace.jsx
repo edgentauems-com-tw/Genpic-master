@@ -1,8 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { ArrowUp, ChevronDown, Download, Play, RotateCcw, X } from "@/components/icons/lucideControls";
-import { BookOpen, Clapperboard, FileSearch, FileText, FileUp, ImagePlus, Layers } from "@/components/icons/lucideContent";
-import { AlertCircle, Check, Loader2 } from "@/components/icons/lucideStatus";
+import {
+  AddPhoto,
+  AlertCircle,
+  ArrowUp,
+  BookOpen,
+  Check,
+  ChevronDown,
+  Close,
+  DocumentText,
+  Download,
+  DraftFromDocument,
+  DraftFromScript,
+  Film,
+  GenerateStoryboard,
+  GenerateVideo,
+  ImportDocument,
+  Layers,
+  Loading,
+  Play,
+  Regenerate,
+  Retry,
+} from "@/components/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -129,7 +148,7 @@ function FramePreview({ previewUrl, className }) {
   if (previewUrl) return <img src={previewUrl} alt="" className={className} />;
   return (
     <span className={cn("flex items-center justify-center bg-muted text-muted-foreground", className)}>
-      <ImagePlus className="size-4" aria-hidden="true" />
+      <AddPhoto className="size-4" aria-hidden="true" />
     </span>
   );
 }
@@ -435,7 +454,7 @@ function VideoTurn({ turn, isActive, onOpen, onRegenerate, onRetry, onCancel, on
               className="-my-1 h-7 shrink-0 gap-1.5 whitespace-nowrap border-destructive/30 bg-card text-xs text-foreground press-feedback"
               onClick={() => onRetry(turn)}
             >
-              <RotateCcw className="size-3.5" aria-hidden="true" />{retryLabel(turn.segments)}
+              <Retry className="size-3.5" aria-hidden="true" />{retryLabel(turn.segments)}
             </Button>
           )}
         </div>
@@ -461,15 +480,15 @@ function VideoTurn({ turn, isActive, onOpen, onRegenerate, onRetry, onCancel, on
       <div className="flex flex-wrap items-center justify-end gap-1">
         {turn.storyboard && (
           <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => onEditStoryboard(turn)}>
-            <Clapperboard className="size-3.5" aria-hidden="true" />修改分鏡
+            <Film className="size-3.5" aria-hidden="true" />修改分鏡
           </Button>
         )}
         <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => onRegenerate(turn)} disabled={busy}>
-          <RotateCcw className="size-3.5" aria-hidden="true" />重新生成
+          <Regenerate className="size-3.5" aria-hidden="true" />重新生成
         </Button>
         {turn.status === "succeeded" && segmentCount > 0 && (
           <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-xs" disabled={preparingFrame} onClick={() => onContinue(turn)}>
-            <ImagePlus className="size-3.5" aria-hidden="true" />接著生成
+            <GenerateVideo className="size-3.5" aria-hidden="true" />接著生成
           </Button>
         )}
         {turn.status === "succeeded" && turn.hasSubtitles && turn.projectId && (
@@ -480,7 +499,7 @@ function VideoTurn({ turn, isActive, onOpen, onRegenerate, onRetry, onCancel, on
             className="gap-1.5 text-xs"
             onClick={() => onDownloadSubtitles(turn)}
           >
-            <FileText className="size-3.5" aria-hidden="true" />下載字幕 (.srt)
+            <DocumentText className="size-3.5" aria-hidden="true" />下載字幕 (.srt)
           </Button>
         )}
         {turn.status === "succeeded" && playable.length === 1 && (
@@ -507,7 +526,7 @@ function VideoPlayer({ video, turn, onEditSegment, onClose }) {
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2">
         {grid ? <ViewModeToggle mode={mode} onChange={setMode} dark /> : <span />}
         <Button type="button" variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/10 hover:text-white" aria-label="關閉影片">
-          <X aria-hidden="true" />
+          <Close aria-hidden="true" />
         </Button>
       </div>
       {grid && mode === "grid" ? (
@@ -996,7 +1015,7 @@ export default function VideoWorkspace({
                 aria-label={`更換首影格（${source.name}）`}
               >
                 {isUploading ? (
-                  <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  <Loading className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 ) : (
                   <FramePreview previewUrl={source.previewUrl} className="size-full object-cover animate-in fade-in duration-(--motion-enter) ease-emphasized" />
                 )}
@@ -1011,7 +1030,7 @@ export default function VideoWorkspace({
                   }}
                   aria-label="移除首影格"
                 >
-                  <X className="size-3" aria-hidden="true" />
+                  <Close className="size-3" aria-hidden="true" />
                 </button>
               )}
             </div>}
@@ -1040,7 +1059,7 @@ export default function VideoWorkspace({
             {!source && (
               <Button type="button" variant="ghost" size="sm" className={cn(COMPOSER_SETTING, "@max-[20rem]:size-10 @max-[20rem]:px-0")} aria-label="上傳首影格"
                 disabled={isUploading} onClick={() => fileRef.current?.click()}>
-                {isUploading ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
+                {isUploading ? <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <AddPhoto aria-hidden="true" />}
                 <span className="@max-[20rem]:hidden">首影格</span>
               </Button>
             )}
@@ -1120,7 +1139,7 @@ export default function VideoWorkspace({
                       <span className="flex min-w-0 items-center gap-1.5">
                         <FramePreview previewUrl={endSource.previewUrl} className="size-8 rounded-md object-cover" />
                         <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setEndSource(null)} aria-label="移除尾影格">
-                          <X className="size-4" aria-hidden="true" />
+                          <Close className="size-4" aria-hidden="true" />
                         </Button>
                       </span>
                     ) : (
@@ -1143,11 +1162,11 @@ export default function VideoWorkspace({
               ) : (
                 <>
                   <Button type="button" variant="outline" size="sm" className="h-11 rounded-lg bg-card px-2 text-xs lg:h-9" disabled={!canSend || !hasQuota} onClick={directGenerate}>
-                    直接生成
+                    <GenerateVideo className="size-3.5" aria-hidden="true" />直接生成
                   </Button>
                   <div className="flex">
                     <Button type="button" size="sm" className="h-11 gap-1 rounded-l-lg rounded-r-none px-2 text-xs lg:h-9" disabled={!canSend} onClick={() => startDraft("draft")}>
-                      <Clapperboard className="size-3.5" aria-hidden="true" />生成分鏡
+                      <GenerateStoryboard className="size-3.5" aria-hidden="true" />生成分鏡
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -1157,13 +1176,13 @@ export default function VideoWorkspace({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => sourceFileRef.current?.click()}>
-                          <FileSearch className="size-4" aria-hidden="true" />依文件發想分鏡
+                          <DraftFromDocument className="size-4" aria-hidden="true" />依文件發想分鏡
                         </DropdownMenuItem>
                         <DropdownMenuItem disabled={!canSend} onSelect={() => startDraft("script")}>
-                          <FileText className="size-4" aria-hidden="true" />依腳本整理分鏡
+                          <DraftFromScript className="size-4" aria-hidden="true" />依腳本整理分鏡
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => scriptFileRef.current?.click()}>
-                          <FileUp className="size-4" aria-hidden="true" />匯入腳本文件
+                          <ImportDocument className="size-4" aria-hidden="true" />匯入腳本文件
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setTemplateOpen(true)}>
                           <BookOpen className="size-4" aria-hidden="true" />腳本範本與說明
@@ -1234,7 +1253,7 @@ export default function VideoWorkspace({
               {activeTurn.status !== "succeeded" && activeTurn.segments && (
                 <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground" role="status">
                   {!isTerminal(activeTurn.status) && (
-                    <Loader2 className="size-3.5 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+                    <Loading className="size-3.5 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
                   )}
                   已完成 {activeTurn.segments.filter((segment) => segment.status === "succeeded").length}/{activeTurn.segments.length} 段
                   {activeTurn.segments.some((segment) => segment.reused) && `（沿用 ${activeTurn.segments.filter((segment) => segment.reused).length} 段）`}
@@ -1248,7 +1267,7 @@ export default function VideoWorkspace({
               )}
               {activeTurn.storyboard && (
                 <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => editFromTurn(activeTurn)}>
-                  <Clapperboard className="size-3.5" aria-hidden="true" />修改分鏡
+                  <Film className="size-3.5" aria-hidden="true" />修改分鏡
                 </Button>
               )}
               {activeTurn.status === "succeeded" && activeTurn.hasSubtitles && activeTurn.projectId && (
@@ -1259,7 +1278,7 @@ export default function VideoWorkspace({
                   className="gap-1.5 text-xs"
                   onClick={() => void handleDownloadSubtitles(activeTurn)}
                 >
-                  <FileText className="size-3.5" aria-hidden="true" />下載字幕
+                  <DocumentText className="size-3.5" aria-hidden="true" />下載字幕
                 </Button>
               )}
               {activeTurn.status === "succeeded" && activeSources.length === 1 && (
@@ -1290,7 +1309,7 @@ export default function VideoWorkspace({
           </div>
         ) : videos.turns.length ? (
           <div className="m-auto flex flex-col items-center gap-3 text-center text-muted-foreground">
-            <Loader2 className="size-8 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+            <Loading className="size-8 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
             <p className="text-sm">{statusLabel(videos.turns.at(-1))}</p>
           </div>
         ) : board && (

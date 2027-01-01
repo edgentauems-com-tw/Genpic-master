@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { ArrowRightLeft, Trash2, X } from "@/components/icons/lucideControls";
-import { Check } from "@/components/icons/lucideStatus";
-import { Image as ImageIcon } from "@/components/icons/lucideContent";
+import { Check, Close, Compare, Photo, Trash } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -50,7 +48,7 @@ function GalleryTile({ item, isSelected, isSelecting, onOpen, onToggle }) {
           />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-muted-foreground/40">
-            <ImageIcon className="icon-lg" aria-hidden="true" />
+            <Photo className="icon-lg" aria-hidden="true" />
           </span>
         )}
         <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/65 to-transparent px-2.5 pb-2 pt-8 text-xs font-medium text-white opacity-0 transition-opacity duration-(--motion-hover) ease-emphasized group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100 motion-reduce:transition-none">
@@ -139,7 +137,7 @@ export default function ImageGallery({
   if (historyItems.length === 0) {
     return (
       <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
-        <ImageIcon className="size-8" aria-hidden="true" />
+        <Photo className="size-8" aria-hidden="true" />
         <div>
           <p className="text-base font-medium text-foreground">還沒有生成過的圖片</p>
           <p className="mt-1 text-balance text-sm">完成一次生成後，結果會自動保存在這裡。</p>
@@ -225,7 +223,7 @@ export default function ImageGallery({
                 title="選擇 2 張圖片進行比對"
                 onClick={() => setShowComparison(true)}
               >
-                <ArrowRightLeft className="icon-sm" aria-hidden="true" />
+                <Compare className="icon-sm" aria-hidden="true" />
                 比對
               </Button>
               <Button
@@ -235,7 +233,7 @@ export default function ImageGallery({
                 className="gap-1.5"
                 onClick={() => setPendingDeleteIds([...selectedIds])}
               >
-                <Trash2 className="icon-sm" aria-hidden="true" />
+                <Trash className="icon-sm" aria-hidden="true" />
                 刪除
               </Button>
               <Button
@@ -246,7 +244,7 @@ export default function ImageGallery({
                 onClick={clearSelection}
                 aria-label="取消選取"
               >
-                <X className="icon-sm" aria-hidden="true" />
+                <Close className="icon-sm" aria-hidden="true" />
               </Button>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
-import { AlertCircle, Lock } from "@/components/icons/lucideStatus";
+import { AlertCircle, Lock } from "@/components/icons";
 import LoginShaderBackground from "@/components/auth/LoginShaderBackground";
 import MicrosoftMark from "@/components/icons/MicrosoftMark";
 import PixoraMark from "@/components/icons/PixoraMark";

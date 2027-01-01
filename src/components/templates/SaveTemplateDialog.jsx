@@ -1,16 +1,5 @@
 import React, { useState } from "react";
-import {
-  Save,
-  X,
-} from "@/components/icons/lucideControls";
-import {
-  Loader2,
-} from "@/components/icons/lucideStatus";
-import {
-  FileText,
-  Palette,
-  Tag,
-} from "@/components/icons/lucideContent";
+import { Close, DocumentText, Loading, Palette, Save, Tag } from "@/components/icons";
 /**
  * SaveTemplateDialog — 儲存範本的內嵌表單
  * 讓使用者輸入名稱、描述和標籤以將當前設定存為範本
@@ -60,7 +49,7 @@ export default function SaveTemplateDialog({
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-2.5 bg-primary text-white">
                 <div className="flex items-center gap-2">
-                    <FileText className="icon-sm" aria-hidden="true" />
+                    <DocumentText className="icon-sm" aria-hidden="true" />
                     <span className="text-sm font-bold">儲存為範本</span>
                 </div>
                 <button
@@ -69,7 +58,7 @@ export default function SaveTemplateDialog({
                     className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                     aria-label="關閉範本儲存表單"
                 >
-                    <X className="icon-sm" aria-hidden="true" />
+                    <Close className="icon-sm" aria-hidden="true" />
                 </button>
             </div>
 
@@ -161,7 +150,7 @@ export default function SaveTemplateDialog({
                 >
                     {isSaving ? (
                         <>
-                            <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                            <Loading className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
                             儲存中…
                         </>
                     ) : (
@@ -176,7 +165,7 @@ export default function SaveTemplateDialog({
                     onClick={onClose}
                     className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-muted-foreground bg-muted hover:bg-muted/80 border border-border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
-                    <X className="icon-sm" aria-hidden="true" />
+                    <Close className="icon-sm" aria-hidden="true" />
                     取消
                 </button>
             </div>

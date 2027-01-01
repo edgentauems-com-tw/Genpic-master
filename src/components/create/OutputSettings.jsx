@@ -4,7 +4,7 @@ import { Separator } from "@/components/ui/separator";
 import { IMAGE_QUALITY_LABELS } from "@/config";
 import { LANGUAGE_OPTIONS, NO_TEXT_LANGUAGE } from "@/lib/imageTextLanguage";
 import { VARIANT_COUNTS } from "@/lib/imageVariants";
-import { Copy } from "@/components/icons/lucideControls";
+import { Copy } from "@/components/icons";
 import {
   Select,
   SelectContent,

@@ -1,5 +1,5 @@
 import React from "react";
-import { FileText, Palette } from "@/components/icons/lucideContent";
+import { DocumentText, Palette } from "@/components/icons";
 
 const QUICK_LIMIT = 3;
 
@@ -18,7 +18,7 @@ const newest = (items) =>
   [...items].sort((a, b) => getSeconds(b) - getSeconds(a)).slice(0, QUICK_LIMIT);
 
 function QuickChip({ label, kind, previewUrl, onClick }) {
-  const Icon = kind === "風格" ? Palette : FileText;
+  const Icon = kind === "風格" ? Palette : DocumentText;
 
   return (
     <button

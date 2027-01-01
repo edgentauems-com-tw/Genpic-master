@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Play, Plus } from "@/components/icons/lucideControls";
-import { Clapperboard } from "@/components/icons/lucideContent";
-import { Loader2 } from "@/components/icons/lucideStatus";
+import { GenerateVideo, Loading, Play, Plus, Regenerate } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   characterModeLabel,
@@ -186,11 +184,13 @@ export default function StoryboardBoard({
             {" · "}{generateBlocker || estimateLabel(model, board.segments?.length)}
           </span>
           <Button type="button" variant="outline" size="sm" className="h-8.5 rounded-xl" onClick={() => void actions.redraft()} disabled={busy}>
-            {pending === "revise" && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+            {pending === "revise"
+              ? <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              : <Regenerate aria-hidden="true" />}
             請 AI 重擬
           </Button>
           <Button type="button" size="sm" className="h-8.5 gap-1.5 rounded-xl" onClick={onGenerate} disabled={!canGenerate}>
-            <Clapperboard aria-hidden="true" />確認並生成影片
+            <GenerateVideo aria-hidden="true" />確認並生成影片
           </Button>
         </div>
       </footer>

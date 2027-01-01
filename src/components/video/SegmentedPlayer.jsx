@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Download } from "@/components/icons/lucideControls";
+import { Download } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { videoDownloadUrl } from "@/services/aiService";
 import VideoStream from "./VideoStream";

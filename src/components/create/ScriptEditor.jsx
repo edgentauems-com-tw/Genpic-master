@@ -1,16 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  X,
-  ChevronDown,
-} from "@/components/icons/lucideControls";
-import {
-  Loader2,
-} from "@/components/icons/lucideStatus";
-import {
-  PenLine,
-  Lightbulb,
-  LayoutTemplate,
-} from "@/components/icons/lucideContent";
+import { ChevronDown, Close, Loading, OptimizeText, Pencil, Template } from "@/components/icons";
 import * as M from "motion/react-m";
 import { AnimatePresence } from "motion/react";
 import { Button } from "@/components/ui/button";
@@ -234,7 +223,7 @@ export default function ScriptEditor({
           <div className="flex items-center justify-between gap-3 lg:items-start">
             <div className="min-w-0 space-y-1">
               <label htmlFor={contentFieldId} className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <PenLine className="icon-sm text-primary" aria-hidden="true" />
+                <Pencil className="icon-sm text-primary" aria-hidden="true" />
                 {fieldLabel}
               </label>
               <p id={contentHelpId} className="hidden text-xs leading-relaxed text-muted-foreground lg:block">
@@ -254,9 +243,9 @@ export default function ScriptEditor({
               title="使用 AI 自動豐富畫面細節與提示詞"
             >
               {isOptimizing ? (
-                <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <Loading className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
               ) : (
-                <Lightbulb className="icon-sm" aria-hidden="true" />
+                <OptimizeText className="icon-sm" aria-hidden="true" />
               )}
               {isOptimizing ? "優化中…" : "AI 智能優化"}
             </Button>
@@ -422,7 +411,7 @@ export default function ScriptEditor({
               onClick={handleClearAllStyle}
               aria-label="清除套用的風格"
             >
-              <X className="icon-sm" aria-hidden="true" />
+              <Close className="icon-sm" aria-hidden="true" />
             </Button>
           )}
         </div>
@@ -507,7 +496,7 @@ export default function ScriptEditor({
                     title="將當前內容與風格存為可重複使用的範本"
                     aria-expanded={showSaveTemplate}
                   >
-                    <LayoutTemplate className="icon-sm" aria-hidden="true" />
+                    <Template className="icon-sm" aria-hidden="true" />
                     存為範本
                   </Button>
                 </div>

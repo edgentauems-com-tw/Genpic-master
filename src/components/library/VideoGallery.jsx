@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Clapperboard, FileText } from "@/components/icons/lucideContent";
-import { Download, Trash2, X } from "@/components/icons/lucideControls";
-import { AlertCircle, Loader2 } from "@/components/icons/lucideStatus";
+import { AlertCircle, Close, DocumentText, Download, Film, Loading, Trash } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downloadVideo, downloadVideoSubtitles, getVideoPlayback } from "@/services/aiService";
@@ -81,7 +79,7 @@ export function VideoCard({ item, onOpen, compact = false }) {
             <AlertCircle className="size-6" aria-hidden="true" />無法載入預覽
           </span>
         ) : (
-          <Clapperboard className="size-10" aria-hidden="true" />
+          <Film className="size-10" aria-hidden="true" />
         )}
         {url && !failed && (
           <video
@@ -181,21 +179,21 @@ function VideoPlayerDialog({ item, onClose, onDelete }) {
             disabled={downloadingSrt}
             onClick={() => void downloadSrt()}
           >
-            {downloadingSrt ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <FileText className="size-3.5" aria-hidden="true" />}
+            {downloadingSrt ? <Loading className="size-3.5 animate-spin" aria-hidden="true" /> : <DocumentText className="size-3.5" aria-hidden="true" />}
             下載字幕 (.srt)
           </Button>
         )}
         <Button type="button" variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white" aria-label={downloading ? "正在下載影片" : "下載影片"} disabled={downloading} onClick={() => void download()}>
-          {downloading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+          {downloading ? <Loading className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
         </Button>
         <Button type="button" variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white" aria-label="刪除影片紀錄" onClick={async () => {
           await onDelete(item.id);
           onClose();
         }}>
-          <Trash2 aria-hidden="true" />
+          <Trash aria-hidden="true" />
         </Button>
         <Button type="button" variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white" aria-label="關閉影片" onClick={onClose}>
-          <X aria-hidden="true" />
+          <Close aria-hidden="true" />
         </Button>
       </div>
       <div className="relative my-auto flex min-h-0 items-center justify-center">
@@ -212,7 +210,7 @@ function VideoPlayerDialog({ item, onClose, onDelete }) {
         )}
         {!playing && !error && (
           <span role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center text-white/80">
-            <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+            <Loading className="size-8 animate-spin" aria-hidden="true" />
             <span className="sr-only">影片載入中</span>
           </span>
         )}
@@ -241,7 +239,7 @@ export default function VideoGallery({ historyItems, searchQuery, onDelete, onGo
   if (historyItems.length === 0) {
     return (
       <div className="flex flex-col items-center gap-4 px-4 py-12 text-center text-muted-foreground">
-        <Clapperboard className="size-8" aria-hidden="true" />
+        <Film className="size-8" aria-hidden="true" />
         <p className="text-base font-medium text-foreground">還沒有生成過的影片</p>
         <Button type="button" className="min-h-11" onClick={onGoCreate}>開始影片創作</Button>
       </div>

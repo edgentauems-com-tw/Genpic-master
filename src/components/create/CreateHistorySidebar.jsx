@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as M from "motion/react-m";
 import { useReducedMotion } from "motion/react";
-import { Plus, X } from "@/components/icons/lucideControls";
+import { Close, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useHistoryLayer } from "@/hooks/useHistoryLayer";
 import { OVERLAY_ENTER, OVERLAY_EXIT } from "@/lib/motionTokens";
@@ -39,7 +39,7 @@ function HistoryContent({ sources, filter, onFilter, onNew, newDisabled, onSelec
       <div className="flex shrink-0 items-center justify-between pl-2 text-muted-foreground">
         <h2 className="text-[13px] font-semibold">創作紀錄</h2>
         <Button ref={closeRef} variant="ghost" size="icon" className="size-11 rounded-full lg:size-9" aria-label="收合創作紀錄" onClick={onClose}>
-          <X className="size-4" aria-hidden="true" />
+          <Close className="size-4" aria-hidden="true" />
         </Button>
       </div>
       <Button variant="outline" className="h-11 w-full shrink-0 rounded-lg border-border bg-card font-medium" onClick={onNew} disabled={newDisabled}>
@@ -64,7 +64,7 @@ function HistoryContent({ sources, filter, onFilter, onNew, newDisabled, onSelec
                   onClick={() => onSelect(mode, id)}
                   className="flex min-h-[52px] w-full touch-manipulation items-center gap-2 rounded-lg p-2 text-left press-feedback hover:bg-muted aria-[current=true]:bg-primary/10 aria-[current=true]:inset-ring-1 aria-[current=true]:inset-ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                   <span className="grid size-6 shrink-0 place-items-center text-muted-foreground">
-                    <Icon className="size-4" aria-hidden="true" />
+                    <Icon selected={id === activeId} className="size-4" aria-hidden="true" />
                     <span className="sr-only">{label}：</span>
                   </span>
                   <span className="min-w-0 flex-1">

@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils";
-import { ICON_STROKE_WIDTH, ICON_VIEW_BOX } from "./iconPolicy";
 
 export default function IconSvg({
   children,
@@ -10,12 +9,8 @@ export default function IconSvg({
 }) {
   return (
     <svg
-      viewBox={ICON_VIEW_BOX}
+      viewBox="0 0 24 24"
       fill="none"
-      stroke="currentColor"
-      strokeWidth={ICON_STROKE_WIDTH}
-      strokeLinecap="round"
-      strokeLinejoin="round"
       className={cn("shrink-0", className)}
       role={title ? "img" : undefined}
       aria-hidden={title ? undefined : ariaHidden ?? true}

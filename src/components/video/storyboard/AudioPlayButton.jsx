@@ -1,6 +1,5 @@
 import React from "react";
-import { Pause, Play } from "@/components/icons/lucideControls";
-import { Loader2 } from "@/components/icons/lucideStatus";
+import { Loading, Pause, Play } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 const ACTION = { idle: "試聽", loading: "正在準備", playing: "停止試聽" };
@@ -46,7 +45,7 @@ export default function AudioPlayButton({ status = "idle", seconds = 0, label, d
       <span className="grid" aria-hidden="true">
         <Play className={cn(glyphClass(status === "idle"), "translate-x-px")} />
         <Pause className={glyphClass(status === "playing")} />
-        <Loader2 className={cn(glyphClass(status === "loading"), "animate-spin motion-reduce:animate-none")} />
+        <Loading className={cn(glyphClass(status === "loading"), "animate-spin motion-reduce:animate-none")} />
       </span>
     </button>
   );

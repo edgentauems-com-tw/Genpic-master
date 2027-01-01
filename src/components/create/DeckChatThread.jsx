@@ -3,8 +3,7 @@ import DeckTimeline from "./DeckTimeline";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message";
-import { FileText } from "@/components/icons/lucideContent";
-import { ArrowRight } from "@/components/icons/lucideControls";
+import { ArrowRight, DocumentText } from "@/components/icons";
 import { isDeckWorkActive } from "@/hooks/useDeckChat";
 
 const starters = [
@@ -43,7 +42,7 @@ export function DeckChatTurn({ turn, job, events, onRetry, disabled, assistant }
               {turn.template_name && <p className="mt-2 break-all text-xs text-muted-foreground">範本：{turn.template_name}</p>}
               {turn.file_name && (
                 <p className="mt-2 flex items-center gap-2 break-all border-t border-primary/15 pt-2 text-xs text-muted-foreground">
-                  <FileText className="size-3.5 shrink-0" aria-hidden="true" />{turn.file_name}
+                  <DocumentText className="size-3.5 shrink-0" aria-hidden="true" />{turn.file_name}
                 </p>
               )}
             </BubbleContent>

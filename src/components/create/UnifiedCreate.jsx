@@ -1,6 +1,6 @@
 import { AnimatePresence } from "motion/react";
 import { useCallback, useRef, useState } from "react";
-import { History } from "@/components/icons/lucideContent";
+import { History } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import CreateHistorySidebar from "./CreateHistorySidebar";

@@ -1,11 +1,6 @@
 import React from "react";
 import { GoogleLogin } from "@react-oauth/google";
-import {
-  X,
-} from "@/components/icons/lucideControls";
-import {
-  AlertTriangle,
-} from "@/components/icons/lucideStatus";
+import { AlertTriangle, Close } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import useAuth from "@/hooks/useAuth";
 
@@ -73,7 +68,7 @@ export default function SessionExpiryBanner() {
         onClick={dismissAuthExpiredWarning}
         className="shrink-0 rounded p-1 text-amber-600 hover:bg-amber-100 hover:text-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:text-amber-400 dark:hover:bg-amber-800"
       >
-        <X className="size-4" />
+        <Close className="size-4" />
       </button>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Layers, Presentation } from "@/components/icons/lucideContent";
+import { GenerateDeck, Layers, Presentation } from "@/components/icons";
 import { describeRecipe } from "./pptRecipeCopy";
 import { describeImageDensity, describeLayout, describeStyle } from "./pptTemplateCopy";
 import DeckChatSettings from "./DeckChatSettings";
@@ -107,7 +107,10 @@ export default function DeckChatProposal({ proposal, disabled, onConfirm, onCanc
         )}
         {!restyling && <DeckOutlinePages slides={outline.slides} editing={editing} />}
         <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
-          <Button type="button" className="rounded-lg" onClick={onConfirm} disabled={disabled}>{restyling ? "套用並另存新版" : editing ? "確認套用" : "一鍵生成"}</Button>
+          <Button type="button" className="rounded-lg" onClick={onConfirm} disabled={disabled}>
+            {kind === "generate" && <GenerateDeck aria-hidden="true" />}
+            {restyling ? "套用並另存新版" : editing ? "確認套用" : "一鍵生成"}
+          </Button>
           <Button type="button" variant="ghost" onClick={onCancel} disabled={disabled}>取消提案</Button>
         </div>
       </div>

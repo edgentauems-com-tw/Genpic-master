@@ -1,16 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as M from "motion/react-m";
-import {
-  Save,
-  X,
-} from "@/components/icons/lucideControls";
-import {
-  Loader2,
-} from "@/components/icons/lucideStatus";
-import {
-  Lightbulb,
-  Tag,
-} from "@/components/icons/lucideContent";
+import { Close, Loading, OptimizeText, Save, Tag } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -198,7 +188,7 @@ export default function AssetMetadataSheet({
             aria-label="關閉編輯視窗"
             className="sm:h-11 sm:w-11"
           >
-            <X className="icon-sm" aria-hidden="true" />
+            <Close className="icon-sm" aria-hidden="true" />
           </Button>
         </div>
 
@@ -235,9 +225,9 @@ export default function AssetMetadataSheet({
                   aria-label="使用 AI 優化風格描述"
                 >
                   {isOptimizing ? (
-                    <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    <Loading className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
-                    <Lightbulb className="icon-sm" aria-hidden="true" />
+                    <OptimizeText className="icon-sm" aria-hidden="true" />
                   )}
                   {isOptimizing ? "優化中…" : "AI 優化"}
                 </Button>
@@ -257,7 +247,7 @@ export default function AssetMetadataSheet({
             />
             {optimizationNote && (
               <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm text-foreground" aria-live="polite">
-                <Lightbulb className="mt-0.5 icon-sm shrink-0 text-primary" aria-hidden="true" />
+                <OptimizeText className="mt-0.5 icon-sm shrink-0 text-primary" aria-hidden="true" />
                 <p>{optimizationNote}</p>
               </div>
             )}
@@ -301,7 +291,7 @@ export default function AssetMetadataSheet({
             className="gap-2 sm:min-h-11 sm:min-w-32 sm:px-5"
           >
             {isSaving ? (
-              <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              <Loading className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
             ) : (
               <Save className="icon-sm" aria-hidden="true" />
             )}

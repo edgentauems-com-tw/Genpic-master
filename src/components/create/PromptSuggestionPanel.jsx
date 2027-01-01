@@ -1,7 +1,5 @@
 import React, { useId } from "react";
-import { ChevronDown } from "@/components/icons/lucideControls";
-import { Check } from "@/components/icons/lucideStatus";
-import { Lightbulb } from "@/components/icons/lucideContent";
+import { Check, ChevronDown, OptimizeText } from "@/components/icons";
 
 /**
  * PromptSuggestionPanel — AI 優化建議預覽面板
@@ -23,7 +21,7 @@ export default function PromptSuggestionPanel({
         >
             <header className="space-y-1 px-4 pt-3.5">
                 <h3 id={titleId} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                    <Lightbulb className="icon-sm text-primary" aria-hidden="true" />
+                    <OptimizeText className="icon-sm text-primary" aria-hidden="true" />
                     AI 優化建議
                 </h3>
                 {explanation && (

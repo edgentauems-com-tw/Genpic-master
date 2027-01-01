@@ -1,5 +1,5 @@
 import React from "react";
-import { Loader2 } from "@/components/icons/lucideStatus";
+import { Loading } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 export const ROW_GRID = "grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-3";
@@ -18,7 +18,7 @@ export function CardLoadState({ state, retryLabel, children }) {
   if (state.isLoading) {
     return (
       <li className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
-        <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        <Loading className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
         載入中…
       </li>
     );

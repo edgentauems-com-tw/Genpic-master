@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { Copy, Download } from "@/components/icons/lucideControls";
-import { Check } from "@/components/icons/lucideStatus";
+import { Check, Copy, Download } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";

@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { Pencil, Plus, Trash2 } from "@/components/icons/lucideControls";
-import { Loader2 } from "@/components/icons/lucideStatus";
+import { Loading, Pencil, Plus, Trash } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -93,7 +92,7 @@ function ConnectionRow({ kind, label, detail, status, children, onEdit, onDelete
           <Pencil aria-hidden="true" />
         </Button>
         <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground hover:text-destructive lg:size-8" disabled={disabled} aria-label={`刪除 ${label}`} onClick={onDelete}>
-          <Trash2 aria-hidden="true" />
+          <Trash aria-hidden="true" />
         </Button>
       </div>
     </li>
@@ -145,7 +144,7 @@ export default function ModelConnections({ image, llm, video, onAdd, onEdit, onD
         aria-label="測試 Azure AI Speech"
         onClick={() => void video.testSpeech({ voice: speechSettings.speechDefaultVoice })}
       >
-        {video.isTestingSpeech && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+        {video.isTestingSpeech && <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
         測試
       </Button>
     </ConnectionRow>
@@ -229,7 +228,7 @@ export default function ModelConnections({ image, llm, video, onAdd, onEdit, onD
                     />
                     {isTesting ? (
                       <Button type="button" size="xs" variant="outline" className="shrink-0" aria-label="停止等待測試" onClick={image.stopTest}>
-                        <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />停止等待
+                        <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" />停止等待
                       </Button>
                     ) : (
                       <Button
@@ -274,7 +273,7 @@ export default function ModelConnections({ image, llm, video, onAdd, onEdit, onD
                   >
                     <Button type="button" size="xs" variant="outline" className="shrink-0" disabled={isTesting}
                       aria-label={`測試 ${model.label}`} onClick={() => llm.testModel(model)}>
-                      {isTesting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                      {isTesting && <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
                       測試
                     </Button>
                   </ConnectionRow>
@@ -306,7 +305,7 @@ export default function ModelConnections({ image, llm, video, onAdd, onEdit, onD
                     />
                     {isTesting ? (
                       <Button type="button" size="xs" variant="outline" onClick={video.stopTest}>
-                        <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />停止等待
+                        <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" />停止等待
                       </Button>
                     ) : (
                       <Button type="button" size="xs" variant="outline" disabled={Boolean(video.testingKey)} onClick={() => onTestVideo(model)}>

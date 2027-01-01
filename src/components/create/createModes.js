@@ -1,10 +1,10 @@
-import { Clapperboard, Image, Presentation } from "@/components/icons/lucideContent";
+import { Film, Photo, Presentation } from "@/components/icons";
 import { isDeckWorkActive } from "@/hooks/useDeckChat";
 
 export const CREATE_MODES = {
-  image: { label: "圖片", icon: Image },
+  image: { label: "圖片", icon: Photo },
   deck: { label: "簡報", icon: Presentation },
-  video: { label: "影片", icon: Clapperboard },
+  video: { label: "影片", icon: Film },
 };
 
 export const availableCreateModes = (videoEnabled) => videoEnabled ? ["image", "deck", "video"] : ["image", "deck"];

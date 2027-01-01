@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Check } from "@/components/icons/lucideStatus";
+import { AlertCircle, Check } from "@/components/icons";
 import {
   AlertDialog,
   AlertDialogAction,

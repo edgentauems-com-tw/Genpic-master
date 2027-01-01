@@ -1,7 +1,5 @@
 import React, { useId, useRef, useState } from "react";
-import { ChevronDown, Upload } from "@/components/icons/lucideControls";
-import { AudioLines, Music } from "@/components/icons/lucideContent";
-import { Check, Loader2 } from "@/components/icons/lucideStatus";
+import { Check, ChevronDown, Loading, Music, Upload, Waveform } from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudioPreview } from "@/hooks/useAudioPreview";
 import { getBgmTrack, getUploadAudio, getVoicePreview } from "@/services/aiService";
@@ -223,7 +221,7 @@ export default function AudioCard({
         disabled={uploading}
       >
         {uploading
-          ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          ? <Loading className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           : <Upload className="size-3.5" aria-hidden="true" />}
         {uploading ? "上傳中…" : "上傳 MP3 / WAV（20 MB 內）"}
       </button>
@@ -243,7 +241,7 @@ export default function AudioCard({
           aria-expanded={open}
           aria-controls={`${id}-body`}
         >
-          <AudioLines className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Waveform className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           聲音
           <span className="min-w-0 flex-1 truncate text-xs font-normal text-muted-foreground">{summary}</span>
           <ChevronDown

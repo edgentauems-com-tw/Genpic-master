@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   generateImage: vi.fn(),
   transformImage: vi.fn(),
   uploadFile: vi.fn(),
+  saveStyle: vi.fn(),
+  analysis: null,
   saveHistoryItem: vi.fn(),
   script: null,
   bar: null,
@@ -24,14 +26,15 @@ vi.mock("../hooks/useAuth", () => ({
     isLoading: false, isProfileLoading: mocks.isProfileLoading, profileError: mocks.profileError, refreshProfile: vi.fn(),
   }),
 }));
-vi.mock("../hooks/useStyles", () => ({ default: () => ({ savedStyles: [] }) }));
+vi.mock("../hooks/useStyles", () => ({ default: () => ({ savedStyles: [], saveStyle: mocks.saveStyle }) }));
 vi.mock("../hooks/useTemplates", () => ({ default: () => ({ templates: [] }) }));
 vi.mock("../hooks/useHistory", () => ({
   default: () => ({ historyItems: [], saveHistoryItem: mocks.saveHistoryItem }),
 }));
 vi.mock("../hooks/useImageGeneration", () => ({
   default: () => ({
-    analyzedStyle: "", generateImage: mocks.generateImage, transformImage: mocks.transformImage,
+    analyzedStyle: mocks.analysis?.style_prompt || "", analysisResultData: mocks.analysis,
+    generateImage: mocks.generateImage, transformImage: mocks.transformImage,
     isGenerating: false, setAnalyzedStyle: vi.fn(), setAnalysisResultData: vi.fn(),
   }),
 }));
@@ -45,7 +48,12 @@ vi.mock("../lib/imageFile", async (importOriginal) => ({
 vi.mock("../components/create/ScriptEditor", () => ({
   default: (props) => {
     mocks.script = props;
-    return <input aria-label="Script" value={props.userScript} onChange={(event) => props.onUserScriptChange(event.target.value)} />;
+    return (
+      <>
+        <input aria-label="Script" value={props.userScript} onChange={(event) => props.onUserScriptChange(event.target.value)} />
+        {props.imageInputsSlot.props.styleReferencePreview && props.imageInputsSlot.props.styleAnalysis}
+      </>
+    );
   },
 }));
 vi.mock("../components/create/GenerateBar", async (importOriginal) => {
@@ -116,6 +124,7 @@ describe("creation orchestration", () => {
     mocks.profile = profileFor(flare);
     mocks.profileError = "";
     mocks.isProfileLoading = false;
+    mocks.analysis = null;
     mocks.generateImage.mockResolvedValue(completed("default-job"));
     mocks.transformImage.mockResolvedValue(completed("default-transform-job"));
     mocks.uploadFile.mockResolvedValue({ uploadId: "upload-1" });
@@ -132,6 +141,7 @@ describe("creation orchestration", () => {
     render(<MemoryRouter><InfographicGenerator initialTab="create" /></MemoryRouter>);
 
     expect(await screen.findByText("Chat workspace")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "工作室", pressed: true })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "開始生成圖片" })).toBeNull();
     expect(mocks.chatArgs).toMatchObject({
       enabled: true,
@@ -299,6 +309,24 @@ describe("creation orchestration", () => {
     expect(mocks.script.imageInputsSlot.props.styleReferencePreview).toBe("data:image/png;base64,attached");
     await act(async () => { await invoke("general"); });
     expect(mocks.generateImage).toHaveBeenCalledWith(expect.objectContaining({ referenceUploadId: null }));
+  });
+
+  it("fills the bookmark only after saving the current style analysis successfully", async () => {
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+    mocks.analysis = { style_prompt: "ink" };
+    mocks.saveStyle.mockRejectedValueOnce(new Error("收藏失敗")).mockResolvedValueOnce({ id: "saved" });
+    const { changePolicy } = await mount("general");
+    const file = new File(["style"], "style.png", { type: "image/png" });
+    await act(async () => { await mocks.script.imageInputsSlot.props.onStyleReferenceUpload(file); });
+    const bookmark = screen.getByRole("button", { name: "收藏" });
+    fireEvent.click(bookmark);
+    await screen.findByText("收藏失敗");
+    expect(bookmark.querySelector("svg")).toHaveAttribute("data-weight", "regular");
+    fireEvent.click(bookmark);
+    await waitFor(() => expect(bookmark.querySelector("svg")).toHaveAttribute("data-weight", "fill"));
+    mocks.analysis = { style_prompt: "watercolor" };
+    changePolicy(mocks.profile);
+    expect(bookmark.querySelector("svg")).toHaveAttribute("data-weight", "regular");
   });
 
   it("refines the shown result into a version chain, uploading each version once", async () => {

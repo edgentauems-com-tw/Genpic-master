@@ -1,19 +1,15 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Adjustments,
+  Check,
   ChevronDown,
   ChevronUp,
-  Search,
-  X,
-} from "@/components/icons/lucideControls";
-import {
-  Check,
-} from "@/components/icons/lucideStatus";
-import {
+  Close,
   Library,
   Palette,
-  SlidersHorizontal,
-} from "@/components/icons/lucideContent";
+  Search,
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -208,7 +204,7 @@ export default function StyleSourceTabs({
                         className="h-9 w-9 shrink-0 rounded-lg border border-primary/20 object-cover"
                       />
                     ) : (
-                      <SlidersHorizontal className="icon-lg text-primary" aria-hidden="true" />
+                      <Adjustments className="icon-lg text-primary" aria-hidden="true" />
                     )}
                     <div className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold text-primary">
@@ -236,7 +232,7 @@ export default function StyleSourceTabs({
                       title="移除風格"
                       aria-label="移除已套用風格"
                     >
-                      <X className="icon-sm" aria-hidden="true" />
+                      <Close className="icon-sm" aria-hidden="true" />
                     </button>
                   </div>
                 ) : (

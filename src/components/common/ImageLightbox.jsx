@@ -1,12 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import * as M from "motion/react-m";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  X,
-  ZoomIn,
-} from "@/components/icons/lucideControls";
+import { ChevronLeft, ChevronRight, Close, Download, ZoomIn } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { OVERLAY_ENTER, OVERLAY_EXIT } from "@/lib/motionTokens";
 
@@ -150,7 +144,7 @@ export default function ImageLightbox({
               onClick={onClose}
               aria-label="關閉圖片預覽"
             >
-              <X className="icon-sm" aria-hidden="true" />
+              <Close className="icon-sm" aria-hidden="true" />
             </Button>
           </div>
         </div>

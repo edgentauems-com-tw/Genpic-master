@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { PlugZap } from "@/components/icons/lucideContent";
-import { Loader2 } from "@/components/icons/lucideStatus";
+import { Connect, Loading } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -142,7 +141,7 @@ export default function SpeechModelForm({ settings, onSubmit, onTestDraft, onCan
           onClick={handleTest}
           title={canTest ? undefined : "填寫區域或端點與 API 金鑰後即可測試連線"}
         >
-          {isTesting ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <PlugZap aria-hidden="true" />}
+          {isTesting ? <Loading className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Connect aria-hidden="true" />}
           測試連線
         </Button>
         <div className="flex flex-col-reverse gap-2 sm:flex-row">

@@ -1,5 +1,5 @@
 import React from "react";
-import { Lightbulb } from "@/components/icons/lucideContent";
+import { Lightbulb } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 /**

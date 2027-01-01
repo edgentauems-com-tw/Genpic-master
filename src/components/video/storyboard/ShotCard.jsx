@@ -1,7 +1,19 @@
 import React, { useRef, useState } from "react";
-import { Minus, Plus, Trash2, Upload, X } from "@/components/icons/lucideControls";
-import { Image, ImagePlus, Mic, PenLine, Scissors, Shrink } from "@/components/icons/lucideContent";
-import { AlertTriangle, Loader2 } from "@/components/icons/lucideStatus";
+import {
+  AddPhoto,
+  AlertTriangle,
+  Close,
+  CondenseText,
+  Loading,
+  Microphone,
+  Minus,
+  OptimizeText,
+  Photo,
+  Plus,
+  Scissors,
+  Trash,
+  Upload,
+} from "@/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SelectField } from "@/components/ui/select-field";
 import { imageJobImageUrl } from "@/services/imageChatService";
@@ -92,7 +104,7 @@ function ImageShotPicker({ shot, label, previews, imageHistory, busy, onUpload, 
             <img src={previewUrl} alt={`${label}靜態圖幕預覽`} className="h-16 w-28 shrink-0 rounded-lg bg-black/10 object-cover" />
           ) : (
             <span className="flex h-16 w-28 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <Image className="size-5" aria-hidden="true" />
+              <Photo className="size-5" aria-hidden="true" />
             </span>
           )}
           <div className="min-w-0 flex-1 space-y-1">
@@ -115,14 +127,14 @@ function ImageShotPicker({ shot, label, previews, imageHistory, busy, onUpload, 
                 onClick={() => onChange({ uploadId: null, imageJobId: null })}
                 className="inline-flex h-6.5 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground press-feedback hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
-                <X className="size-3" aria-hidden="true" />移除
+                <Close className="size-3" aria-hidden="true" />移除
               </button>
             </div>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-3 py-2.5 text-xs">
-          <ImagePlus className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <AddPhoto className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1 text-muted-foreground">請選擇一張圖片作為靜態圖幕（支援簡報頁、圖表、海報）</span>
           <button
             type="button"
@@ -130,7 +142,7 @@ function ImageShotPicker({ shot, label, previews, imageHistory, busy, onUpload, 
             onClick={() => fileRef.current?.click()}
             className="inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-xs font-medium press-feedback hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
-            {uploading ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Upload className="size-3.5" aria-hidden="true" />}
+            {uploading ? <Loading className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Upload className="size-3.5" aria-hidden="true" />}
             上傳圖片
           </button>
           {imageHistory.length > 0 && (
@@ -141,7 +153,7 @@ function ImageShotPicker({ shot, label, previews, imageHistory, busy, onUpload, 
                   disabled={busy || uploading}
                   className="inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-xs font-medium press-feedback hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
-                  <Image className="size-3.5" aria-hidden="true" />從素材庫挑選
+                  <Photo className="size-3.5" aria-hidden="true" />從素材庫挑選
                 </button>
               </PopoverTrigger>
               <PopoverContent align="end" className="w-72 p-2">
@@ -211,7 +223,7 @@ function NarrationAndOverlay({ shot, label, onChange }) {
           className="inline-flex h-6.5 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground press-feedback hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => setExpanded(true)}
         >
-          <Mic className="size-3" aria-hidden="true" />加入旁白或畫面文字
+          <Microphone className="size-3" aria-hidden="true" />加入旁白或畫面文字
         </button>
       </div>
     );
@@ -222,7 +234,7 @@ function NarrationAndOverlay({ shot, label, onChange }) {
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1 font-medium text-foreground">
-            <Mic className="size-3 text-primary" aria-hidden="true" />旁白（中文配音）
+            <Microphone className="size-3 text-primary" aria-hidden="true" />旁白（中文配音）
           </span>
           <span className={cn("tabular-nums", overNarration && "font-medium text-destructive")}>
             {narration.length}/{MAX_NARRATION_LENGTH} 字{estSeconds > 0 ? ` · 預估約 ${formatSpeechSeconds(estSeconds)} 秒` : ""}
@@ -281,7 +293,7 @@ function ScriptBody({ shot, label, onChange, onCondense, busy, fill }) {
           onClick={onCondense}
           disabled={busy}
         >
-          <Shrink className="size-3.5" aria-hidden="true" />AI 濃縮
+          <CondenseText className="size-3.5" aria-hidden="true" />AI 濃縮
         </button>
         {shot.scriptOriginal && (
           <>
@@ -448,7 +460,7 @@ export default function ShotCard({
               aria-label={`${label}場景轉換`}
               title={shot.cut ? "這一幕換到新場景，從新的一段開始" : "設為場景轉換：這一幕從新的一段開始，不接續上一幕畫面"}
             >
-              <Scissors className="size-3.5" aria-hidden="true" />場景轉換
+              <Scissors selected={shot.cut} className="size-3.5" aria-hidden="true" />場景轉換
             </button>
           )}
           <DurationStepper value={shot.duration} max={shotMaxSeconds(shot)} onChange={(duration) => onChange({ duration })} label={label} />
@@ -462,8 +474,8 @@ export default function ShotCard({
               title="請 AI 重寫這一幕"
             >
               {rewriting
-                ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                : <PenLine className="size-3.5" aria-hidden="true" />}
+                ? <Loading className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                : <OptimizeText className="size-3.5" aria-hidden="true" />}
             </button>
           )}
           <button
@@ -474,7 +486,7 @@ export default function ShotCard({
             aria-label={`刪除${label}`}
             title="刪除這一幕"
           >
-            <Trash2 className="size-3.5" aria-hidden="true" />
+            <Trash className="size-3.5" aria-hidden="true" />
           </button>
         </span>
       </div>

@@ -1,7 +1,5 @@
 import React from "react";
-import { Save } from "@/components/icons/lucideControls";
-import { Loader2 } from "@/components/icons/lucideStatus";
-import { Palette, ScanSearch } from "@/components/icons/lucideContent";
+import { AnalyzePhoto, Bookmark, Loading, Palette } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +14,7 @@ export default function StyleAnalysisPanel({
   newStyleName,
   newStyleTags,
   isSavingStyle,
+  isSaved,
   onAnalyze,
   onStyleNameChange,
   onStyleTagsChange,
@@ -33,12 +32,12 @@ export default function StyleAnalysisPanel({
       >
         {isAnalyzing ? (
           <>
-            <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            <Loading className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
             {analysisPhase || "正在分析風格…"}
           </>
         ) : (
           <>
-            <ScanSearch className="icon-sm" aria-hidden="true" />
+            <AnalyzePhoto className="icon-sm" aria-hidden="true" />
             分析此圖片風格
           </>
         )}
@@ -86,9 +85,9 @@ export default function StyleAnalysisPanel({
             className="h-9 shrink-0 gap-1.5 px-3 text-xs"
           >
             {isSavingStyle ? (
-              <Loader2 className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              <Loading className="icon-sm animate-spin motion-reduce:animate-none" aria-hidden="true" />
             ) : (
-              <Save className="icon-sm" aria-hidden="true" />
+              <Bookmark selected={isSaved} className="icon-sm" aria-hidden="true" />
             )}
             收藏
           </Button>

@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { createPortal } from "react-dom";
 import * as M from "motion/react-m";
 import { useReducedMotion } from "motion/react";
-import { MoreHorizontal, PanelRight, SquarePen, Trash2, X } from "@/components/icons/lucideControls";
+import { Close, Edit, More, PreviewPanel, Trash } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -19,13 +19,13 @@ export function CreateConversationMenu({ label, onNew, newLabel = "新對話", o
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className={TOOL_BUTTON} aria-label={label} title={label}>
-          <MoreHorizontal className="size-4" aria-hidden="true" />
+          <More className="size-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5 shadow-lg [&_[role=menuitem]]:rounded-xl max-lg:[&_[role=menuitem]]:min-h-11">
         {onNew && (
           <DropdownMenuItem disabled={busy} onSelect={() => onNew()}>
-            <SquarePen className="size-4" aria-hidden="true" />{newLabel}
+            <Edit className="size-4" aria-hidden="true" />{newLabel}
           </DropdownMenuItem>
         )}
         {children}
@@ -33,7 +33,7 @@ export function CreateConversationMenu({ label, onNew, newLabel = "新對話", o
           <>
             {(onNew || children) && <DropdownMenuSeparator className="mx-1" />}
             <DropdownMenuItem variant="destructive" disabled={busy} onSelect={onDelete}>
-              <Trash2 className="size-4" aria-hidden="true" />{deleteLabel}
+              <Trash className="size-4" aria-hidden="true" />{deleteLabel}
             </DropdownMenuItem>
           </>
         )}
@@ -55,7 +55,7 @@ export default function CreateWorkspaceShell({
       {!canvasOpen && onOpenCanvas && (
         <Button variant="ghost" size="icon" className={TOOL_BUTTON} data-open-canvas
           aria-label={previewLabel} title={previewLabel} aria-haspopup={layout.isMobile ? "dialog" : undefined} onClick={onOpenCanvas}>
-          <PanelRight className="size-4" aria-hidden="true" />
+          <PreviewPanel mirrored className="size-4" aria-hidden="true" />
         </Button>
       )}
     </>
@@ -92,7 +92,7 @@ export default function CreateWorkspaceShell({
               onCloseCanvas();
               requestAnimationFrame(() => (header.current?.querySelector("[data-open-canvas]") || header.current)?.focus());
             }}>
-              <X className="size-4" aria-hidden="true" />
+              <Close className="size-4" aria-hidden="true" />
             </Button>
           </div>
           {canvas}

@@ -1,15 +1,5 @@
 import { useState } from "react";
-import {
-  ChevronDown,
-  X,
-} from "@/components/icons/lucideControls";
-import {
-  AlertTriangle,
-  Check,
-  Circle,
-  Loader2,
-  MinusCircle,
-} from "@/components/icons/lucideStatus";
+import { AlertTriangle, Check, ChevronDown, Close, Loading, MinusCircle, Pending } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import ExecutionHistory from "@/components/chat/ExecutionHistory";
 import { searchSteps } from "@/components/chat/executionSteps";
@@ -17,11 +7,11 @@ import { isDeckWorkActive } from "@/hooks/useDeckChat";
 import { buildTimeline } from "./deckSteps";
 
 const STATUS_ICON = {
-  running: { Icon: Loader2, className: "animate-spin text-primary" },
+  running: { Icon: Loading, className: "animate-spin text-primary" },
   succeeded: { Icon: Check, className: "text-primary" },
-  failed: { Icon: X, className: "text-destructive" },
+  failed: { Icon: Close, className: "text-destructive" },
   skipped: { Icon: MinusCircle, className: "text-muted-foreground" },
-  pending: { Icon: Circle, className: "text-muted-foreground/50" },
+  pending: { Icon: Pending, className: "text-muted-foreground/50" },
 };
 
 function StatusIcon({ status, className }) {

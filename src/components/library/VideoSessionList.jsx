@@ -1,7 +1,5 @@
 import React, { useState } from "react";
-import { History } from "@/components/icons/lucideContent";
-import { Trash2 } from "@/components/icons/lucideControls";
-import { AlertCircle } from "@/components/icons/lucideStatus";
+import { AlertCircle, History, Trash } from "@/components/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,7 +56,7 @@ export default function VideoSessionList({ sessions, onOpen }) {
               aria-label={`刪除創作紀錄：${item.title || "未命名創作"}`}
               onClick={() => setDeleting(item)}
             >
-              <Trash2 className="size-4" aria-hidden="true" />
+              <Trash className="size-4" aria-hidden="true" />
             </Button>
           </li>
         ))}

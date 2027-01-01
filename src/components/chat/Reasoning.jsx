@@ -1,4 +1,4 @@
-import { ChevronRight } from "@/components/icons/lucideControls";
+import { ChevronRight } from "@/components/icons";
 import Markdown from "@/components/common/Markdown";
 
 /** The model's reasoning summary: a shimmer while it thinks, then a collapsible block. */
